@@ -2,7 +2,7 @@
 
 The Python SDK for building [Open Meridian](https://open-meridian.com) plugins:
 the tools a trader has an AI agent build, and the bots and analytics a
-developer writes. Python 3.11 or newer. This is release 0.37.1; its reference
+developer writes. Python 3.11 or newer. This is release 0.37.2; its reference
 is at [open-meridian.dev](https://open-meridian.dev/api/python-sdk/).
 
 ## Start here
@@ -2816,7 +2816,7 @@ plugin. No transports package is shipped (ruling 1027).
 
   **Run 0.36.0 to 0.36.3 on a core of contract 30.**
 
-### Shards and a standby pod (contract 30; 0.37.0 to 0.37.1)
+### Shards and a standby pod (contract 30; 0.37.0 to 0.37.2)
 
 - **0.37.0, step 3d, with no new interface version** (breaking): an
   instance running as shards, or with a standby pod, shares one storage
@@ -2867,8 +2867,16 @@ plugin. No transports package is shipped (ruling 1027).
   lock on the file sharing the two seconds; `keep` and `tend` wait the same
   way rather than close or rotate a file another thread is writing. Past
   the bound, `TimeoutError` and nothing written or moved.
+- **0.37.2, a fix, with no contract change**: kept files are written whole.
+  Each file the SDK keeps for a plugin -- the trader's orders, a feed's
+  listings, contracts and series times, pricing's sequence, the index of
+  what moved, a unit archived to a mounted folder or restored from the
+  archive -- goes to a temporary file of its own beside it, synced, renamed
+  into place and its folder synced, so a crash or a lost node leaves the
+  old file or the new one, whole. Each is made 0o600, readable and
+  writable by its owner only.
 
-  **Run 0.37.0 to 0.37.1 on a core of contract 30 (chart 0.1.632 or
+  **Run 0.37.0 to 0.37.2 on a core of contract 30 (chart 0.1.632 or
   later).**
 
 ## Moving a plugin to a new release
@@ -2966,6 +2974,7 @@ carries libcst.
 | 0.36.2 to 0.36.3: fixes, with no contract change: `option_chains.SeriesTimes`, the series' first-valid-time holder, public (`series()`, `record()`, `other_subjects`), `option_chains.Feed` built on it and holding each series' first subject, its day New York's where its calendar names none; `EventContractsChecks` naming the URL it refuses | only the pins move | a series' terms built by the plugin (`helpers.chains.option_series`) in a module holding no `option_chains.SeriesTimes` (`series-without-a-holder`); by behaviour, a chains feed sends no series under an underlying other than its key's first subject, and a series file that does not read starts empty |
 | 0.36.3 to 0.37.0: step 3d, with no new interface version (breaking): on an instance run as shards or with a standby pod, `edge.storage_dir()` is the shard's folder once registered and raises `RuntimeError` read before Register on storage the pods share; `edge.instance_storage_dir()`; keys prefixed `shard-<n>/`; a lost sidecar waited out in the process, `on_start` called again; the `Trader` noting each placement as `trading/sent/<pid>` and sending none where a sharded or standby instance has no storage; an archive bucket checked before registering | the connectivity template's trading files read by the `Trader` on start (`trading-files-on-start`) | `edge.storage_dir()` read before Register, moved to a class's `on_start` (`storage-read-before-register`); a `Sent`'s file read whole (`noted-file-read-whole`); by behaviour, a class's `on_start` run again after a lost sidecar, and no rollback of a connectivity instance below 0.37.0 |
 | 0.37.0 to 0.37.1: a fix, with no contract change: a raw record kept from two threads at once waits instead of being refused, so no stream message is dropped: `RawStore.keep_line` on a second thread while one is in it waits its turn, the wait for the thread and for another pod's lock sharing two seconds (`TimeoutError` past that, nothing written), where 0.37.0 refused it at once (`RuntimeError`); `keep` and `tend` wait the same way rather than close a file another thread is writing | only the pins move | nothing; by behaviour, a pairs feed whose market keeps a REST answer on a worker thread while a stream message is kept on the loop records the message's trades |
+| 0.37.1 to 0.37.2: a fix, with no contract change: kept files are written whole: each file the SDK keeps for a plugin (the trader's orders, a feed's listings, contracts and series times, pricing's sequence, the index of what moved, a unit archived to a mounted folder or restored from the archive) goes to a temporary file of its own beside it, synced, renamed into place and its folder synced, and is made 0o600 | only the pins move | nothing; by behaviour, a crash or a lost node leaves each kept file old or new and whole, and two holders of a shard writing one file at once never write into one temporary file |
 
 `tests/migrations/` holds the plugins the migrations are recorded for, as
 written and as their migration leaves them, and `make check-migrations` holds

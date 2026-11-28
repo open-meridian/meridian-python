@@ -1,0 +1,15 @@
+# open-meridian 0.37.1 to 0.37.2: a fix, with no contract change: nothing a
+# plugin calls changed shape, so only the pins move.
+from = "0.37.1"
+to = "0.37.2"
+summary = """
+A fix, with no contract change: kept files are written whole. Each file the
+SDK keeps for a plugin -- the trader's orders, a feed's listings, contracts
+and series times, pricing's sequence, the index of what moved, a unit
+archived to a mounted folder or restored from the archive -- goes to a
+temporary file of its own beside it, synced, renamed into place and its
+folder synced, so a crash or a lost node leaves the old file or the new
+one, whole. Each is made 0o600. Nothing a plugin calls changed shape:
+`meridian plugin migrate` moves the pins and changes no code.
+"""
+breaking = false
