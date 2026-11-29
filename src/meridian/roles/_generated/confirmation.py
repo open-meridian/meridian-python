@@ -22,43 +22,43 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The confirmation role (post-trade confirmation and affirmation with external matching services): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """Confirmation and affirmation, an edge. The confirmation role: its acts on `self`,
+    its events as methods. Required events are abstract, so a class missing one is
+    refused when it is made, naming it; an optional event is heard only where a class
+    overrides it."""
 
     role: ClassVar[str] = "confirmation"
     #: Each event the role hears, by its row: the method it is handed to.
     EVENTS: ClassVar[Mapping[str, str]] = {
-        "ReplaceMergedInstrument": "on_replace_merged_instrument",
         "EventGroupChanged": "on_event_group_changed",
+        "ReplaceMergedInstrument": "on_replace_merged_instrument",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset()
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "report_give_up",
-        "read_calendar",
         "compute_date",
+        "list_event_groups",
         "list_replacements",
         "list_templates",
+        "read_calendar",
         "read_template",
-        "list_event_groups",
+        "report_give_up",
     )
 
-    report_give_up = _Acts.report_give_up
-    read_calendar = _Acts.read_calendar
     compute_date = _Acts.compute_date
+    list_event_groups = _Acts.list_event_groups
     list_replacements = _Acts.list_replacements
     list_templates = _Acts.list_templates
+    read_calendar = _Acts.read_calendar
     read_template = _Acts.read_template
-    list_event_groups = _Acts.list_event_groups
+    report_give_up = _Acts.report_give_up
+
+    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
+        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
+        class overrides it."""
 
     async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
         """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
         record a person merged into the one that stays (W3.13); before it, a placeholder by its
         INS- ID. Optional: heard only where a class overrides it."""
-
-    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
-        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
-        class overrides it."""

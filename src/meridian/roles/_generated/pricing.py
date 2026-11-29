@@ -23,10 +23,9 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The pricing role (answers the analytics component's batches for the pricing model ids its version declares, with exactly the market objects each model declared): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """Pricing model implementation. The pricing role: its acts on `self`, its events as
+    methods. Required events are abstract, so a class missing one is refused when it is
+    made, naming it; an optional event is heard only where a class overrides it."""
 
     role: ClassVar[str] = "pricing"
     #: Each event the role hears, by its row: the method it is handed to.
@@ -39,12 +38,12 @@ class Role(RoleBase):
     })
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "list_price_batches",
         "answer_price_batch",
+        "list_price_batches",
     )
 
-    list_price_batches = _Acts.list_price_batches
     answer_price_batch = _Acts.answer_price_batch
+    list_price_batches = _Acts.list_price_batches
 
     @abstractmethod
     async def on_price_batch(self, heard: Heard[ops.PriceBatchRequest]) -> None:

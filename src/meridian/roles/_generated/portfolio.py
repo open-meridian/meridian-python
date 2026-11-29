@@ -22,209 +22,207 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The portfolio role (portfolio construction): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """Portfolio construction: the investment decision. The portfolio role: its acts on
+    `self`, its events as methods. Required events are abstract, so a class missing one
+    is refused when it is made, naming it; an optional event is heard only where a class
+    overrides it."""
 
     role: ClassVar[str] = "portfolio"
     #: Each event the role hears, by its row: the method it is handed to.
     EVENTS: ClassVar[Mapping[str, str]] = {
-        "ReplaceMergedInstrument": "on_replace_merged_instrument",
-        "PositionChanged": "on_position_changed",
-        "BreakChanged": "on_break_changed",
-        "AccountFiguresRecorded": "on_account_figures_recorded",
         "AccountAttributeChanged": "on_account_attribute_changed",
-        "OrderUpdated": "on_order_updated",
-        "ExecutionRecorded": "on_execution_recorded",
-        "TradingInstructionChanged": "on_trading_instruction_changed",
-        "LocateUpdated": "on_locate_updated",
-        "BookingUpdated": "on_booking_updated",
-        "PricesRecorded": "on_prices_recorded",
+        "AccountFiguresRecorded": "on_account_figures_recorded",
         "BarsRecorded": "on_bars_recorded",
-        "OutcomesRecorded": "on_outcomes_recorded",
-        "JobFinished": "on_job_finished",
-        "EventGroupChanged": "on_event_group_changed",
-        "RatesRecorded": "on_rates_recorded",
-        "LivenessRecorded": "on_liveness_recorded",
-        "StatisticsRecorded": "on_statistics_recorded",
-        "LifecycleEventRecorded": "on_lifecycle_event_recorded",
-        "FactorsRecorded": "on_factors_recorded",
-        "SeriesRecorded": "on_series_recorded",
+        "BookingUpdated": "on_booking_updated",
+        "BreakChanged": "on_break_changed",
         "DerivedSeriesUpdated": "on_derived_series_updated",
+        "EventGroupChanged": "on_event_group_changed",
+        "ExecutionRecorded": "on_execution_recorded",
+        "FactorsRecorded": "on_factors_recorded",
+        "JobFinished": "on_job_finished",
+        "LifecycleEventRecorded": "on_lifecycle_event_recorded",
+        "LivenessRecorded": "on_liveness_recorded",
+        "LocateUpdated": "on_locate_updated",
+        "OrderUpdated": "on_order_updated",
+        "OutcomesRecorded": "on_outcomes_recorded",
+        "PositionChanged": "on_position_changed",
+        "PricesRecorded": "on_prices_recorded",
+        "RatesRecorded": "on_rates_recorded",
+        "ReplaceMergedInstrument": "on_replace_merged_instrument",
+        "SeriesRecorded": "on_series_recorded",
+        "StatisticsRecorded": "on_statistics_recorded",
+        "TradingInstructionChanged": "on_trading_instruction_changed",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset()
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "resolve_instrument",
-        "list_positions",
-        "list_breaks",
-        "list_account_figures",
-        "list_account_attributes",
-        "propose_order",
-        "request_order_change",
-        "list_trading_instructions",
-        "list_orders",
-        "list_locates",
-        "set_allocation_instruction",
-        "list_bookings",
-        "read_local_record_orders",
-        "read_calendar",
         "compute_date",
-        "list_replacements",
-        "list_templates",
-        "read_template",
-        "list_source_priorities",
-        "list_prices",
+        "list_account_attributes",
+        "list_account_figures",
         "list_bars",
-        "list_outcomes",
-        "list_datasets",
-        "run_job",
-        "list_measure_definitions",
-        "list_finished_jobs",
-        "read_job_answer",
-        "list_event_groups",
-        "read_agent_orders_demo_only",
-        "query_lake",
-        "list_rates",
-        "list_execution_costs",
-        "request_series_records",
-        "list_series",
-        "list_statistics",
-        "list_lifecycle_events",
-        "list_derived_series",
-        "list_scenarios",
-        "list_filings",
-        "list_reported_facts",
-        "list_holdings",
+        "list_bookings",
+        "list_breaks",
         "list_corporate_actions",
-        "list_rating_actions",
-        "list_factors",
+        "list_datasets",
+        "list_derived_series",
+        "list_event_groups",
+        "list_execution_costs",
         "list_expirations",
+        "list_factors",
+        "list_filings",
+        "list_finished_jobs",
+        "list_holdings",
+        "list_lifecycle_events",
+        "list_locates",
+        "list_measure_definitions",
+        "list_orders",
+        "list_outcomes",
+        "list_positions",
+        "list_prices",
+        "list_rates",
+        "list_rating_actions",
+        "list_replacements",
+        "list_reported_facts",
+        "list_scenarios",
+        "list_series",
+        "list_source_priorities",
+        "list_statistics",
+        "list_templates",
+        "list_trading_instructions",
+        "propose_order",
+        "query_lake",
+        "read_agent_orders_demo_only",
+        "read_calendar",
+        "read_job_answer",
+        "read_local_record_orders",
+        "read_template",
+        "request_order_change",
+        "request_series_records",
+        "resolve_instrument",
+        "run_job",
+        "set_allocation_instruction",
     )
 
-    resolve_instrument = _Acts.resolve_instrument
-    list_positions = _Acts.list_positions
-    list_breaks = _Acts.list_breaks
-    list_account_figures = _Acts.list_account_figures
-    list_account_attributes = _Acts.list_account_attributes
-    propose_order = _Acts.propose_order
-    request_order_change = _Acts.request_order_change
-    list_trading_instructions = _Acts.list_trading_instructions
-    list_orders = _Acts.list_orders
-    list_locates = _Acts.list_locates
-    set_allocation_instruction = _Acts.set_allocation_instruction
-    list_bookings = _Acts.list_bookings
-    read_local_record_orders = _Acts.read_local_record_orders
-    read_calendar = _Acts.read_calendar
     compute_date = _Acts.compute_date
-    list_replacements = _Acts.list_replacements
-    list_templates = _Acts.list_templates
-    read_template = _Acts.read_template
-    list_source_priorities = _Acts.list_source_priorities
-    list_prices = _Acts.list_prices
+    list_account_attributes = _Acts.list_account_attributes
+    list_account_figures = _Acts.list_account_figures
     list_bars = _Acts.list_bars
-    list_outcomes = _Acts.list_outcomes
-    list_datasets = _Acts.list_datasets
-    run_job = _Acts.run_job
-    list_measure_definitions = _Acts.list_measure_definitions
-    list_finished_jobs = _Acts.list_finished_jobs
-    read_job_answer = _Acts.read_job_answer
-    list_event_groups = _Acts.list_event_groups
-    read_agent_orders_demo_only = _Acts.read_agent_orders_demo_only
-    query_lake = _Acts.query_lake
-    list_rates = _Acts.list_rates
-    list_execution_costs = _Acts.list_execution_costs
-    request_series_records = _Acts.request_series_records
-    list_series = _Acts.list_series
-    list_statistics = _Acts.list_statistics
-    list_lifecycle_events = _Acts.list_lifecycle_events
-    list_derived_series = _Acts.list_derived_series
-    list_scenarios = _Acts.list_scenarios
-    list_filings = _Acts.list_filings
-    list_reported_facts = _Acts.list_reported_facts
-    list_holdings = _Acts.list_holdings
+    list_bookings = _Acts.list_bookings
+    list_breaks = _Acts.list_breaks
     list_corporate_actions = _Acts.list_corporate_actions
-    list_rating_actions = _Acts.list_rating_actions
-    list_factors = _Acts.list_factors
+    list_datasets = _Acts.list_datasets
+    list_derived_series = _Acts.list_derived_series
+    list_event_groups = _Acts.list_event_groups
+    list_execution_costs = _Acts.list_execution_costs
     list_expirations = _Acts.list_expirations
-
-    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
-        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
-        record a person merged into the one that stays (W3.13); before it, a placeholder by its
-        INS- ID. Optional: heard only where a class overrides it."""
-
-    async def on_position_changed(self, heard: Heard[ops.PositionChangedEvent]) -> None:
-        """W9.8: PositionChanged. Optional: heard only where a class overrides it."""
-
-    async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
-        """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
-
-    async def on_account_figures_recorded(self, heard: Heard[ops.AccountFiguresRecordedEvent]) -> None:
-        """W9.8: AccountFiguresRecorded. Optional: heard only where a class overrides it."""
+    list_factors = _Acts.list_factors
+    list_filings = _Acts.list_filings
+    list_finished_jobs = _Acts.list_finished_jobs
+    list_holdings = _Acts.list_holdings
+    list_lifecycle_events = _Acts.list_lifecycle_events
+    list_locates = _Acts.list_locates
+    list_measure_definitions = _Acts.list_measure_definitions
+    list_orders = _Acts.list_orders
+    list_outcomes = _Acts.list_outcomes
+    list_positions = _Acts.list_positions
+    list_prices = _Acts.list_prices
+    list_rates = _Acts.list_rates
+    list_rating_actions = _Acts.list_rating_actions
+    list_replacements = _Acts.list_replacements
+    list_reported_facts = _Acts.list_reported_facts
+    list_scenarios = _Acts.list_scenarios
+    list_series = _Acts.list_series
+    list_source_priorities = _Acts.list_source_priorities
+    list_statistics = _Acts.list_statistics
+    list_templates = _Acts.list_templates
+    list_trading_instructions = _Acts.list_trading_instructions
+    propose_order = _Acts.propose_order
+    query_lake = _Acts.query_lake
+    read_agent_orders_demo_only = _Acts.read_agent_orders_demo_only
+    read_calendar = _Acts.read_calendar
+    read_job_answer = _Acts.read_job_answer
+    read_local_record_orders = _Acts.read_local_record_orders
+    read_template = _Acts.read_template
+    request_order_change = _Acts.request_order_change
+    request_series_records = _Acts.request_series_records
+    resolve_instrument = _Acts.resolve_instrument
+    run_job = _Acts.run_job
+    set_allocation_instruction = _Acts.set_allocation_instruction
 
     async def on_account_attribute_changed(self, heard: Heard[ops.AccountAttributeChangedEvent]) -> None:
         """W9.8: AccountAttributeChanged. Optional: heard only where a class overrides it."""
 
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
+    async def on_account_figures_recorded(self, heard: Heard[ops.AccountFiguresRecordedEvent]) -> None:
+        """W9.8: AccountFiguresRecorded. Optional: heard only where a class overrides it."""
 
-    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
-        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
-        where a class overrides it."""
-
-    async def on_trading_instruction_changed(self, heard: Heard[ops.TradingInstructionChangedEvent]) -> None:
-        """W11.16: To every subscriber, without an account scope. Optional: heard only where a
-        class overrides it."""
-
-    async def on_locate_updated(self, heard: Heard[ops.LocateUpdatedEvent]) -> None:
-        """W11.18: LocateUpdated. Optional: heard only where a class overrides it."""
+    async def on_bars_recorded(self, heard: Heard[ops.BarsRecordedEvent]) -> None:
+        """W10.5: A bar the lake recorded, on its dataset's subject. Optional: heard only where
+        a class overrides it."""
 
     async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
         """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
         within scope, by the account the booking is in. Optional: heard only where a class
         overrides it."""
 
-    async def on_prices_recorded(self, heard: Heard[ops.PricesRecordedEvent]) -> None:
-        """W10.5: A price the lake recorded, on its dataset's subject: one row, with its version
-        and sequence. Optional: heard only where a class overrides it."""
+    async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
+        """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
 
-    async def on_bars_recorded(self, heard: Heard[ops.BarsRecordedEvent]) -> None:
-        """W10.5: A bar the lake recorded, on its dataset's subject. Optional: heard only where
-        a class overrides it."""
-
-    async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
-        """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).
-        Optional: heard only where a class overrides it."""
-
-    async def on_job_finished(self, heard: Heard[ops.JobFinishedEvent]) -> None:
-        """W12.4: A job answered later has finished (W12.4), heard by the instance that ran it
-        alone. Optional: heard only where a class overrides it."""
+    async def on_derived_series_updated(self, heard: Heard[ops.DerivedSeriesUpdatedEvent]) -> None:
+        """W12.4: A standing job's recomputed figures (W12.4; approved by 1057 and 2026-11-09),
+        published to each instance holding the job, one event per holding instance, which alone
+        hears it (matrix/directed.tsv), conflated per job and figure key. Optional: heard only
+        where a class overrides it."""
 
     async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
         """W3.30: An event's group of contracts, at a version. Optional: heard only where a
         class overrides it."""
 
-    async def on_rates_recorded(self, heard: Heard[ops.RatesRecordedEvent]) -> None:
-        """W10.5: A rate the lake recorded, on its dataset's subject (W10.5): conflated.
-        Optional: heard only where a class overrides it."""
-
-    async def on_liveness_recorded(self, heard: Heard[ops.LivenessRecordedEvent]) -> None:
-        """W10.5: A dataset's liveness, on its subject: conflated per dataset and venue.
-        Optional: heard only where a class overrides it."""
-
-    async def on_statistics_recorded(self, heard: Heard[ops.StatisticsRecordedEvent]) -> None:
-        """W10.5: Contract v28 (W10.5): StatisticsRecorded's event. Optional: heard only where a
-        class overrides it."""
-
-    async def on_lifecycle_event_recorded(self, heard: Heard[ops.LifecycleEventRecordedEvent]) -> None:
-        """W9.19: Contract v28 (W9.19): LifecycleEventRecorded's event. Optional: heard only
+    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
+        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
         where a class overrides it."""
 
     async def on_factors_recorded(self, heard: Heard[ops.FactorsRecordedEvent]) -> None:
         """W10.5: Contract v29 (W10.5): FactorsRecorded's event, unconflated. Optional: heard
         only where a class overrides it."""
+
+    async def on_job_finished(self, heard: Heard[ops.JobFinishedEvent]) -> None:
+        """W12.4: A job answered later has finished (W12.4), heard by the instance that ran it
+        alone. Optional: heard only where a class overrides it."""
+
+    async def on_lifecycle_event_recorded(self, heard: Heard[ops.LifecycleEventRecordedEvent]) -> None:
+        """W9.19: Contract v28 (W9.19): LifecycleEventRecorded's event. Optional: heard only
+        where a class overrides it."""
+
+    async def on_liveness_recorded(self, heard: Heard[ops.LivenessRecordedEvent]) -> None:
+        """W10.5: A dataset's liveness, on its subject: conflated per dataset and venue.
+        Optional: heard only where a class overrides it."""
+
+    async def on_locate_updated(self, heard: Heard[ops.LocateUpdatedEvent]) -> None:
+        """W11.18: LocateUpdated. Optional: heard only where a class overrides it."""
+
+    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
+        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
+
+    async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
+        """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).
+        Optional: heard only where a class overrides it."""
+
+    async def on_position_changed(self, heard: Heard[ops.PositionChangedEvent]) -> None:
+        """W9.8: PositionChanged. Optional: heard only where a class overrides it."""
+
+    async def on_prices_recorded(self, heard: Heard[ops.PricesRecordedEvent]) -> None:
+        """W10.5: A price the lake recorded, on its dataset's subject: one row, with its version
+        and sequence. Optional: heard only where a class overrides it."""
+
+    async def on_rates_recorded(self, heard: Heard[ops.RatesRecordedEvent]) -> None:
+        """W10.5: A rate the lake recorded, on its dataset's subject (W10.5): conflated.
+        Optional: heard only where a class overrides it."""
+
+    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
+        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
+        record a person merged into the one that stays (W3.13); before it, a placeholder by its
+        INS- ID. Optional: heard only where a class overrides it."""
 
     async def on_series_recorded(self, heard: Heard[ops.SeriesRecordedEvent]) -> None:
         """W10.5: Contract v28, amended 2026-10-30 (W10.5; spec/one-data-access-model, step 2;
@@ -232,8 +230,10 @@ class Role(RoleBase):
         key, on its dataset's subject, heard by ListSeries' askers so a copy of a chain follows
         its listing. Optional: heard only where a class overrides it."""
 
-    async def on_derived_series_updated(self, heard: Heard[ops.DerivedSeriesUpdatedEvent]) -> None:
-        """W12.4: A standing job's recomputed figures (W12.4; approved by 1057 and 2026-11-09),
-        published to each instance holding the job, one event per holding instance, which alone
-        hears it (matrix/directed.tsv), conflated per job and figure key. Optional: heard only
-        where a class overrides it."""
+    async def on_statistics_recorded(self, heard: Heard[ops.StatisticsRecordedEvent]) -> None:
+        """W10.5: Contract v28 (W10.5): StatisticsRecorded's event. Optional: heard only where a
+        class overrides it."""
+
+    async def on_trading_instruction_changed(self, heard: Heard[ops.TradingInstructionChangedEvent]) -> None:
+        """W11.16: To every subscriber, without an account scope. Optional: heard only where a
+        class overrides it."""
