@@ -23,20 +23,20 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The connectivity role (broker and venue connectivity): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """Venue connectivity, an edge. The connectivity role: its acts on `self`, its
+    events as methods. Required events are abstract, so a class missing one is refused
+    when it is made, naming it; an optional event is heard only where a class overrides
+    it."""
 
     role: ClassVar[str] = "connectivity"
     #: Each event the role hears, by its row: the method it is handed to.
     EVENTS: ClassVar[Mapping[str, str]] = {
-        "ReplaceMergedInstrument": "on_replace_merged_instrument",
         "AccountAttributeChanged": "on_account_attribute_changed",
-        "PlacementUpdated": "on_placement_updated",
-        "ExecutionRecorded": "on_execution_recorded",
-        "TradingInstructionChanged": "on_trading_instruction_changed",
         "EventGroupChanged": "on_event_group_changed",
+        "ExecutionRecorded": "on_execution_recorded",
+        "PlacementUpdated": "on_placement_updated",
+        "ReplaceMergedInstrument": "on_replace_merged_instrument",
+        "TradingInstructionChanged": "on_trading_instruction_changed",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
@@ -45,66 +45,69 @@ class Role(RoleBase):
     })
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "resolve_identifier",
-        "report_missing_instrument",
-        "resolve_instrument",
-        "list_account_attributes",
-        "request_placement_change",
-        "report_placement",
-        "report_execution",
-        "report_charge",
-        "list_trading_instructions",
-        "list_orders",
-        "record_locate",
-        "report_venue_catalogue",
-        "report_value_date_roll",
-        "report_give_up",
-        "resolve_venue",
-        "report_missing_venue",
-        "read_calendar",
         "compute_date",
+        "list_account_attributes",
+        "list_event_groups",
+        "list_orders",
         "list_replacements",
         "list_templates",
+        "list_trading_instructions",
+        "read_calendar",
         "read_template",
-        "list_event_groups",
-        "report_latency",
-        "report_placement_quote",
         "record_lifecycle_event",
+        "record_locate",
+        "report_charge",
+        "report_execution",
+        "report_give_up",
+        "report_latency",
+        "report_missing_instrument",
+        "report_missing_venue",
+        "report_placement",
+        "report_placement_quote",
+        "report_value_date_roll",
+        "report_venue_catalogue",
+        "request_placement_change",
+        "resolve_identifier",
+        "resolve_instrument",
+        "resolve_venue",
     )
 
-    resolve_identifier = _Acts.resolve_identifier
-    report_missing_instrument = _Acts.report_missing_instrument
-    resolve_instrument = _Acts.resolve_instrument
-    list_account_attributes = _Acts.list_account_attributes
-    request_placement_change = _Acts.request_placement_change
-    report_placement = _Acts.report_placement
-    report_execution = _Acts.report_execution
-    report_charge = _Acts.report_charge
-    list_trading_instructions = _Acts.list_trading_instructions
-    list_orders = _Acts.list_orders
-    record_locate = _Acts.record_locate
-    report_venue_catalogue = _Acts.report_venue_catalogue
-    report_value_date_roll = _Acts.report_value_date_roll
-    report_give_up = _Acts.report_give_up
-    resolve_venue = _Acts.resolve_venue
-    report_missing_venue = _Acts.report_missing_venue
-    read_calendar = _Acts.read_calendar
     compute_date = _Acts.compute_date
+    list_account_attributes = _Acts.list_account_attributes
+    list_event_groups = _Acts.list_event_groups
+    list_orders = _Acts.list_orders
     list_replacements = _Acts.list_replacements
     list_templates = _Acts.list_templates
+    list_trading_instructions = _Acts.list_trading_instructions
+    read_calendar = _Acts.read_calendar
     read_template = _Acts.read_template
-    list_event_groups = _Acts.list_event_groups
-    report_latency = _Acts.report_latency
-    report_placement_quote = _Acts.report_placement_quote
     record_lifecycle_event = _Acts.record_lifecycle_event
-
-    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
-        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
-        record a person merged into the one that stays (W3.13); before it, a placeholder by its
-        INS- ID. Optional: heard only where a class overrides it."""
+    record_locate = _Acts.record_locate
+    report_charge = _Acts.report_charge
+    report_execution = _Acts.report_execution
+    report_give_up = _Acts.report_give_up
+    report_latency = _Acts.report_latency
+    report_missing_instrument = _Acts.report_missing_instrument
+    report_missing_venue = _Acts.report_missing_venue
+    report_placement = _Acts.report_placement
+    report_placement_quote = _Acts.report_placement_quote
+    report_value_date_roll = _Acts.report_value_date_roll
+    report_venue_catalogue = _Acts.report_venue_catalogue
+    request_placement_change = _Acts.request_placement_change
+    resolve_identifier = _Acts.resolve_identifier
+    resolve_instrument = _Acts.resolve_instrument
+    resolve_venue = _Acts.resolve_venue
 
     async def on_account_attribute_changed(self, heard: Heard[ops.AccountAttributeChangedEvent]) -> None:
         """W9.8: AccountAttributeChanged. Optional: heard only where a class overrides it."""
+
+    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
+        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
+        class overrides it."""
+
+    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
+        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
+        where a class overrides it."""
 
     @abstractmethod
     async def on_placement_updated(self, heard: Heard[ops.PlacementUpdatedEvent]) -> None:
@@ -112,15 +115,12 @@ class Role(RoleBase):
         plugin it names, alone of its role (matrix/directed.tsv). Required: the connectivity
         suite's `acknowledges-a-placement-naming-it` expects it heard."""
 
-    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
-        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
-        where a class overrides it."""
+    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
+        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
+        record a person merged into the one that stays (W3.13); before it, a placeholder by its
+        INS- ID. Optional: heard only where a class overrides it."""
 
     @abstractmethod
     async def on_trading_instruction_changed(self, heard: Heard[ops.TradingInstructionChangedEvent]) -> None:
         """W11.16: To every subscriber, without an account scope. Required: the connectivity
         suite's `cancels-at-the-venue-on-a-stop` expects it heard."""
-
-    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
-        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
-        class overrides it."""

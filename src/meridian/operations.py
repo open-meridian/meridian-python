@@ -230,102 +230,434 @@ def as_money(message: ops.Money) -> Money:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ExternalAccount:
-    """One account a connection reaches, as the custodian presents it.
+class PricedUnit:
+    """PricedUnit.
 
-    The SDK's form of the wire's ExternalAccount: a number as a Decimal, an amount
+    The SDK's form of the wire's PricedUnit: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    external_account_id: str = ""
-    name: str = ""
-    venue_account_type: str = ""
-    account_kind: ops.AccountKind | str | None = None
-    account_kind_as_reported: ops.AsReported | None = None
-
-
-def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
-    """A ExternalAccount as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ExternalAccount):
-        raise TypeError(f"{name} is a meridian.ExternalAccount, not {type(value).__name__}")
-    return ops.ExternalAccount(
-        external_account_id=value.external_account_id,
-        name=value.name,
-        venue_account_type=value.venue_account_type,
-        account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
-        account_kind_as_reported=value.account_kind_as_reported,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class StatementFigures:
-    """A statement's figures for one margin segment, each as the venue
-    reported it and unset where it reported none; never derived.
-
-    The SDK's form of the wire's StatementFigures: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    segment: str = ""
-    buying_power: Money | None = None
-    margin_requirement: Money | None = None
-    maintenance_excess: Money | None = None
-    initial_margin: Money | None = None
-    variation_margin: Money | None = None
-    net_liquidation: Money | None = None
-    collateral: Sequence[ReportedCollateral] = ()
-
-
-def _statement_figures(value: StatementFigures, name: str) -> ops.StatementFigures:
-    """A StatementFigures as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, StatementFigures):
-        raise TypeError(f"{name} is a meridian.StatementFigures, not {type(value).__name__}")
-    return ops.StatementFigures(
-        segment=value.segment,
-        buying_power=None if value.buying_power is None else _money(value.buying_power, f"{name}.buying_power"),
-        margin_requirement=None if value.margin_requirement is None else _money(value.margin_requirement, f"{name}.margin_requirement"),
-        maintenance_excess=None if value.maintenance_excess is None else _money(value.maintenance_excess, f"{name}.maintenance_excess"),
-        initial_margin=None if value.initial_margin is None else _money(value.initial_margin, f"{name}.initial_margin"),
-        variation_margin=None if value.variation_margin is None else _money(value.variation_margin, f"{name}.variation_margin"),
-        net_liquidation=None if value.net_liquidation is None else _money(value.net_liquidation, f"{name}.net_liquidation"),
-        collateral=[_reported_collateral(each, f"{name}.collateral[{i}]") for i, each in enumerate(value.collateral)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ReportedCollateral:
-    """One collateral balance under a margin segment, each field as the
-    venue reports it and unset where it does not; never derived.
-
-    The SDK's form of the wire's ReportedCollateral: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    direction: ops.CollateralDirection | str | None = None
     instrument_id: str = ""
-    unresolved_identifiers: Sequence[ops.Identifier] = ()
-    quantity: Decimal | int
-    value: Money | None = None
-    haircut: Decimal | int | None = None
-    value_after_haircut: Money | None = None
-    held_at: str = ""
-    reusable: bool | None = None
+    scenario_key: ScenarioKey | None = None
+    value_per_unit: Money
 
 
-def _reported_collateral(value: ReportedCollateral, name: str) -> ops.ReportedCollateral:
-    """A ReportedCollateral as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedCollateral):
-        raise TypeError(f"{name} is a meridian.ReportedCollateral, not {type(value).__name__}")
-    return ops.ReportedCollateral(
-        direction=_enum(ops.CollateralDirection, value.direction, f"{name}.direction"),
+def _priced_unit(value: PricedUnit, name: str) -> ops.PricedUnit:
+    """A PricedUnit as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PricedUnit):
+        raise TypeError(f"{name} is a meridian.PricedUnit, not {type(value).__name__}")
+    return ops.PricedUnit(
         instrument_id=value.instrument_id,
-        unresolved_identifiers=list(value.unresolved_identifiers),
+        scenario_key=None if value.scenario_key is None else _scenario_key(value.scenario_key, f"{name}.scenario_key"),
+        value_per_unit=_money(value.value_per_unit, f"{name}.value_per_unit"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScenarioKey:
+    """Which scenario a figure is under (the first release's Q13, approved
+    2026-10-14): one shape for what-ifs, VaR's days, resolution payoffs and,
+    from v28, a grid point, which adds a kind and no field.
+
+    The SDK's form of the wire's ScenarioKey: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.ScenarioKind | str | None = None
+    business_date: date | str = ""
+    outcome_instrument_id: str = ""
+    scenario_row_key: str = ""
+    scenario_version: int = 0
+    axis_positions: Sequence[int] = ()
+
+
+def _scenario_key(value: ScenarioKey, name: str) -> ops.ScenarioKey:
+    """A ScenarioKey as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ScenarioKey):
+        raise TypeError(f"{name} is a meridian.ScenarioKey, not {type(value).__name__}")
+    return ops.ScenarioKey(
+        kind=_enum(ops.ScenarioKind, value.kind, f"{name}.kind"),
+        business_date=_date(value.business_date, f"{name}.business_date"),
+        outcome_instrument_id=value.outcome_instrument_id,
+        scenario_row_key=value.scenario_row_key,
+        scenario_version=value.scenario_version,
+        axis_positions=list(value.axis_positions),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Sensitivity:
+    """A sensitivity a model declares: carried empty in v26.
+
+    The SDK's form of the wire's Sensitivity: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    scenario_key: ScenarioKey | None = None
+    name: str = ""
+    value: Decimal | int
+
+
+def _sensitivity(value: Sensitivity, name: str) -> ops.Sensitivity:
+    """A Sensitivity as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Sensitivity):
+        raise TypeError(f"{name} is a meridian.Sensitivity, not {type(value).__name__}")
+    return ops.Sensitivity(
+        instrument_id=value.instrument_id,
+        scenario_key=None if value.scenario_key is None else _scenario_key(value.scenario_key, f"{name}.scenario_key"),
+        name=value.name,
+        value=_decimal(value.value, f"{name}.value"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Allocation:
+    """One account's part of a booking (W11.27).
+
+    The SDK's form of the wire's Allocation: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    allocation_id: str = ""
+    account_id: str = ""
+    sleeve: str = ""
+    quantity: Decimal | int
+    average_price: Money
+    gross_amount: Money
+    fees: Sequence[Fee] = ()
+    net_amount: Money
+    intended_settlement_date: date | str = ""
+    average_priced: bool = False
+    relieve_lot_ids: Sequence[str] = ()
+    reason: str = ""
+    error_cause: ops.ErrorCause | str | None = None
+    error_text: str = ""
+    give_up_answers: Sequence[GiveUpRecord] = ()
+    accrued_interest: Money | None = None
+    markup: Money | None = None
+    prevailing_market_price: Money | None = None
+    prevailing_market_price_basis: ops.PrevailingMarketPriceBasis | str | None = None
+    prevailing_market_price_reference: ops.PrevailingMarketPriceReference | None = None
+    capacity: ops.Capacity | str | None = None
+    execution_time_ns: int = 0
+    execution_time_precision: ops.TimePrecision | str | None = None
+    no_remuneration: bool = False
+
+
+def _allocation(value: Allocation, name: str) -> ops.Allocation:
+    """A Allocation as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Allocation):
+        raise TypeError(f"{name} is a meridian.Allocation, not {type(value).__name__}")
+    return ops.Allocation(
+        allocation_id=value.allocation_id,
+        account_id=value.account_id,
+        sleeve=value.sleeve,
         quantity=_decimal(value.quantity, f"{name}.quantity"),
-        value=None if value.value is None else _money(value.value, f"{name}.value"),
-        haircut=None if value.haircut is None else _decimal(value.haircut, f"{name}.haircut"),
-        value_after_haircut=None if value.value_after_haircut is None else _money(value.value_after_haircut, f"{name}.value_after_haircut"),
-        held_at=value.held_at,
-        **_stated(reusable=value.reusable),
+        average_price=_money(value.average_price, f"{name}.average_price"),
+        gross_amount=_money(value.gross_amount, f"{name}.gross_amount"),
+        fees=[_fee(each, f"{name}.fees[{i}]") for i, each in enumerate(value.fees)],
+        net_amount=_money(value.net_amount, f"{name}.net_amount"),
+        intended_settlement_date=_date(value.intended_settlement_date, f"{name}.intended_settlement_date"),
+        average_priced=value.average_priced,
+        relieve_lot_ids=list(value.relieve_lot_ids),
+        reason=value.reason,
+        error_cause=_enum(ops.ErrorCause, value.error_cause, f"{name}.error_cause"),
+        error_text=value.error_text,
+        give_up_answers=[_give_up_record(each, f"{name}.give_up_answers[{i}]") for i, each in enumerate(value.give_up_answers)],
+        accrued_interest=None if value.accrued_interest is None else _money(value.accrued_interest, f"{name}.accrued_interest"),
+        markup=None if value.markup is None else _money(value.markup, f"{name}.markup"),
+        prevailing_market_price=None if value.prevailing_market_price is None else _money(value.prevailing_market_price, f"{name}.prevailing_market_price"),
+        prevailing_market_price_basis=_enum(ops.PrevailingMarketPriceBasis, value.prevailing_market_price_basis, f"{name}.prevailing_market_price_basis"),
+        prevailing_market_price_reference=value.prevailing_market_price_reference,
+        capacity=_enum(ops.Capacity, value.capacity, f"{name}.capacity"),
+        execution_time_ns=value.execution_time_ns,
+        execution_time_precision=_enum(ops.TimePrecision, value.execution_time_precision, f"{name}.execution_time_precision"),
+        no_remuneration=value.no_remuneration,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Fee:
+    """A fee (requirement 26), in any asset with a cash instrument (v18).
+
+    The SDK's form of the wire's Fee: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.FeeKind | str | None = None
+    amount: Money
+    capitalised: bool = False
+
+
+def _fee(value: Fee, name: str) -> ops.Fee:
+    """A Fee as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Fee):
+        raise TypeError(f"{name} is a meridian.Fee, not {type(value).__name__}")
+    return ops.Fee(
+        kind=_enum(ops.FeeKind, value.kind, f"{name}.kind"),
+        amount=_money(value.amount, f"{name}.amount"),
+        capitalised=value.capitalised,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class GiveUpRecord:
+    """A prime's answer to a give-up (W11.32), its own record, as FIX sends
+    each AllocationReport (AS) as its own message.
+
+    The SDK's form of the wire's GiveUpRecord: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    answer: ops.GiveUpAnswer | str | None = None
+    prime_reference: str = ""
+    reason: str = ""
+    entry: ops.EntryMeta | None = None
+
+
+def _give_up_record(value: GiveUpRecord, name: str) -> ops.GiveUpRecord:
+    """A GiveUpRecord as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, GiveUpRecord):
+        raise TypeError(f"{name} is a meridian.GiveUpRecord, not {type(value).__name__}")
+    return ops.GiveUpRecord(
+        answer=_enum(ops.GiveUpAnswer, value.answer, f"{name}.answer"),
+        prime_reference=value.prime_reference,
+        reason=value.reason,
+        entry=value.entry,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class TenorDateInputs:
+    """W3.20: a tenor date from a trade date.
+
+    The SDK's form of the wire's TenorDateInputs: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    pair: Sequence[str] = ()
+    tenor: Tenor | None = None
+    trade_date: date | str = ""
+
+
+def _tenor_date_inputs(value: TenorDateInputs, name: str) -> ops.TenorDateInputs:
+    """A TenorDateInputs as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, TenorDateInputs):
+        raise TypeError(f"{name} is a meridian.TenorDateInputs, not {type(value).__name__}")
+    return ops.TenorDateInputs(
+        pair=list(value.pair),
+        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
+        trade_date=_date(value.trade_date, f"{name}.trade_date"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tenor:
+    """Tenor.
+
+    The SDK's form of the wire's Tenor: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    count: int = 0
+    unit: ops.TenorUnit | str | None = None
+
+
+def _tenor(value: Tenor, name: str) -> ops.Tenor:
+    """A Tenor as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Tenor):
+        raise TypeError(f"{name} is a meridian.Tenor, not {type(value).__name__}")
+    return ops.Tenor(
+        count=value.count,
+        unit=_enum(ops.TenorUnit, value.unit, f"{name}.unit"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RollInputs:
+    """W3.20: a date rolled by a convention on a set of calendars.
+
+    The SDK's form of the wire's RollInputs: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    date: date | str = ""
+    convention: ops.BusinessDayConvention | str | None = None
+    calendars: Sequence[str] = ()
+
+
+def _roll_inputs(value: RollInputs, name: str) -> ops.RollInputs:
+    """A RollInputs as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, RollInputs):
+        raise TypeError(f"{name} is a meridian.RollInputs, not {type(value).__name__}")
+    return ops.RollInputs(
+        date=_date(value.date, f"{name}.date"),
+        convention=_enum(ops.BusinessDayConvention, value.convention, f"{name}.convention"),
+        calendars=list(value.calendars),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class StrategyInstruction:
+    """A strategy for the venue to work (step 6's Q11): the kinds name which
+    of a broker's strategies, described in its catalogue on FIXatdl's model
+    (W11.20), is its VWAP, TWAP, POV or IS.
+
+    The SDK's form of the wire's StrategyInstruction: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.StrategyKind | str | None = None
+    start_ns: int = 0
+    end_ns: int = 0
+    participation: Decimal | int | None = None
+    urgency: ops.Urgency | str | None = None
+    max_participation: Decimal | int | None = None
+    price_limit: Money | None = None
+
+
+def _strategy_instruction(value: StrategyInstruction, name: str) -> ops.StrategyInstruction:
+    """A StrategyInstruction as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, StrategyInstruction):
+        raise TypeError(f"{name} is a meridian.StrategyInstruction, not {type(value).__name__}")
+    return ops.StrategyInstruction(
+        kind=_enum(ops.StrategyKind, value.kind, f"{name}.kind"),
+        start_ns=value.start_ns,
+        end_ns=value.end_ns,
+        participation=None if value.participation is None else _decimal(value.participation, f"{name}.participation"),
+        urgency=_enum(ops.Urgency, value.urgency, f"{name}.urgency"),
+        max_participation=None if value.max_participation is None else _decimal(value.max_participation, f"{name}.max_participation"),
+        price_limit=None if value.price_limit is None else _money(value.price_limit, f"{name}.price_limit"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubjectRef:
+    """One entity a row is about.
+
+    The SDK's form of the wire's SubjectRef: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    entity_id: str = ""
+    role: ops.SubjectRole | str | None = None
+
+
+def _subject_ref(value: SubjectRef, name: str) -> ops.SubjectRef:
+    """A SubjectRef as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SubjectRef):
+        raise TypeError(f"{name} is a meridian.SubjectRef, not {type(value).__name__}")
+    return ops.SubjectRef(
+        entity_id=value.entity_id,
+        role=_enum(ops.SubjectRole, value.role, f"{name}.role"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class BreakCause:
+    """The item found to cause a break, linked by value (Q23's target).
+
+    The SDK's form of the wire's BreakCause: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    category: ops.BreakCauseCategory | str | None = None
+    street_record: ops.StreetRecordRef | None = None
+    book_entry: ops.JournalRef | None = None
+    pending_settlement: PendingSettlementRef | None = None
+    event_reference: str | None = None
+    none_found: bool | None = None
+    activity: ops.ActivityRef | None = None
+    date_check: DateCheck | None = None
+    note: str = ""
+
+
+def _break_cause(value: BreakCause, name: str) -> ops.BreakCause:
+    """A BreakCause as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, BreakCause):
+        raise TypeError(f"{name} is a meridian.BreakCause, not {type(value).__name__}")
+    return ops.BreakCause(
+        category=_enum(ops.BreakCauseCategory, value.category, f"{name}.category"),
+        **_arm(f"{name}.item", street_record=value.street_record, book_entry=value.book_entry, pending_settlement=None if value.pending_settlement is None else _pending_settlement_ref(value.pending_settlement, f"{name}.pending_settlement"), event_reference=value.event_reference, none_found=value.none_found, activity=value.activity, date_check=None if value.date_check is None else _date_check(value.date_check, f"{name}.date_check")),
+        note=value.note,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class PendingSettlementRef:
+    """PendingSettlementRef.
+
+    The SDK's form of the wire's PendingSettlementRef: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
+    value_date: date | str = ""
+
+
+def _pending_settlement_ref(value: PendingSettlementRef, name: str) -> ops.PendingSettlementRef:
+    """A PendingSettlementRef as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PendingSettlementRef):
+        raise TypeError(f"{name} is a meridian.PendingSettlementRef, not {type(value).__name__}")
+    return ops.PendingSettlementRef(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
+        value_date=_date(value.value_date, f"{name}.value_date"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class DateCheck:
+    """What the date read found of one date (W3.20, W9.4; the calendars
+    spec's requirement 14; contract v22): the date, the calendars and their
+    versions it was checked on, and why the day is closed.
+
+    The SDK's form of the wire's DateCheck: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    date: date | str = ""
+    calendars: Sequence[ops.CalendarRef] = ()
+    reason: ops.DateCheckReason | str | None = None
+    holiday_name: str = ""
+
+
+def _date_check(value: DateCheck, name: str) -> ops.DateCheck:
+    """A DateCheck as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, DateCheck):
+        raise TypeError(f"{name} is a meridian.DateCheck, not {type(value).__name__}")
+    return ops.DateCheck(
+        date=_date(value.date, f"{name}.date"),
+        calendars=list(value.calendars),
+        reason=_enum(ops.DateCheckReason, value.reason, f"{name}.reason"),
+        holiday_name=value.holiday_name,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class TemplateFieldValue:
+    """A value at a template field's path, with its provenance (W3.4,
+    W3.23).
+
+    The SDK's form of the wire's TemplateFieldValue: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    path: str = ""
+    value: str = ""
+    provenance: Provenance | None = None
+
+
+def _template_field_value(value: TemplateFieldValue, name: str) -> ops.TemplateFieldValue:
+    """A TemplateFieldValue as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, TemplateFieldValue):
+        raise TypeError(f"{name} is a meridian.TemplateFieldValue, not {type(value).__name__}")
+    return ops.TemplateFieldValue(
+        path=value.path,
+        value=value.value,
+        provenance=None if value.provenance is None else _provenance(value.provenance, f"{name}.provenance"),
     )
 
 
@@ -415,669 +747,97 @@ def _date_rule_ref(value: DateRuleRef, name: str) -> ops.DateRuleRef:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReportedLot:
-    """One lot of a holding, as the custodian lists it.
+class LifecycleEvent:
+    """Contract v28: a listed option's exercise, assignment or expiry, or a
+    future's day of settlement variation, reported, proposed or released,
+    each its own record (contract v28, W9.16 to W9.19).
 
-    The SDK's form of the wire's ReportedLot: a number as a Decimal, an amount
+    The SDK's form of the wire's LifecycleEvent: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    quantity: Decimal | int
-    cost: Money | None = None
-    acquired_date: date | str = ""
-
-
-def _reported_lot(value: ReportedLot, name: str) -> ops.ReportedLot:
-    """A ReportedLot as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedLot):
-        raise TypeError(f"{name} is a meridian.ReportedLot, not {type(value).__name__}")
-    return ops.ReportedLot(
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        cost=None if value.cost is None else _money(value.cost, f"{name}.cost"),
-        acquired_date=_date(value.acquired_date, f"{name}.acquired_date"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ReportedEncumbrance:
-    """One sub-balance of a holding, as the source reports it.
-
-    The SDK's form of the wire's ReportedEncumbrance: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    kind: ops.EncumbranceKind | str | None = None
-    quantity: Decimal | int
-    available: bool | None = None
-    source_code: str = ""
-    pledgee: str = ""
-    held_at: str = ""
-    segment: str = ""
-    detail: str = ""
-
-
-def _reported_encumbrance(value: ReportedEncumbrance, name: str) -> ops.ReportedEncumbrance:
-    """A ReportedEncumbrance as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedEncumbrance):
-        raise TypeError(f"{name} is a meridian.ReportedEncumbrance, not {type(value).__name__}")
-    return ops.ReportedEncumbrance(
-        kind=_enum(ops.EncumbranceKind, value.kind, f"{name}.kind"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        **_stated(available=value.available),
-        source_code=value.source_code,
-        pledgee=value.pledgee,
-        held_at=value.held_at,
-        segment=value.segment,
-        detail=value.detail,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ReportedPending:
-    """A quantity not yet settled, and the date it is due to (W2.3, contract
-    v11).
-
-    The SDK's form of the wire's ReportedPending: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    value_date: date | str = ""
-    quantity: Decimal | int
-
-
-def _reported_pending(value: ReportedPending, name: str) -> ops.ReportedPending:
-    """A ReportedPending as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedPending):
-        raise TypeError(f"{name} is a meridian.ReportedPending, not {type(value).__name__}")
-    return ops.ReportedPending(
-        value_date=_date(value.value_date, f"{name}.value_date"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class CustodialActivity:
-    """One activity on an account, as the custodian states it: a purchase, a
-    sale, a reinvested dividend, a dividend or interest, a fee or a tax, a
-    split or another corporate action, a transfer, a contribution, a
-    withdrawal or a journal (spec/the-custodians-activity-explains-a-break).
-
-    The SDK's form of the wire's CustodialActivity: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    external_activity_id: str = ""
-    kind: ops.ActivityKind | str | None = None
-    kind_as_reported: ops.AsReported | None = None
+    event_id: str = ""
+    account_id: str = ""
     instrument_id: str = ""
-    instrument_as_reported: ops.AsReported | None = None
-    trade_date: date | str = ""
-    settlement_date: date | str = ""
-    units: Decimal | int | None = None
-    price: Money | None = None
-    amount: Money | None = None
-    description: str = ""
+    kind: ops.LifecycleEventKind | str | None = None
+    state: ops.LifecycleEventState | str | None = None
+    quantity: Decimal | int
+    event_date: date | str = ""
+    deliveries: Sequence[LifecycleDelivery] = ()
+    cash: Money | None = None
+    settlement_price: Money | None = None
+    external_event_id: str = ""
+    answers_event_id: str = ""
+    proposal_basis: Money | None = None
     raw_record: ops.RawRecordRef | None = None
-    provenance: Sequence[Provenance] = ()
-
-
-def _custodial_activity(value: CustodialActivity, name: str) -> ops.CustodialActivity:
-    """A CustodialActivity as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, CustodialActivity):
-        raise TypeError(f"{name} is a meridian.CustodialActivity, not {type(value).__name__}")
-    return ops.CustodialActivity(
-        external_activity_id=value.external_activity_id,
-        kind=_enum(ops.ActivityKind, value.kind, f"{name}.kind"),
-        kind_as_reported=value.kind_as_reported,
-        instrument_id=value.instrument_id,
-        instrument_as_reported=value.instrument_as_reported,
-        trade_date=_date(value.trade_date, f"{name}.trade_date"),
-        settlement_date=_date(value.settlement_date, f"{name}.settlement_date"),
-        units=None if value.units is None else _decimal(value.units, f"{name}.units"),
-        price=None if value.price is None else _money(value.price, f"{name}.price"),
-        amount=None if value.amount is None else _money(value.amount, f"{name}.amount"),
-        description=value.description,
-        raw_record=value.raw_record,
-        provenance=[_provenance(each, f"{name}.provenance[{i}]") for i, each in enumerate(value.provenance)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BinaryEventContract:
-    """A binary event contract's attributes (contract v19; plans/the-lake-
-    prices- the-book, Q38): what it pays and when trading in it closes.
-
-    The SDK's form of the wire's BinaryEventContract: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    payout: Money | None = None
-    closes_at_ns: int = 0
-    floor: EventContractBound | None = None
-    cap: EventContractBound | None = None
-    bound_unit: str = ""
-    category: str = ""
-
-
-def _binary_event_contract(value: BinaryEventContract, name: str) -> ops.BinaryEventContract:
-    """A BinaryEventContract as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, BinaryEventContract):
-        raise TypeError(f"{name} is a meridian.BinaryEventContract, not {type(value).__name__}")
-    return ops.BinaryEventContract(
-        payout=None if value.payout is None else _money(value.payout, f"{name}.payout"),
-        closes_at_ns=value.closes_at_ns,
-        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
-        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
-        bound_unit=value.bound_unit,
-        category=value.category,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class EventContractBound:
-    """One bound of a range market (A4): Kalshi's `greater` and
-    `greater_or_equal` are inclusive false and true.
-
-    The SDK's form of the wire's EventContractBound: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    value: Decimal | int
-    inclusive: bool = False
-
-
-def _event_contract_bound(value: EventContractBound, name: str) -> ops.EventContractBound:
-    """A EventContractBound as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, EventContractBound):
-        raise TypeError(f"{name} is a meridian.EventContractBound, not {type(value).__name__}")
-    return ops.EventContractBound(
-        value=_decimal(value.value, f"{name}.value"),
-        inclusive=value.inclusive,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class OpeningSource:
-    """OpeningSource.
-
-    The SDK's form of the wire's OpeningSource: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    kind: ops.OpeningSourceKind | str | None = None
-    name: str = ""
-    as_of_date: date | str = ""
-    basis: ops.PositionBasis | str | None = None
-    street_records: Sequence[ops.StreetRecordRef] = ()
-
-
-def _opening_source(value: OpeningSource, name: str) -> ops.OpeningSource:
-    """A OpeningSource as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, OpeningSource):
-        raise TypeError(f"{name} is a meridian.OpeningSource, not {type(value).__name__}")
-    return ops.OpeningSource(
-        kind=_enum(ops.OpeningSourceKind, value.kind, f"{name}.kind"),
-        name=value.name,
-        as_of_date=_date(value.as_of_date, f"{name}.as_of_date"),
-        basis=_enum(ops.PositionBasis, value.basis, f"{name}.basis"),
-        street_records=list(value.street_records),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class OpeningPosition:
-    """OpeningPosition.
-
-    The SDK's form of the wire's OpeningPosition: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-    trade_date_quantity: Decimal | int
-    settled_quantity: Decimal | int | None = None
-    pending: Sequence[PendingSettlement] = ()
-    lots: Sequence[OpeningLot] = ()
-
-
-def _opening_position(value: OpeningPosition, name: str) -> ops.OpeningPosition:
-    """A OpeningPosition as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, OpeningPosition):
-        raise TypeError(f"{name} is a meridian.OpeningPosition, not {type(value).__name__}")
-    return ops.OpeningPosition(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-        trade_date_quantity=_decimal(value.trade_date_quantity, f"{name}.trade_date_quantity"),
-        settled_quantity=None if value.settled_quantity is None else _decimal(value.settled_quantity, f"{name}.settled_quantity"),
-        pending=[_pending_settlement(each, f"{name}.pending[{i}]") for i, each in enumerate(value.pending)],
-        lots=[_opening_lot(each, f"{name}.lots[{i}]") for i, each in enumerate(value.lots)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PendingSettlement:
-    """PendingSettlement.
-
-    The SDK's form of the wire's PendingSettlement: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    value_date: date | str = ""
-    quantity: Decimal | int
-    state: ops.PendingState | None = None
-
-
-def _pending_settlement(value: PendingSettlement, name: str) -> ops.PendingSettlement:
-    """A PendingSettlement as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PendingSettlement):
-        raise TypeError(f"{name} is a meridian.PendingSettlement, not {type(value).__name__}")
-    return ops.PendingSettlement(
-        value_date=_date(value.value_date, f"{name}.value_date"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        state=value.state,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class OpeningLot:
-    """OpeningLot.
-
-    The SDK's form of the wire's OpeningLot: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    quantity: Decimal | int
-    terms: LotTerms | None = None
-
-
-def _opening_lot(value: OpeningLot, name: str) -> ops.OpeningLot:
-    """A OpeningLot as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, OpeningLot):
-        raise TypeError(f"{name} is a meridian.OpeningLot, not {type(value).__name__}")
-    return ops.OpeningLot(
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        terms=None if value.terms is None else _lot_terms(value.terms, f"{name}.terms"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LotTerms:
-    """LotTerms.
-
-    The SDK's form of the wire's LotTerms: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    unit_cost: Money | None = None
-    cost: Money | None = None
-    acquired_date: date | str = ""
-    holding_period_start: date | str = ""
-    settlement_date: date | str = ""
-    source: ops.LotSource | str | None = None
-
-
-def _lot_terms(value: LotTerms, name: str) -> ops.LotTerms:
-    """A LotTerms as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, LotTerms):
-        raise TypeError(f"{name} is a meridian.LotTerms, not {type(value).__name__}")
-    return ops.LotTerms(
-        unit_cost=None if value.unit_cost is None else _money(value.unit_cost, f"{name}.unit_cost"),
-        cost=None if value.cost is None else _money(value.cost, f"{name}.cost"),
-        acquired_date=_date(value.acquired_date, f"{name}.acquired_date"),
-        holding_period_start=_date(value.holding_period_start, f"{name}.holding_period_start"),
-        settlement_date=_date(value.settlement_date, f"{name}.settlement_date"),
-        source=_enum(ops.LotSource, value.source, f"{name}.source"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PositionKey:
-    """PositionKey.
-
-    The SDK's form of the wire's PositionKey: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-
-
-def _position_key(value: PositionKey, name: str) -> ops.PositionKey:
-    """A PositionKey as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PositionKey):
-        raise TypeError(f"{name} is a meridian.PositionKey, not {type(value).__name__}")
-    return ops.PositionKey(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BreakDifference:
-    """BreakDifference.
-
-    The SDK's form of the wire's BreakDifference: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    field: str = ""
-    book: BreakValue | None = None
-    street: BreakValue | None = None
-
-
-def _break_difference(value: BreakDifference, name: str) -> ops.BreakDifference:
-    """A BreakDifference as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, BreakDifference):
-        raise TypeError(f"{name} is a meridian.BreakDifference, not {type(value).__name__}")
-    return ops.BreakDifference(
-        field=value.field,
-        book=None if value.book is None else _break_value(value.book, f"{name}.book"),
-        street=None if value.street is None else _break_value(value.street, f"{name}.street"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BreakValue:
-    """One side of a difference; unset: absent on that side.
-
-    The SDK's form of the wire's BreakValue: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    quantity: Decimal | int | None = None
-    amount: Money | None = None
-    text: str | None = None
-
-
-def _break_value(value: BreakValue, name: str) -> ops.BreakValue:
-    """A BreakValue as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, BreakValue):
-        raise TypeError(f"{name} is a meridian.BreakValue, not {type(value).__name__}")
-    return ops.BreakValue(
-        **_arm(f"{name}.value", quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"), amount=None if value.amount is None else _money(value.amount, f"{name}.amount"), text=value.text),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BreakCause:
-    """The item found to cause a break, linked by value (Q23's target).
-
-    The SDK's form of the wire's BreakCause: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    category: ops.BreakCauseCategory | str | None = None
-    street_record: ops.StreetRecordRef | None = None
-    book_entry: ops.JournalRef | None = None
-    pending_settlement: PendingSettlementRef | None = None
-    event_reference: str | None = None
-    none_found: bool | None = None
-    activity: ops.ActivityRef | None = None
-    date_check: DateCheck | None = None
-    note: str = ""
-
-
-def _break_cause(value: BreakCause, name: str) -> ops.BreakCause:
-    """A BreakCause as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, BreakCause):
-        raise TypeError(f"{name} is a meridian.BreakCause, not {type(value).__name__}")
-    return ops.BreakCause(
-        category=_enum(ops.BreakCauseCategory, value.category, f"{name}.category"),
-        **_arm(f"{name}.item", street_record=value.street_record, book_entry=value.book_entry, pending_settlement=None if value.pending_settlement is None else _pending_settlement_ref(value.pending_settlement, f"{name}.pending_settlement"), event_reference=value.event_reference, none_found=value.none_found, activity=value.activity, date_check=None if value.date_check is None else _date_check(value.date_check, f"{name}.date_check")),
-        note=value.note,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PendingSettlementRef:
-    """PendingSettlementRef.
-
-    The SDK's form of the wire's PendingSettlementRef: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-    value_date: date | str = ""
-
-
-def _pending_settlement_ref(value: PendingSettlementRef, name: str) -> ops.PendingSettlementRef:
-    """A PendingSettlementRef as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PendingSettlementRef):
-        raise TypeError(f"{name} is a meridian.PendingSettlementRef, not {type(value).__name__}")
-    return ops.PendingSettlementRef(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-        value_date=_date(value.value_date, f"{name}.value_date"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class DateCheck:
-    """What the date read found of one date (W3.20, W9.4; the calendars
-    spec's requirement 14; contract v22): the date, the calendars and their
-    versions it was checked on, and why the day is closed.
-
-    The SDK's form of the wire's DateCheck: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    date: date | str = ""
-    calendars: Sequence[ops.CalendarRef] = ()
-    reason: ops.DateCheckReason | str | None = None
-    holiday_name: str = ""
-
-
-def _date_check(value: DateCheck, name: str) -> ops.DateCheck:
-    """A DateCheck as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, DateCheck):
-        raise TypeError(f"{name} is a meridian.DateCheck, not {type(value).__name__}")
-    return ops.DateCheck(
-        date=_date(value.date, f"{name}.date"),
-        calendars=list(value.calendars),
-        reason=_enum(ops.DateCheckReason, value.reason, f"{name}.reason"),
-        holiday_name=value.holiday_name,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class AgreementFigures:
-    """AgreementFigures.
-
-    The SDK's form of the wire's AgreementFigures: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    agreement: ops.MarginAgreementRef | None = None
-    figures: StatementFigures | None = None
-    position_values: Sequence[ReportedPositionValue] = ()
-
-
-def _agreement_figures(value: AgreementFigures, name: str) -> ops.AgreementFigures:
-    """A AgreementFigures as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, AgreementFigures):
-        raise TypeError(f"{name} is a meridian.AgreementFigures, not {type(value).__name__}")
-    return ops.AgreementFigures(
-        agreement=value.agreement,
-        figures=None if value.figures is None else _statement_figures(value.figures, f"{name}.figures"),
-        position_values=[_reported_position_value(each, f"{name}.position_values[{i}]") for i, each in enumerate(value.position_values)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ReportedPositionValue:
-    """The custodian's, labelled as such (Q8, revised and ruled); never a
-    position's own.
-
-    The SDK's form of the wire's ReportedPositionValue: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-    market_value: Money | None = None
-    margin_requirement: Money | None = None
-
-
-def _reported_position_value(value: ReportedPositionValue, name: str) -> ops.ReportedPositionValue:
-    """A ReportedPositionValue as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedPositionValue):
-        raise TypeError(f"{name} is a meridian.ReportedPositionValue, not {type(value).__name__}")
-    return ops.ReportedPositionValue(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-        market_value=None if value.market_value is None else _money(value.market_value, f"{name}.market_value"),
-        margin_requirement=None if value.margin_requirement is None else _money(value.margin_requirement, f"{name}.margin_requirement"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PositionEncumbrances:
-    """One position's encumbrances, as a statement states them: the whole
-    set, empty when the statement reports none.
-
-    The SDK's form of the wire's PositionEncumbrances: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-    encumbrances: Sequence[Encumbrance] = ()
-
-
-def _position_encumbrances(value: PositionEncumbrances, name: str) -> ops.PositionEncumbrances:
-    """A PositionEncumbrances as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PositionEncumbrances):
-        raise TypeError(f"{name} is a meridian.PositionEncumbrances, not {type(value).__name__}")
-    return ops.PositionEncumbrances(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-        encumbrances=[_encumbrance(each, f"{name}.encumbrances[{i}]") for i, each in enumerate(value.encumbrances)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Encumbrance:
-    """One encumbrance of a position, as the book holds it.
-
-    The SDK's form of the wire's Encumbrance: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    kind: ops.EncumbranceKind | str | None = None
-    quantity: Decimal | int
-    pledgee: str = ""
-    held_at: str = ""
-    agreement: ops.MarginAgreementRef | None = None
-    source_code: str = ""
-    detail: str = ""
-    source: ops.StreetRecordRef | None = None
-    since_date: str = ""
-    set_by: ops.JournalRef | None = None
-
-
-def _encumbrance(value: Encumbrance, name: str) -> ops.Encumbrance:
-    """A Encumbrance as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Encumbrance):
-        raise TypeError(f"{name} is a meridian.Encumbrance, not {type(value).__name__}")
-    return ops.Encumbrance(
-        kind=_enum(ops.EncumbranceKind, value.kind, f"{name}.kind"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        pledgee=value.pledgee,
-        held_at=value.held_at,
-        agreement=value.agreement,
-        source_code=value.source_code,
-        detail=value.detail,
-        source=value.source,
-        since_date=value.since_date,
-        set_by=value.set_by,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Adjustment:
-    """Step 5's non-order transaction's first kind (Q28).
-
-    The SDK's form of the wire's Adjustment: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    effective_date: date | str = ""
-    lines: Sequence[MovementLine] = ()
-    basis_adjustments: Sequence[BasisAdjustment] = ()
-    event_reference: str = ""
-
-
-def _adjustment(value: Adjustment, name: str) -> ops.Adjustment:
-    """A Adjustment as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Adjustment):
-        raise TypeError(f"{name} is a meridian.Adjustment, not {type(value).__name__}")
-    return ops.Adjustment(
-        effective_date=_date(value.effective_date, f"{name}.effective_date"),
-        lines=[_movement_line(each, f"{name}.lines[{i}]") for i, each in enumerate(value.lines)],
-        basis_adjustments=[_basis_adjustment(each, f"{name}.basis_adjustments[{i}]") for i, each in enumerate(value.basis_adjustments)],
-        event_reference=value.event_reference,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class MovementLine:
-    """MovementLine.
-
-    The SDK's form of the wire's MovementLine: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    side: ops.HoldingSide | str | None = None
-    bucket: ops.SettlementBucket | str | None = None
-    value_date: date | str = ""
-    quantity: Decimal | int
-    lot_id: str = ""
-    opens_lot: LotTerms | None = None
-    pending_state: ops.PendingState | None = None
-    sleeve: str = ""
-
-
-def _movement_line(value: MovementLine, name: str) -> ops.MovementLine:
-    """A MovementLine as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, MovementLine):
-        raise TypeError(f"{name} is a meridian.MovementLine, not {type(value).__name__}")
-    return ops.MovementLine(
-        instrument_id=value.instrument_id,
-        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
-        bucket=_enum(ops.SettlementBucket, value.bucket, f"{name}.bucket"),
-        value_date=_date(value.value_date, f"{name}.value_date"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        lot_id=value.lot_id,
-        opens_lot=None if value.opens_lot is None else _lot_terms(value.opens_lot, f"{name}.opens_lot"),
-        pending_state=value.pending_state,
-        sleeve=value.sleeve,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BasisAdjustment:
-    """BasisAdjustment.
-
-    The SDK's form of the wire's BasisAdjustment: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    lot_id: str = ""
+    last_change: ops.JournalRef | None = None
+    redemption_kind: ops.RedemptionEventKind | str | None = None
+    redemption_price: Decimal | int | None = None
+    period_start_date: date | str = ""
+    period_end_date: date | str = ""
+    record_date: date | str = ""
+    factor: Decimal | int | None = None
+    prior_factor: Decimal | int | None = None
+    face_change: Decimal | int | None = None
     cost_change: Money | None = None
-    stated_cost: Money | None = None
-    holding_period_start: date | str = ""
+    execution_id: str = ""
 
 
-def _basis_adjustment(value: BasisAdjustment, name: str) -> ops.BasisAdjustment:
-    """A BasisAdjustment as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, BasisAdjustment):
-        raise TypeError(f"{name} is a meridian.BasisAdjustment, not {type(value).__name__}")
-    return ops.BasisAdjustment(
-        lot_id=value.lot_id,
-        **_arm(f"{name}.cost", cost_change=None if value.cost_change is None else _money(value.cost_change, f"{name}.cost_change"), stated_cost=None if value.stated_cost is None else _money(value.stated_cost, f"{name}.stated_cost")),
-        holding_period_start=_date(value.holding_period_start, f"{name}.holding_period_start"),
+def _lifecycle_event(value: LifecycleEvent, name: str) -> ops.LifecycleEvent:
+    """A LifecycleEvent as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, LifecycleEvent):
+        raise TypeError(f"{name} is a meridian.LifecycleEvent, not {type(value).__name__}")
+    return ops.LifecycleEvent(
+        event_id=value.event_id,
+        account_id=value.account_id,
+        instrument_id=value.instrument_id,
+        kind=_enum(ops.LifecycleEventKind, value.kind, f"{name}.kind"),
+        state=_enum(ops.LifecycleEventState, value.state, f"{name}.state"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        event_date=_date(value.event_date, f"{name}.event_date"),
+        deliveries=[_lifecycle_delivery(each, f"{name}.deliveries[{i}]") for i, each in enumerate(value.deliveries)],
+        cash=None if value.cash is None else _money(value.cash, f"{name}.cash"),
+        settlement_price=None if value.settlement_price is None else _money(value.settlement_price, f"{name}.settlement_price"),
+        external_event_id=value.external_event_id,
+        answers_event_id=value.answers_event_id,
+        proposal_basis=None if value.proposal_basis is None else _money(value.proposal_basis, f"{name}.proposal_basis"),
+        raw_record=value.raw_record,
+        last_change=value.last_change,
+        redemption_kind=_enum(ops.RedemptionEventKind, value.redemption_kind, f"{name}.redemption_kind"),
+        redemption_price=None if value.redemption_price is None else _decimal(value.redemption_price, f"{name}.redemption_price"),
+        period_start_date=_date(value.period_start_date, f"{name}.period_start_date"),
+        period_end_date=_date(value.period_end_date, f"{name}.period_end_date"),
+        record_date=_date(value.record_date, f"{name}.record_date"),
+        factor=None if value.factor is None else _decimal(value.factor, f"{name}.factor"),
+        prior_factor=None if value.prior_factor is None else _decimal(value.prior_factor, f"{name}.prior_factor"),
+        face_change=None if value.face_change is None else _decimal(value.face_change, f"{name}.face_change"),
+        cost_change=None if value.cost_change is None else _money(value.cost_change, f"{name}.cost_change"),
+        execution_id=value.execution_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LifecycleDelivery:
+    """Contract v28 (LifecycleEvent.deliveries): states what changed hands
+    on physical delivery.
+
+    The SDK's form of the wire's LifecycleDelivery: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    quantity: Decimal | int
+    price: Money | None = None
+
+
+def _lifecycle_delivery(value: LifecycleDelivery, name: str) -> ops.LifecycleDelivery:
+    """A LifecycleDelivery as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, LifecycleDelivery):
+        raise TypeError(f"{name} is a meridian.LifecycleDelivery, not {type(value).__name__}")
+    return ops.LifecycleDelivery(
+        instrument_id=value.instrument_id,
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        price=None if value.price is None else _money(value.price, f"{name}.price"),
     )
 
 
@@ -1324,138 +1084,751 @@ def _rate_convention(value: RateConvention, name: str) -> ops.RateConvention:
 
 
 @dataclass(frozen=True, kw_only=True)
-class OrderChange:
-    """What an order's change asks (W11.3).
+class AlertSubject:
+    """What an alert is about: a booking and its allocation, or for
+    `compliance`'s own an order or a position.
 
-    The SDK's form of the wire's OrderChange: a number as a Decimal, an amount
+    The SDK's form of the wire's AlertSubject: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    kind: ops.OrderChangeKind | str | None = None
-    quantity: Decimal | int | None = None
-    limit_price: Money | None = None
-    time_in_force: ops.TimeInForce | str | None = None
-    allocation_instruction: AllocationInstruction | None = None
-    execution_instructions: Sequence[ops.ExecutionInstruction | str] = ()
+    order_id: str = ""
+    booking_id: str = ""
+    allocation_id: str = ""
+    position: PositionKey | None = None
 
 
-def _order_change(value: OrderChange, name: str) -> ops.OrderChange:
-    """A OrderChange as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, OrderChange):
-        raise TypeError(f"{name} is a meridian.OrderChange, not {type(value).__name__}")
-    return ops.OrderChange(
-        kind=_enum(ops.OrderChangeKind, value.kind, f"{name}.kind"),
-        quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"),
-        limit_price=None if value.limit_price is None else _money(value.limit_price, f"{name}.limit_price"),
-        time_in_force=_enum(ops.TimeInForce, value.time_in_force, f"{name}.time_in_force"),
-        allocation_instruction=None if value.allocation_instruction is None else _allocation_instruction(value.allocation_instruction, f"{name}.allocation_instruction"),
-        execution_instructions=[_enum(ops.ExecutionInstruction, each, f"{name}.execution_instructions[{i}]") for i, each in enumerate(value.execution_instructions)],
+def _alert_subject(value: AlertSubject, name: str) -> ops.AlertSubject:
+    """A AlertSubject as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, AlertSubject):
+        raise TypeError(f"{name} is a meridian.AlertSubject, not {type(value).__name__}")
+    return ops.AlertSubject(
+        order_id=value.order_id,
+        booking_id=value.booking_id,
+        allocation_id=value.allocation_id,
+        position=None if value.position is None else _position_key(value.position, f"{name}.position"),
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class StrategyInstruction:
-    """A strategy for the venue to work (step 6's Q11): the kinds name which
-    of a broker's strategies, described in its catalogue on FIXatdl's model
-    (W11.20), is its VWAP, TWAP, POV or IS.
+class PositionKey:
+    """PositionKey.
 
-    The SDK's form of the wire's StrategyInstruction: a number as a Decimal, an amount
+    The SDK's form of the wire's PositionKey: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    kind: ops.StrategyKind | str | None = None
-    start_ns: int = 0
-    end_ns: int = 0
-    participation: Decimal | int | None = None
-    urgency: ops.Urgency | str | None = None
-    max_participation: Decimal | int | None = None
-    price_limit: Money | None = None
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
 
 
-def _strategy_instruction(value: StrategyInstruction, name: str) -> ops.StrategyInstruction:
-    """A StrategyInstruction as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, StrategyInstruction):
-        raise TypeError(f"{name} is a meridian.StrategyInstruction, not {type(value).__name__}")
-    return ops.StrategyInstruction(
-        kind=_enum(ops.StrategyKind, value.kind, f"{name}.kind"),
-        start_ns=value.start_ns,
-        end_ns=value.end_ns,
-        participation=None if value.participation is None else _decimal(value.participation, f"{name}.participation"),
-        urgency=_enum(ops.Urgency, value.urgency, f"{name}.urgency"),
-        max_participation=None if value.max_participation is None else _decimal(value.max_participation, f"{name}.max_participation"),
-        price_limit=None if value.price_limit is None else _money(value.price_limit, f"{name}.price_limit"),
+def _position_key(value: PositionKey, name: str) -> ops.PositionKey:
+    """A PositionKey as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PositionKey):
+        raise TypeError(f"{name} is a meridian.PositionKey, not {type(value).__name__}")
+    return ops.PositionKey(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class PlacementChange:
-    """What a placement's change asks (W11.9).
+class AgreementFigures:
+    """AgreementFigures.
 
-    The SDK's form of the wire's PlacementChange: a number as a Decimal, an amount
+    The SDK's form of the wire's AgreementFigures: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    kind: ops.PlacementChangeKind | str | None = None
-    quantity: Decimal | int | None = None
-    limit_price: Money | None = None
-    time_in_force: ops.TimeInForce | str | None = None
+    agreement: ops.MarginAgreementRef | None = None
+    figures: StatementFigures | None = None
+    position_values: Sequence[ReportedPositionValue] = ()
 
 
-def _placement_change(value: PlacementChange, name: str) -> ops.PlacementChange:
-    """A PlacementChange as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PlacementChange):
-        raise TypeError(f"{name} is a meridian.PlacementChange, not {type(value).__name__}")
-    return ops.PlacementChange(
-        kind=_enum(ops.PlacementChangeKind, value.kind, f"{name}.kind"),
-        quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"),
-        limit_price=None if value.limit_price is None else _money(value.limit_price, f"{name}.limit_price"),
-        time_in_force=_enum(ops.TimeInForce, value.time_in_force, f"{name}.time_in_force"),
+def _agreement_figures(value: AgreementFigures, name: str) -> ops.AgreementFigures:
+    """A AgreementFigures as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, AgreementFigures):
+        raise TypeError(f"{name} is a meridian.AgreementFigures, not {type(value).__name__}")
+    return ops.AgreementFigures(
+        agreement=value.agreement,
+        figures=None if value.figures is None else _statement_figures(value.figures, f"{name}.figures"),
+        position_values=[_reported_position_value(each, f"{name}.position_values[{i}]") for i, each in enumerate(value.position_values)],
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class Finality:
-    """An execution's finality: a level, and when it reached it.
+class StatementFigures:
+    """A statement's figures for one margin segment, each as the venue
+    reported it and unset where it reported none; never derived.
 
-    The SDK's form of the wire's Finality: a number as a Decimal, an amount
+    The SDK's form of the wire's StatementFigures: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    level: ops.FinalityLevel | str | None = None
+    segment: str = ""
+    buying_power: Money | None = None
+    margin_requirement: Money | None = None
+    maintenance_excess: Money | None = None
+    initial_margin: Money | None = None
+    variation_margin: Money | None = None
+    net_liquidation: Money | None = None
+    collateral: Sequence[ReportedCollateral] = ()
+
+
+def _statement_figures(value: StatementFigures, name: str) -> ops.StatementFigures:
+    """A StatementFigures as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, StatementFigures):
+        raise TypeError(f"{name} is a meridian.StatementFigures, not {type(value).__name__}")
+    return ops.StatementFigures(
+        segment=value.segment,
+        buying_power=None if value.buying_power is None else _money(value.buying_power, f"{name}.buying_power"),
+        margin_requirement=None if value.margin_requirement is None else _money(value.margin_requirement, f"{name}.margin_requirement"),
+        maintenance_excess=None if value.maintenance_excess is None else _money(value.maintenance_excess, f"{name}.maintenance_excess"),
+        initial_margin=None if value.initial_margin is None else _money(value.initial_margin, f"{name}.initial_margin"),
+        variation_margin=None if value.variation_margin is None else _money(value.variation_margin, f"{name}.variation_margin"),
+        net_liquidation=None if value.net_liquidation is None else _money(value.net_liquidation, f"{name}.net_liquidation"),
+        collateral=[_reported_collateral(each, f"{name}.collateral[{i}]") for i, each in enumerate(value.collateral)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedCollateral:
+    """One collateral balance under a margin segment, each field as the
+    venue reports it and unset where it does not; never derived.
+
+    The SDK's form of the wire's ReportedCollateral: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    direction: ops.CollateralDirection | str | None = None
+    instrument_id: str = ""
+    unresolved_identifiers: Sequence[ops.Identifier] = ()
+    quantity: Decimal | int
+    value: Money | None = None
+    haircut: Decimal | int | None = None
+    value_after_haircut: Money | None = None
+    held_at: str = ""
+    reusable: bool | None = None
+
+
+def _reported_collateral(value: ReportedCollateral, name: str) -> ops.ReportedCollateral:
+    """A ReportedCollateral as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedCollateral):
+        raise TypeError(f"{name} is a meridian.ReportedCollateral, not {type(value).__name__}")
+    return ops.ReportedCollateral(
+        direction=_enum(ops.CollateralDirection, value.direction, f"{name}.direction"),
+        instrument_id=value.instrument_id,
+        unresolved_identifiers=list(value.unresolved_identifiers),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        value=None if value.value is None else _money(value.value, f"{name}.value"),
+        haircut=None if value.haircut is None else _decimal(value.haircut, f"{name}.haircut"),
+        value_after_haircut=None if value.value_after_haircut is None else _money(value.value_after_haircut, f"{name}.value_after_haircut"),
+        held_at=value.held_at,
+        **_stated(reusable=value.reusable),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedPositionValue:
+    """The custodian's, labelled as such (Q8, revised and ruled); never a
+    position's own.
+
+    The SDK's form of the wire's ReportedPositionValue: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
+    market_value: Money | None = None
+    margin_requirement: Money | None = None
+
+
+def _reported_position_value(value: ReportedPositionValue, name: str) -> ops.ReportedPositionValue:
+    """A ReportedPositionValue as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedPositionValue):
+        raise TypeError(f"{name} is a meridian.ReportedPositionValue, not {type(value).__name__}")
+    return ops.ReportedPositionValue(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
+        market_value=None if value.market_value is None else _money(value.market_value, f"{name}.market_value"),
+        margin_requirement=None if value.margin_requirement is None else _money(value.margin_requirement, f"{name}.margin_requirement"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class CustodialActivity:
+    """One activity on an account, as the custodian states it: a purchase, a
+    sale, a reinvested dividend, a dividend or interest, a fee or a tax, a
+    split or another corporate action, a transfer, a contribution, a
+    withdrawal or a journal (spec/the-custodians-activity-explains-a-break).
+
+    The SDK's form of the wire's CustodialActivity: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    external_activity_id: str = ""
+    kind: ops.ActivityKind | str | None = None
+    kind_as_reported: ops.AsReported | None = None
+    instrument_id: str = ""
+    instrument_as_reported: ops.AsReported | None = None
+    trade_date: date | str = ""
+    settlement_date: date | str = ""
+    units: Decimal | int | None = None
+    price: Money | None = None
+    amount: Money | None = None
+    description: str = ""
+    raw_record: ops.RawRecordRef | None = None
+    provenance: Sequence[Provenance] = ()
+
+
+def _custodial_activity(value: CustodialActivity, name: str) -> ops.CustodialActivity:
+    """A CustodialActivity as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, CustodialActivity):
+        raise TypeError(f"{name} is a meridian.CustodialActivity, not {type(value).__name__}")
+    return ops.CustodialActivity(
+        external_activity_id=value.external_activity_id,
+        kind=_enum(ops.ActivityKind, value.kind, f"{name}.kind"),
+        kind_as_reported=value.kind_as_reported,
+        instrument_id=value.instrument_id,
+        instrument_as_reported=value.instrument_as_reported,
+        trade_date=_date(value.trade_date, f"{name}.trade_date"),
+        settlement_date=_date(value.settlement_date, f"{name}.settlement_date"),
+        units=None if value.units is None else _decimal(value.units, f"{name}.units"),
+        price=None if value.price is None else _money(value.price, f"{name}.price"),
+        amount=None if value.amount is None else _money(value.amount, f"{name}.amount"),
+        description=value.description,
+        raw_record=value.raw_record,
+        provenance=[_provenance(each, f"{name}.provenance[{i}]") for i, each in enumerate(value.provenance)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Bar:
+    """Open, high, low and close over an interval, the envelope's valid
+    time: a daily bar names its business date.
+
+    The SDK's form of the wire's Bar: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    open: Money
+    high: Money
+    low: Money
+    close: Money
+    volume: Decimal | int
+    vwap: Money | None = None
+    trade_count: int | None = None
+
+
+def _bar(value: Bar, name: str) -> ops.Bar:
+    """A Bar as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Bar):
+        raise TypeError(f"{name} is a meridian.Bar, not {type(value).__name__}")
+    return ops.Bar(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        open=_money(value.open, f"{name}.open"),
+        high=_money(value.high, f"{name}.high"),
+        low=_money(value.low, f"{name}.low"),
+        close=_money(value.close, f"{name}.close"),
+        volume=_decimal(value.volume, f"{name}.volume"),
+        vwap=None if value.vwap is None else _money(value.vwap, f"{name}.vwap"),
+        **_stated(trade_count=value.trade_count),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObservationMeta:
+    """The envelope every row of every data type carries, as its first field
+    (spec/the-lake, requirement 4).
+
+    The SDK's form of the wire's ObservationMeta: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    row_key: str = ""
+    subjects: Sequence[SubjectRef] = ()
+    source: ops.Source | None = None
+    valid_from_ns: int = 0
+    valid_until_ns: int = 0
+    business_date: date | str = ""
+    source_times: Sequence[SourceTime] = ()
+    recorded_at_ns: int = 0
+    version: int = 0
+    sequence: int = 0
+    previous_sequence: int = 0
+    raw: ops.RawRecordRef | None = None
+    unconverted: Sequence[ops.AsReported] = ()
+    closed_day: DateCheck | None = None
+    series_key: Sequence[ops.Identifier] = ()
+    quality: ops.QualityState | str | None = None
+    quality_reasons: Sequence[ops.QualityReason | str] = ()
+
+
+def _observation_meta(value: ObservationMeta, name: str) -> ops.ObservationMeta:
+    """A ObservationMeta as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ObservationMeta):
+        raise TypeError(f"{name} is a meridian.ObservationMeta, not {type(value).__name__}")
+    return ops.ObservationMeta(
+        row_key=value.row_key,
+        subjects=[_subject_ref(each, f"{name}.subjects[{i}]") for i, each in enumerate(value.subjects)],
+        source=value.source,
+        valid_from_ns=value.valid_from_ns,
+        valid_until_ns=value.valid_until_ns,
+        business_date=_date(value.business_date, f"{name}.business_date"),
+        source_times=[_source_time(each, f"{name}.source_times[{i}]") for i, each in enumerate(value.source_times)],
+        recorded_at_ns=value.recorded_at_ns,
+        version=value.version,
+        sequence=value.sequence,
+        previous_sequence=value.previous_sequence,
+        raw=value.raw,
+        unconverted=list(value.unconverted),
+        closed_day=None if value.closed_day is None else _date_check(value.closed_day, f"{name}.closed_day"),
+        series_key=list(value.series_key),
+        quality=_enum(ops.QualityState, value.quality, f"{name}.quality"),
+        quality_reasons=[_enum(ops.QualityReason, each, f"{name}.quality_reasons[{i}]") for i, each in enumerate(value.quality_reasons)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceTime:
+    """One of the source's own timestamps.
+
+    The SDK's form of the wire's SourceTime: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.SourceTimeKind | str | None = None
     at_ns: int = 0
 
 
-def _finality(value: Finality, name: str) -> ops.Finality:
-    """A Finality as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Finality):
-        raise TypeError(f"{name} is a meridian.Finality, not {type(value).__name__}")
-    return ops.Finality(
-        level=_enum(ops.FinalityLevel, value.level, f"{name}.level"),
+def _source_time(value: SourceTime, name: str) -> ops.SourceTime:
+    """A SourceTime as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SourceTime):
+        raise TypeError(f"{name} is a meridian.SourceTime, not {type(value).__name__}")
+    return ops.SourceTime(
+        kind=_enum(ops.SourceTimeKind, value.kind, f"{name}.kind"),
         at_ns=value.at_ns,
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class Fee:
-    """A fee (requirement 26), in any asset with a cash instrument (v18).
+class BreakDifference:
+    """BreakDifference.
 
-    The SDK's form of the wire's Fee: a number as a Decimal, an amount
+    The SDK's form of the wire's BreakDifference: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    kind: ops.FeeKind | str | None = None
-    amount: Money
-    capitalised: bool = False
+    field: str = ""
+    book: BreakValue | None = None
+    street: BreakValue | None = None
 
 
-def _fee(value: Fee, name: str) -> ops.Fee:
-    """A Fee as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Fee):
-        raise TypeError(f"{name} is a meridian.Fee, not {type(value).__name__}")
-    return ops.Fee(
-        kind=_enum(ops.FeeKind, value.kind, f"{name}.kind"),
-        amount=_money(value.amount, f"{name}.amount"),
-        capitalised=value.capitalised,
+def _break_difference(value: BreakDifference, name: str) -> ops.BreakDifference:
+    """A BreakDifference as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, BreakDifference):
+        raise TypeError(f"{name} is a meridian.BreakDifference, not {type(value).__name__}")
+    return ops.BreakDifference(
+        field=value.field,
+        book=None if value.book is None else _break_value(value.book, f"{name}.book"),
+        street=None if value.street is None else _break_value(value.street, f"{name}.street"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class BreakValue:
+    """One side of a difference; unset: absent on that side.
+
+    The SDK's form of the wire's BreakValue: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    quantity: Decimal | int | None = None
+    amount: Money | None = None
+    text: str | None = None
+
+
+def _break_value(value: BreakValue, name: str) -> ops.BreakValue:
+    """A BreakValue as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, BreakValue):
+        raise TypeError(f"{name} is a meridian.BreakValue, not {type(value).__name__}")
+    return ops.BreakValue(
+        **_arm(f"{name}.value", quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"), amount=None if value.amount is None else _money(value.amount, f"{name}.amount"), text=value.text),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class CorporateActionAnnounced:
+    """Contract v28: a corporate action as announced, a declared dividend in
+    v28: market data, never a servicing event (contract v28).
+
+    The SDK's form of the wire's CorporateActionAnnounced: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    kind: ops.CorporateActionKind | str | None = None
+    amount_per_share: Money
+    declared_date: date | str = ""
+    ex_date: date | str = ""
+    record_date: date | str = ""
+    payment_date: date | str = ""
+    rule: MeasureRef | None = None
+    filing: ops.FilingRef | None = None
+
+
+def _corporate_action_announced(value: CorporateActionAnnounced, name: str) -> ops.CorporateActionAnnounced:
+    """A CorporateActionAnnounced as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, CorporateActionAnnounced):
+        raise TypeError(f"{name} is a meridian.CorporateActionAnnounced, not {type(value).__name__}")
+    return ops.CorporateActionAnnounced(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        kind=_enum(ops.CorporateActionKind, value.kind, f"{name}.kind"),
+        amount_per_share=_money(value.amount_per_share, f"{name}.amount_per_share"),
+        declared_date=_date(value.declared_date, f"{name}.declared_date"),
+        ex_date=_date(value.ex_date, f"{name}.ex_date"),
+        record_date=_date(value.record_date, f"{name}.record_date"),
+        payment_date=_date(value.payment_date, f"{name}.payment_date"),
+        rule=None if value.rule is None else _measure_ref(value.rule, f"{name}.rule"),
+        filing=value.filing,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class MeasureRef:
+    """A measure, by definition and version (requirement 14).
+
+    The SDK's form of the wire's MeasureRef: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    definition: str = ""
+    version: int = 0
+    breakdowns: Sequence[str] = ()
+    event_group_id: str = ""
+    refresh: ops.Refresh | str | None = None
+    cadence_ns: int = 0
+    material_move_bp: int = 0
+
+
+def _measure_ref(value: MeasureRef, name: str) -> ops.MeasureRef:
+    """A MeasureRef as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, MeasureRef):
+        raise TypeError(f"{name} is a meridian.MeasureRef, not {type(value).__name__}")
+    return ops.MeasureRef(
+        definition=value.definition,
+        version=value.version,
+        breakdowns=list(value.breakdowns),
+        event_group_id=value.event_group_id,
+        refresh=_enum(ops.Refresh, value.refresh, f"{name}.refresh"),
+        cadence_ns=value.cadence_ns,
+        material_move_bp=value.material_move_bp,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class DerivedSeries:
+    """Contract v28: one value of a signal plugin's own series, naming its
+    rule and inputs, never presented as a publisher's figure; from the
+    amendment of 2026-10-31 (ruling 955), or a publisher's figure a data
+    plugin records, marked published_by.
+
+    The SDK's form of the wire's DerivedSeries: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    series: str = ""
+    value: UnitValue | None = None
+    rule: MeasureRef | None = None
+    inputs: Sequence[ops.DerivedInput] = ()
+    published_by: str = ""
+    money_value: Money | None = None
+
+
+def _derived_series(value: DerivedSeries, name: str) -> ops.DerivedSeries:
+    """A DerivedSeries as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, DerivedSeries):
+        raise TypeError(f"{name} is a meridian.DerivedSeries, not {type(value).__name__}")
+    return ops.DerivedSeries(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        series=value.series,
+        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
+        rule=None if value.rule is None else _measure_ref(value.rule, f"{name}.rule"),
+        inputs=list(value.inputs),
+        published_by=value.published_by,
+        money_value=None if value.money_value is None else _money(value.money_value, f"{name}.money_value"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class PositionEncumbrances:
+    """One position's encumbrances, as a statement states them: the whole
+    set, empty when the statement reports none.
+
+    The SDK's form of the wire's PositionEncumbrances: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
+    encumbrances: Sequence[Encumbrance] = ()
+
+
+def _position_encumbrances(value: PositionEncumbrances, name: str) -> ops.PositionEncumbrances:
+    """A PositionEncumbrances as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PositionEncumbrances):
+        raise TypeError(f"{name} is a meridian.PositionEncumbrances, not {type(value).__name__}")
+    return ops.PositionEncumbrances(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
+        encumbrances=[_encumbrance(each, f"{name}.encumbrances[{i}]") for i, each in enumerate(value.encumbrances)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Encumbrance:
+    """One encumbrance of a position, as the book holds it.
+
+    The SDK's form of the wire's Encumbrance: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.EncumbranceKind | str | None = None
+    quantity: Decimal | int
+    pledgee: str = ""
+    held_at: str = ""
+    agreement: ops.MarginAgreementRef | None = None
+    source_code: str = ""
+    detail: str = ""
+    source: ops.StreetRecordRef | None = None
+    since_date: str = ""
+    set_by: ops.JournalRef | None = None
+
+
+def _encumbrance(value: Encumbrance, name: str) -> ops.Encumbrance:
+    """A Encumbrance as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Encumbrance):
+        raise TypeError(f"{name} is a meridian.Encumbrance, not {type(value).__name__}")
+    return ops.Encumbrance(
+        kind=_enum(ops.EncumbranceKind, value.kind, f"{name}.kind"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        pledgee=value.pledgee,
+        held_at=value.held_at,
+        agreement=value.agreement,
+        source_code=value.source_code,
+        detail=value.detail,
+        source=value.source,
+        since_date=value.since_date,
+        set_by=value.set_by,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Factor:
+    """Contract v29 (W10.4): one month's factor of a pool or a REMIC class,
+    as the agency publishes it; current face is original face times the
+    latest row.
+
+    The SDK's form of the wire's Factor: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    factor: Decimal | int
+    factor_month: str = ""
+    record_date: date | str = ""
+    payment_date: date | str = ""
+    coupon_rate: Decimal | int | None = None
+    wac: Decimal | int | None = None
+    wam: int | None = None
+    wala: int | None = None
+
+
+def _factor(value: Factor, name: str) -> ops.Factor:
+    """A Factor as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Factor):
+        raise TypeError(f"{name} is a meridian.Factor, not {type(value).__name__}")
+    return ops.Factor(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        factor=_decimal(value.factor, f"{name}.factor"),
+        factor_month=value.factor_month,
+        record_date=_date(value.record_date, f"{name}.record_date"),
+        payment_date=_date(value.payment_date, f"{name}.payment_date"),
+        coupon_rate=None if value.coupon_rate is None else _decimal(value.coupon_rate, f"{name}.coupon_rate"),
+        wac=None if value.wac is None else _decimal(value.wac, f"{name}.wac"),
+        **_stated(wam=value.wam),
+        **_stated(wala=value.wala),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Filing:
+    """Contract v28: a filing as its publisher accepted it, keyed by
+    accession, its documents kept at the edge (contract v28).
+
+    The SDK's form of the wire's Filing: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    filing: ops.FilingRef | None = None
+    kind: ops.FilingKind | str | None = None
+    items: Sequence[str] = ()
+    period_of_report: date | str = ""
+    filed_date: date | str = ""
+
+
+def _filing(value: Filing, name: str) -> ops.Filing:
+    """A Filing as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Filing):
+        raise TypeError(f"{name} is a meridian.Filing, not {type(value).__name__}")
+    return ops.Filing(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        filing=value.filing,
+        kind=_enum(ops.FilingKind, value.kind, f"{name}.kind"),
+        items=list(value.items),
+        period_of_report=_date(value.period_of_report, f"{name}.period_of_report"),
+        filed_date=_date(value.filed_date, f"{name}.filed_date"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedLot:
+    """One lot of a holding, as the custodian lists it.
+
+    The SDK's form of the wire's ReportedLot: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    quantity: Decimal | int
+    cost: Money | None = None
+    acquired_date: date | str = ""
+
+
+def _reported_lot(value: ReportedLot, name: str) -> ops.ReportedLot:
+    """A ReportedLot as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedLot):
+        raise TypeError(f"{name} is a meridian.ReportedLot, not {type(value).__name__}")
+    return ops.ReportedLot(
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        cost=None if value.cost is None else _money(value.cost, f"{name}.cost"),
+        acquired_date=_date(value.acquired_date, f"{name}.acquired_date"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedEncumbrance:
+    """One sub-balance of a holding, as the source reports it.
+
+    The SDK's form of the wire's ReportedEncumbrance: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.EncumbranceKind | str | None = None
+    quantity: Decimal | int
+    available: bool | None = None
+    source_code: str = ""
+    pledgee: str = ""
+    held_at: str = ""
+    segment: str = ""
+    detail: str = ""
+
+
+def _reported_encumbrance(value: ReportedEncumbrance, name: str) -> ops.ReportedEncumbrance:
+    """A ReportedEncumbrance as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedEncumbrance):
+        raise TypeError(f"{name} is a meridian.ReportedEncumbrance, not {type(value).__name__}")
+    return ops.ReportedEncumbrance(
+        kind=_enum(ops.EncumbranceKind, value.kind, f"{name}.kind"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        **_stated(available=value.available),
+        source_code=value.source_code,
+        pledgee=value.pledgee,
+        held_at=value.held_at,
+        segment=value.segment,
+        detail=value.detail,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedPending:
+    """A quantity not yet settled, and the date it is due to (W2.3, contract
+    v11).
+
+    The SDK's form of the wire's ReportedPending: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    value_date: date | str = ""
+    quantity: Decimal | int
+
+
+def _reported_pending(value: ReportedPending, name: str) -> ops.ReportedPending:
+    """A ReportedPending as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedPending):
+        raise TypeError(f"{name} is a meridian.ReportedPending, not {type(value).__name__}")
+    return ops.ReportedPending(
+        value_date=_date(value.value_date, f"{name}.value_date"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Holding:
+    """Contract v28: one holding of a holdings report (contract v28).
+
+    The SDK's form of the wire's Holding: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    report_row_key: str = ""
+    quantity: UnitValue | None = None
+    market_value: Money | None = None
+    percent_of_class: UnitValue | None = None
+
+
+def _holding(value: Holding, name: str) -> ops.Holding:
+    """A Holding as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Holding):
+        raise TypeError(f"{name} is a meridian.Holding, not {type(value).__name__}")
+    return ops.Holding(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        report_row_key=value.report_row_key,
+        quantity=None if value.quantity is None else _unit_value(value.quantity, f"{name}.quantity"),
+        market_value=None if value.market_value is None else _money(value.market_value, f"{name}.market_value"),
+        percent_of_class=None if value.percent_of_class is None else _unit_value(value.percent_of_class, f"{name}.percent_of_class"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class HoldingsReport:
+    """Contract v28: a holder's report of its holdings as of a date,
+    complete or not (contract v28).
+
+    The SDK's form of the wire's HoldingsReport: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    kind: ops.HoldingsReportKind | str | None = None
+    report_date: date | str = ""
+    complete: bool = False
+    filing: ops.FilingRef | None = None
+
+
+def _holdings_report(value: HoldingsReport, name: str) -> ops.HoldingsReport:
+    """A HoldingsReport as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, HoldingsReport):
+        raise TypeError(f"{name} is a meridian.HoldingsReport, not {type(value).__name__}")
+    return ops.HoldingsReport(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        kind=_enum(ops.HoldingsReportKind, value.kind, f"{name}.kind"),
+        report_date=_date(value.report_date, f"{name}.report_date"),
+        complete=value.complete,
+        filing=value.filing,
     )
 
 
@@ -1507,6 +1880,919 @@ def _locate_use(value: LocateUse, name: str) -> ops.LocateUse:
         kind=_enum(ops.LocateUseKind, value.kind, f"{name}.kind"),
         quantity=_decimal(value.quantity, f"{name}.quantity"),
         order_id=value.order_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpeningSource:
+    """OpeningSource.
+
+    The SDK's form of the wire's OpeningSource: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    kind: ops.OpeningSourceKind | str | None = None
+    name: str = ""
+    as_of_date: date | str = ""
+    basis: ops.PositionBasis | str | None = None
+    street_records: Sequence[ops.StreetRecordRef] = ()
+
+
+def _opening_source(value: OpeningSource, name: str) -> ops.OpeningSource:
+    """A OpeningSource as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, OpeningSource):
+        raise TypeError(f"{name} is a meridian.OpeningSource, not {type(value).__name__}")
+    return ops.OpeningSource(
+        kind=_enum(ops.OpeningSourceKind, value.kind, f"{name}.kind"),
+        name=value.name,
+        as_of_date=_date(value.as_of_date, f"{name}.as_of_date"),
+        basis=_enum(ops.PositionBasis, value.basis, f"{name}.basis"),
+        street_records=list(value.street_records),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpeningPosition:
+    """OpeningPosition.
+
+    The SDK's form of the wire's OpeningPosition: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
+    trade_date_quantity: Decimal | int
+    settled_quantity: Decimal | int | None = None
+    pending: Sequence[PendingSettlement] = ()
+    lots: Sequence[OpeningLot] = ()
+
+
+def _opening_position(value: OpeningPosition, name: str) -> ops.OpeningPosition:
+    """A OpeningPosition as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, OpeningPosition):
+        raise TypeError(f"{name} is a meridian.OpeningPosition, not {type(value).__name__}")
+    return ops.OpeningPosition(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
+        trade_date_quantity=_decimal(value.trade_date_quantity, f"{name}.trade_date_quantity"),
+        settled_quantity=None if value.settled_quantity is None else _decimal(value.settled_quantity, f"{name}.settled_quantity"),
+        pending=[_pending_settlement(each, f"{name}.pending[{i}]") for i, each in enumerate(value.pending)],
+        lots=[_opening_lot(each, f"{name}.lots[{i}]") for i, each in enumerate(value.lots)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class PendingSettlement:
+    """PendingSettlement.
+
+    The SDK's form of the wire's PendingSettlement: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    value_date: date | str = ""
+    quantity: Decimal | int
+    state: ops.PendingState | None = None
+
+
+def _pending_settlement(value: PendingSettlement, name: str) -> ops.PendingSettlement:
+    """A PendingSettlement as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PendingSettlement):
+        raise TypeError(f"{name} is a meridian.PendingSettlement, not {type(value).__name__}")
+    return ops.PendingSettlement(
+        value_date=_date(value.value_date, f"{name}.value_date"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        state=value.state,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpeningLot:
+    """OpeningLot.
+
+    The SDK's form of the wire's OpeningLot: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    quantity: Decimal | int
+    terms: LotTerms | None = None
+
+
+def _opening_lot(value: OpeningLot, name: str) -> ops.OpeningLot:
+    """A OpeningLot as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, OpeningLot):
+        raise TypeError(f"{name} is a meridian.OpeningLot, not {type(value).__name__}")
+    return ops.OpeningLot(
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        terms=None if value.terms is None else _lot_terms(value.terms, f"{name}.terms"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LotTerms:
+    """LotTerms.
+
+    The SDK's form of the wire's LotTerms: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    unit_cost: Money | None = None
+    cost: Money | None = None
+    acquired_date: date | str = ""
+    holding_period_start: date | str = ""
+    settlement_date: date | str = ""
+    source: ops.LotSource | str | None = None
+
+
+def _lot_terms(value: LotTerms, name: str) -> ops.LotTerms:
+    """A LotTerms as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, LotTerms):
+        raise TypeError(f"{name} is a meridian.LotTerms, not {type(value).__name__}")
+    return ops.LotTerms(
+        unit_cost=None if value.unit_cost is None else _money(value.unit_cost, f"{name}.unit_cost"),
+        cost=None if value.cost is None else _money(value.cost, f"{name}.cost"),
+        acquired_date=_date(value.acquired_date, f"{name}.acquired_date"),
+        holding_period_start=_date(value.holding_period_start, f"{name}.holding_period_start"),
+        settlement_date=_date(value.settlement_date, f"{name}.settlement_date"),
+        source=_enum(ops.LotSource, value.source, f"{name}.source"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Outcome:
+    """An event contract's outcome, as its venue determined it, at one stage
+    (W10.4; the lake plan's "vL1c").
+
+    The SDK's form of the wire's Outcome: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    determination: ops.OutcomeDetermination | str | None = None
+    stage: ops.OutcomeStage | str | None = None
+    settlement_value: Money
+    settled_at_ns: int = 0
+    determination_as_reported: ops.AsReported | None = None
+    challenge_ends_at_ns: int = 0
+
+
+def _outcome(value: Outcome, name: str) -> ops.Outcome:
+    """A Outcome as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Outcome):
+        raise TypeError(f"{name} is a meridian.Outcome, not {type(value).__name__}")
+    return ops.Outcome(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        determination=_enum(ops.OutcomeDetermination, value.determination, f"{name}.determination"),
+        stage=_enum(ops.OutcomeStage, value.stage, f"{name}.stage"),
+        settlement_value=_money(value.settlement_value, f"{name}.settlement_value"),
+        settled_at_ns=value.settled_at_ns,
+        determination_as_reported=value.determination_as_reported,
+        challenge_ends_at_ns=value.challenge_ends_at_ns,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Price:
+    """A price of one kind for one subject.
+
+    The SDK's form of the wire's Price: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    kind: ops.PriceKind | str | None = None
+    price: Money
+    basis: ops.PriceBasis | str | None = None
+    confidence: Decimal | int | None = None
+    yield_: QuotedYield | None = None
+    spread_bps: Decimal | int | None = None
+    benchmark_instrument_id: str = ""
+
+
+def _price(value: Price, name: str) -> ops.Price:
+    """A Price as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Price):
+        raise TypeError(f"{name} is a meridian.Price, not {type(value).__name__}")
+    return ops.Price(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        kind=_enum(ops.PriceKind, value.kind, f"{name}.kind"),
+        price=_money(value.price, f"{name}.price"),
+        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
+        confidence=None if value.confidence is None else _decimal(value.confidence, f"{name}.confidence"),
+        **_keyword("yield", None if value.yield_ is None else _quoted_yield(value.yield_, f"{name}.yield")),
+        spread_bps=None if value.spread_bps is None else _decimal(value.spread_bps, f"{name}.spread_bps"),
+        benchmark_instrument_id=value.benchmark_instrument_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class QualityAssessment:
+    """Contract v28: a signal plugin's escalation of one row version's
+    quality, its own record, never a rewrite (contract v28, W10.12).
+
+    The SDK's form of the wire's QualityAssessment: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    dataset: str = ""
+    row_key: str = ""
+    version: int = 0
+    state: ops.QualityState | str | None = None
+    reasons: Sequence[ops.QualityReason | str] = ()
+    data_type: str = ""
+
+
+def _quality_assessment(value: QualityAssessment, name: str) -> ops.QualityAssessment:
+    """A QualityAssessment as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, QualityAssessment):
+        raise TypeError(f"{name} is a meridian.QualityAssessment, not {type(value).__name__}")
+    return ops.QualityAssessment(
+        dataset=value.dataset,
+        row_key=value.row_key,
+        version=value.version,
+        state=_enum(ops.QualityState, value.state, f"{name}.state"),
+        reasons=[_enum(ops.QualityReason, each, f"{name}.reasons[{i}]") for i, each in enumerate(value.reasons)],
+        data_type=value.data_type,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Quote:
+    """The best bid and offer, on a venue or consolidated: in force from its
+    valid time until the next quote for the same subject, dataset, venue and
+    asset.
+
+    The SDK's form of the wire's Quote: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    bid: Money | None = None
+    ask: Money | None = None
+    bid_quantity: Decimal | int | None = None
+    ask_quantity: Decimal | int | None = None
+    characteristics: Sequence[ops.QuoteCharacteristic | str] = ()
+    bid_size_capped: bool = False
+    ask_size_capped: bool = False
+    basis: ops.PriceBasis | str | None = None
+    bid_yield: QuotedYield | None = None
+    bid_spread_bps: Decimal | int | None = None
+    ask_yield: QuotedYield | None = None
+    ask_spread_bps: Decimal | int | None = None
+    benchmark_instrument_id: str = ""
+
+
+def _quote(value: Quote, name: str) -> ops.Quote:
+    """A Quote as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Quote):
+        raise TypeError(f"{name} is a meridian.Quote, not {type(value).__name__}")
+    return ops.Quote(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        bid=None if value.bid is None else _money(value.bid, f"{name}.bid"),
+        ask=None if value.ask is None else _money(value.ask, f"{name}.ask"),
+        bid_quantity=None if value.bid_quantity is None else _decimal(value.bid_quantity, f"{name}.bid_quantity"),
+        ask_quantity=None if value.ask_quantity is None else _decimal(value.ask_quantity, f"{name}.ask_quantity"),
+        characteristics=[_enum(ops.QuoteCharacteristic, each, f"{name}.characteristics[{i}]") for i, each in enumerate(value.characteristics)],
+        bid_size_capped=value.bid_size_capped,
+        ask_size_capped=value.ask_size_capped,
+        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
+        bid_yield=None if value.bid_yield is None else _quoted_yield(value.bid_yield, f"{name}.bid_yield"),
+        bid_spread_bps=None if value.bid_spread_bps is None else _decimal(value.bid_spread_bps, f"{name}.bid_spread_bps"),
+        ask_yield=None if value.ask_yield is None else _quoted_yield(value.ask_yield, f"{name}.ask_yield"),
+        ask_spread_bps=None if value.ask_spread_bps is None else _decimal(value.ask_spread_bps, f"{name}.ask_spread_bps"),
+        benchmark_instrument_id=value.benchmark_instrument_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Rate:
+    """A rate (W10.4): a fixing, an average, an index level or a curve
+    point, for one subject -- a referential `INS-` record -- as one source
+    stated it.
+
+    The SDK's form of the wire's Rate: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    kind: ops.RateKind | str | None = None
+    value: UnitValue | None = None
+    convention: RateConvention | None = None
+    tenor: Tenor | None = None
+    maturity_date: date | str = ""
+    preliminary: bool = False
+    volume: Money | None = None
+    transaction_count: int | None = None
+    percentiles: Sequence[RatePercentile] = ()
+
+
+def _rate(value: Rate, name: str) -> ops.Rate:
+    """A Rate as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Rate):
+        raise TypeError(f"{name} is a meridian.Rate, not {type(value).__name__}")
+    return ops.Rate(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        kind=_enum(ops.RateKind, value.kind, f"{name}.kind"),
+        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
+        convention=None if value.convention is None else _rate_convention(value.convention, f"{name}.convention"),
+        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
+        maturity_date=_date(value.maturity_date, f"{name}.maturity_date"),
+        preliminary=value.preliminary,
+        volume=None if value.volume is None else _money(value.volume, f"{name}.volume"),
+        **_stated(transaction_count=value.transaction_count),
+        percentiles=[_rate_percentile(each, f"{name}.percentiles[{i}]") for i, each in enumerate(value.percentiles)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RatePercentile:
+    """One percentile of a rate's distribution, as the source states it.
+
+    The SDK's form of the wire's RatePercentile: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    percentile: int = 0
+    value: Decimal | int
+
+
+def _rate_percentile(value: RatePercentile, name: str) -> ops.RatePercentile:
+    """A RatePercentile as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, RatePercentile):
+        raise TypeError(f"{name} is a meridian.RatePercentile, not {type(value).__name__}")
+    return ops.RatePercentile(
+        percentile=value.percentile,
+        value=_decimal(value.value, f"{name}.value"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RatingAction:
+    """Contract v28: a rating agency's action on a rating, from its
+    published history (contract v28).
+
+    The SDK's form of the wire's RatingAction: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    rating: str = ""
+    rating_class: str = ""
+    action: ops.RatingActionKind | str | None = None
+
+
+def _rating_action(value: RatingAction, name: str) -> ops.RatingAction:
+    """A RatingAction as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, RatingAction):
+        raise TypeError(f"{name} is a meridian.RatingAction, not {type(value).__name__}")
+    return ops.RatingAction(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        rating=value.rating,
+        rating_class=value.rating_class,
+        action=_enum(ops.RatingActionKind, value.action, f"{name}.action"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReportedFact:
+    """Contract v28: a value a filer reported for a concept and period, each
+    later filing's different value the next version (contract v28).
+
+    The SDK's form of the wire's ReportedFact: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    concept: str = ""
+    amount: Money | None = None
+    value: UnitValue | None = None
+    period_start: date | str = ""
+    period_end: date | str = ""
+    dimensions: Sequence[ops.FactDimension] = ()
+    filing: ops.FilingRef | None = None
+
+
+def _reported_fact(value: ReportedFact, name: str) -> ops.ReportedFact:
+    """A ReportedFact as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ReportedFact):
+        raise TypeError(f"{name} is a meridian.ReportedFact, not {type(value).__name__}")
+    return ops.ReportedFact(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        concept=value.concept,
+        amount=None if value.amount is None else _money(value.amount, f"{name}.amount"),
+        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
+        period_start=_date(value.period_start, f"{name}.period_start"),
+        period_end=_date(value.period_end, f"{name}.period_end"),
+        dimensions=list(value.dimensions),
+        filing=value.filing,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class SavedScenario:
+    """Contract v28: a scenario or scenario set a signal plugin saved, each
+    change the next version of its key (contract v28, W12.8).
+
+    The SDK's form of the wire's SavedScenario: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    scenario: Scenario | None = None
+    scenario_set: ScenarioSet | None = None
+    description: str = ""
+
+
+def _saved_scenario(value: SavedScenario, name: str) -> ops.SavedScenario:
+    """A SavedScenario as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SavedScenario):
+        raise TypeError(f"{name} is a meridian.SavedScenario, not {type(value).__name__}")
+    return ops.SavedScenario(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        scenario=None if value.scenario is None else _scenario(value.scenario, f"{name}.scenario"),
+        scenario_set=None if value.scenario_set is None else _scenario_set(value.scenario_set, f"{name}.scenario_set"),
+        description=value.description,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Scenario:
+    """Contract v28 (ScenarioAxis.steps): lists an axis's steps in order.
+
+    The SDK's form of the wire's Scenario: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    name: str = ""
+    shocks: Sequence[Shock] = ()
+
+
+def _scenario(value: Scenario, name: str) -> ops.Scenario:
+    """A Scenario as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Scenario):
+        raise TypeError(f"{name} is a meridian.Scenario, not {type(value).__name__}")
+    return ops.Scenario(
+        name=value.name,
+        shocks=[_shock(each, f"{name}.shocks[{i}]") for i, each in enumerate(value.shocks)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Shock:
+    """Contract v28 (Scenario.shocks): carries the shocks applied together.
+
+    The SDK's form of the wire's Shock: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    object: ops.ShockObject | str | None = None
+    target: ops.ShockTarget | None = None
+    form: ops.ShockForm | str | None = None
+    unit: ops.ShockUnit | str | None = None
+    value: Decimal | int | None = None
+    buckets: Sequence[ShockBucket] = ()
+
+
+def _shock(value: Shock, name: str) -> ops.Shock:
+    """A Shock as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Shock):
+        raise TypeError(f"{name} is a meridian.Shock, not {type(value).__name__}")
+    return ops.Shock(
+        object=_enum(ops.ShockObject, value.object, f"{name}.object"),
+        target=value.target,
+        form=_enum(ops.ShockForm, value.form, f"{name}.form"),
+        unit=_enum(ops.ShockUnit, value.unit, f"{name}.unit"),
+        value=None if value.value is None else _decimal(value.value, f"{name}.value"),
+        buckets=[_shock_bucket(each, f"{name}.buckets[{i}]") for i, each in enumerate(value.buckets)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ShockBucket:
+    """Contract v28 (Shock.buckets): states a bucketed shock's values.
+
+    The SDK's form of the wire's ShockBucket: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    tenor: Tenor | None = None
+    value: Decimal | int
+
+
+def _shock_bucket(value: ShockBucket, name: str) -> ops.ShockBucket:
+    """A ShockBucket as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ShockBucket):
+        raise TypeError(f"{name} is a meridian.ShockBucket, not {type(value).__name__}")
+    return ops.ShockBucket(
+        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
+        value=_decimal(value.value, f"{name}.value"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScenarioSet:
+    """Contract v28 (Job.scenario_set): carries a scenario set inline,
+    unsaved (the one-API spec's Q20).
+
+    The SDK's form of the wire's ScenarioSet: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    name: str = ""
+    axes: Sequence[ScenarioAxis] = ()
+
+
+def _scenario_set(value: ScenarioSet, name: str) -> ops.ScenarioSet:
+    """A ScenarioSet as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ScenarioSet):
+        raise TypeError(f"{name} is a meridian.ScenarioSet, not {type(value).__name__}")
+    return ops.ScenarioSet(
+        name=value.name,
+        axes=[_scenario_axis(each, f"{name}.axes[{i}]") for i, each in enumerate(value.axes)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScenarioAxis:
+    """Contract v28 (ScenarioSet.axes): names the axes the set's points are
+    generated from (ruling 582).
+
+    The SDK's form of the wire's ScenarioAxis: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    name: str = ""
+    steps: Sequence[Scenario] = ()
+
+
+def _scenario_axis(value: ScenarioAxis, name: str) -> ops.ScenarioAxis:
+    """A ScenarioAxis as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ScenarioAxis):
+        raise TypeError(f"{name} is a meridian.ScenarioAxis, not {type(value).__name__}")
+    return ops.ScenarioAxis(
+        name=value.name,
+        steps=[_scenario(each, f"{name}.steps[{i}]") for i, each in enumerate(value.steps)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ListedSeries:
+    """Contract v28: a listed option or future series as its source lists
+    it: its key, its underlying and its terms as the template's fields,
+    never minting it (contract v28).
+
+    The SDK's form of the wire's ListedSeries: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    template_id: str = ""
+    template_version: str = ""
+    fields: Sequence[TemplateFieldValue] = ()
+    instrument_id: str = ""
+
+
+def _listed_series(value: ListedSeries, name: str) -> ops.ListedSeries:
+    """A ListedSeries as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ListedSeries):
+        raise TypeError(f"{name} is a meridian.ListedSeries, not {type(value).__name__}")
+    return ops.ListedSeries(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        template_id=value.template_id,
+        template_version=value.template_version,
+        fields=[_template_field_value(each, f"{name}.fields[{i}]") for i, each in enumerate(value.fields)],
+        instrument_id=value.instrument_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class SleeveCross:
+    """A cross between two sleeves of one account (W11.33), its tax and
+    performance layers; no execution is minted for it.
+
+    The SDK's form of the wire's SleeveCross: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    sleeve_cross_id: str = ""
+    account_id: str = ""
+    instrument_id: str = ""
+    giving_sleeve: str = ""
+    receiving_sleeve: str = ""
+    quantity: Decimal | int
+    cross_price: Money
+    price_source: str = ""
+    order_ids: Sequence[str] = ()
+    reason: str = ""
+
+
+def _sleeve_cross(value: SleeveCross, name: str) -> ops.SleeveCross:
+    """A SleeveCross as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SleeveCross):
+        raise TypeError(f"{name} is a meridian.SleeveCross, not {type(value).__name__}")
+    return ops.SleeveCross(
+        sleeve_cross_id=value.sleeve_cross_id,
+        account_id=value.account_id,
+        instrument_id=value.instrument_id,
+        giving_sleeve=value.giving_sleeve,
+        receiving_sleeve=value.receiving_sleeve,
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        cross_price=_money(value.cross_price, f"{name}.cross_price"),
+        price_source=value.price_source,
+        order_ids=list(value.order_ids),
+        reason=value.reason,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Statistic:
+    """Contract v28: a value per contract per trading date as its source
+    publishes it: open interest, volume, block volume (contract v28).
+
+    The SDK's form of the wire's Statistic: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    kind: ops.StatisticKind | str | None = None
+    value: UnitValue | None = None
+
+
+def _statistic(value: Statistic, name: str) -> ops.Statistic:
+    """A Statistic as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Statistic):
+        raise TypeError(f"{name} is a meridian.Statistic, not {type(value).__name__}")
+    return ops.Statistic(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        kind=_enum(ops.StatisticKind, value.kind, f"{name}.kind"),
+        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Trade:
+    """One trade as its source reported it.
+
+    The SDK's form of the wire's Trade: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    meta: ObservationMeta | None = None
+    price: Money
+    quantity: Decimal | int
+    attributes: TradeAttributes | None = None
+    aggressor: ops.Aggressor | str | None = None
+    source_sequence: int = 0
+    cancelled: bool = False
+    quote_at_trade: QuoteAtTrade | None = None
+    basis: ops.PriceBasis | str | None = None
+    yield_: QuotedYield | None = None
+    spread_bps: Decimal | int | None = None
+    benchmark_instrument_id: str = ""
+    quantity_capped: bool = False
+
+
+def _trade(value: Trade, name: str) -> ops.Trade:
+    """A Trade as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Trade):
+        raise TypeError(f"{name} is a meridian.Trade, not {type(value).__name__}")
+    return ops.Trade(
+        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
+        price=_money(value.price, f"{name}.price"),
+        quantity=_decimal(value.quantity, f"{name}.quantity"),
+        attributes=None if value.attributes is None else _trade_attributes(value.attributes, f"{name}.attributes"),
+        aggressor=_enum(ops.Aggressor, value.aggressor, f"{name}.aggressor"),
+        source_sequence=value.source_sequence,
+        cancelled=value.cancelled,
+        quote_at_trade=None if value.quote_at_trade is None else _quote_at_trade(value.quote_at_trade, f"{name}.quote_at_trade"),
+        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
+        **_keyword("yield", None if value.yield_ is None else _quoted_yield(value.yield_, f"{name}.yield")),
+        spread_bps=None if value.spread_bps is None else _decimal(value.spread_bps, f"{name}.spread_bps"),
+        benchmark_instrument_id=value.benchmark_instrument_id,
+        quantity_capped=value.quantity_capped,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class TradeAttributes:
+    """What a trade may count for (spec/the-lake, "Trade attributes"):
+    written on each trade, so no reader needs a table to compute a bar.
+
+    The SDK's form of the wire's TradeAttributes: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    consolidated: Eligibility | None = None
+    market_centre: Eligibility | None = None
+    characteristics: Sequence[ops.TradeCharacteristic | str] = ()
+
+
+def _trade_attributes(value: TradeAttributes, name: str) -> ops.TradeAttributes:
+    """A TradeAttributes as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, TradeAttributes):
+        raise TypeError(f"{name} is a meridian.TradeAttributes, not {type(value).__name__}")
+    return ops.TradeAttributes(
+        consolidated=None if value.consolidated is None else _eligibility(value.consolidated, f"{name}.consolidated"),
+        market_centre=None if value.market_centre is None else _eligibility(value.market_centre, f"{name}.market_centre"),
+        characteristics=[_enum(ops.TradeCharacteristic, each, f"{name}.characteristics[{i}]") for i, each in enumerate(value.characteristics)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Eligibility:
+    """Whether a trade may set each statistic of a bar; not whether it did.
+
+    The SDK's form of the wire's Eligibility: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    high_low: ops.Eligible | str | None = None
+    open: ops.Eligible | str | None = None
+    close: ops.Eligible | str | None = None
+    volume: ops.Eligible | str | None = None
+
+
+def _eligibility(value: Eligibility, name: str) -> ops.Eligibility:
+    """A Eligibility as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Eligibility):
+        raise TypeError(f"{name} is a meridian.Eligibility, not {type(value).__name__}")
+    return ops.Eligibility(
+        high_low=_enum(ops.Eligible, value.high_low, f"{name}.high_low"),
+        open=_enum(ops.Eligible, value.open, f"{name}.open"),
+        close=_enum(ops.Eligible, value.close, f"{name}.close"),
+        volume=_enum(ops.Eligible, value.volume, f"{name}.volume"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class QuoteAtTrade:
+    """Contract v28 (Trade.quote_at_trade): carries the quote in force when
+    the print happened (G9; approved 573).
+
+    The SDK's form of the wire's QuoteAtTrade: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    bid: Money | None = None
+    ask: Money | None = None
+    bid_quantity: Decimal | int | None = None
+    ask_quantity: Decimal | int | None = None
+    source_time_ns: int = 0
+    as_last_received: bool = False
+
+
+def _quote_at_trade(value: QuoteAtTrade, name: str) -> ops.QuoteAtTrade:
+    """A QuoteAtTrade as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, QuoteAtTrade):
+        raise TypeError(f"{name} is a meridian.QuoteAtTrade, not {type(value).__name__}")
+    return ops.QuoteAtTrade(
+        bid=None if value.bid is None else _money(value.bid, f"{name}.bid"),
+        ask=None if value.ask is None else _money(value.ask, f"{name}.ask"),
+        bid_quantity=None if value.bid_quantity is None else _decimal(value.bid_quantity, f"{name}.bid_quantity"),
+        ask_quantity=None if value.ask_quantity is None else _decimal(value.ask_quantity, f"{name}.ask_quantity"),
+        source_time_ns=value.source_time_ns,
+        as_last_received=value.as_last_received,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class EventGroupMemberBound:
+    """One range member's bounds as its venue states them (contract v27;
+    ruling 464): the binary event contract template's floor, cap and
+    bound_unit.
+
+    The SDK's form of the wire's EventGroupMemberBound: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    floor: EventContractBound | None = None
+    cap: EventContractBound | None = None
+    bound_unit: str = ""
+
+
+def _event_group_member_bound(value: EventGroupMemberBound, name: str) -> ops.EventGroupMemberBound:
+    """A EventGroupMemberBound as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, EventGroupMemberBound):
+        raise TypeError(f"{name} is a meridian.EventGroupMemberBound, not {type(value).__name__}")
+    return ops.EventGroupMemberBound(
+        instrument_id=value.instrument_id,
+        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
+        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
+        bound_unit=value.bound_unit,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class EventContractBound:
+    """One bound of a range market (A4): Kalshi's `greater` and
+    `greater_or_equal` are inclusive false and true.
+
+    The SDK's form of the wire's EventContractBound: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    value: Decimal | int
+    inclusive: bool = False
+
+
+def _event_contract_bound(value: EventContractBound, name: str) -> ops.EventContractBound:
+    """A EventContractBound as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, EventContractBound):
+        raise TypeError(f"{name} is a meridian.EventContractBound, not {type(value).__name__}")
+    return ops.EventContractBound(
+        value=_decimal(value.value, f"{name}.value"),
+        inclusive=value.inclusive,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Finality:
+    """An execution's finality: a level, and when it reached it.
+
+    The SDK's form of the wire's Finality: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    level: ops.FinalityLevel | str | None = None
+    at_ns: int = 0
+
+
+def _finality(value: Finality, name: str) -> ops.Finality:
+    """A Finality as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Finality):
+        raise TypeError(f"{name} is a meridian.Finality, not {type(value).__name__}")
+    return ops.Finality(
+        level=_enum(ops.FinalityLevel, value.level, f"{name}.level"),
+        at_ns=value.at_ns,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExternalAccount:
+    """One account a connection reaches, as the custodian presents it.
+
+    The SDK's form of the wire's ExternalAccount: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    external_account_id: str = ""
+    name: str = ""
+    venue_account_type: str = ""
+    account_kind: ops.AccountKind | str | None = None
+    account_kind_as_reported: ops.AsReported | None = None
+
+
+def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
+    """A ExternalAccount as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ExternalAccount):
+        raise TypeError(f"{name} is a meridian.ExternalAccount, not {type(value).__name__}")
+    return ops.ExternalAccount(
+        external_account_id=value.external_account_id,
+        name=value.name,
+        venue_account_type=value.venue_account_type,
+        account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
+        account_kind_as_reported=value.account_kind_as_reported,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LatencySnapshot:
+    """One histogram snapshot over an interval: a session's metric, or a
+    dataset's age at a hop.
+
+    The SDK's form of the wire's LatencySnapshot: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    interval_start_ns: int = 0
+    interval_ns: int = 0
+    session: str = ""
+    dataset: str = ""
+    hop: ops.AgeHop | str | None = None
+    metric: ops.LatencyMetric | str | None = None
+    histogram: ops.LatencyHistogram | None = None
+    counters: ops.LatencyCounters | None = None
+    clock_skew_ns: int = 0
+    alive_at_ns: int = 0
+    ceilings: ops.LatencyCeilings | None = None
+
+
+def _latency_snapshot(value: LatencySnapshot, name: str) -> ops.LatencySnapshot:
+    """A LatencySnapshot as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, LatencySnapshot):
+        raise TypeError(f"{name} is a meridian.LatencySnapshot, not {type(value).__name__}")
+    return ops.LatencySnapshot(
+        interval_start_ns=value.interval_start_ns,
+        interval_ns=value.interval_ns,
+        session=value.session,
+        dataset=value.dataset,
+        hop=_enum(ops.AgeHop, value.hop, f"{name}.hop"),
+        metric=_enum(ops.LatencyMetric, value.metric, f"{name}.metric"),
+        histogram=value.histogram,
+        counters=value.counters,
+        clock_skew_ns=value.clock_skew_ns,
+        alive_at_ns=value.alive_at_ns,
+        ceilings=value.ceilings,
     )
 
 
@@ -1665,629 +2951,201 @@ def _venue_eligibility(value: VenueEligibility, name: str) -> ops.VenueEligibili
 
 
 @dataclass(frozen=True, kw_only=True)
-class Allocation:
-    """One account's part of a booking (W11.27).
+class OrderChange:
+    """What an order's change asks (W11.3).
 
-    The SDK's form of the wire's Allocation: a number as a Decimal, an amount
+    The SDK's form of the wire's OrderChange: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    allocation_id: str = ""
-    account_id: str = ""
-    sleeve: str = ""
-    quantity: Decimal | int
-    average_price: Money
-    gross_amount: Money
-    fees: Sequence[Fee] = ()
-    net_amount: Money
-    intended_settlement_date: date | str = ""
-    average_priced: bool = False
-    relieve_lot_ids: Sequence[str] = ()
-    reason: str = ""
-    error_cause: ops.ErrorCause | str | None = None
-    error_text: str = ""
-    give_up_answers: Sequence[GiveUpRecord] = ()
-    accrued_interest: Money | None = None
-    markup: Money | None = None
-    prevailing_market_price: Money | None = None
-    prevailing_market_price_basis: ops.PrevailingMarketPriceBasis | str | None = None
-    prevailing_market_price_reference: ops.PrevailingMarketPriceReference | None = None
-    capacity: ops.Capacity | str | None = None
-    execution_time_ns: int = 0
-    execution_time_precision: ops.TimePrecision | str | None = None
-    no_remuneration: bool = False
+    kind: ops.OrderChangeKind | str | None = None
+    quantity: Decimal | int | None = None
+    limit_price: Money | None = None
+    time_in_force: ops.TimeInForce | str | None = None
+    allocation_instruction: AllocationInstruction | None = None
+    execution_instructions: Sequence[ops.ExecutionInstruction | str] = ()
 
 
-def _allocation(value: Allocation, name: str) -> ops.Allocation:
-    """A Allocation as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Allocation):
-        raise TypeError(f"{name} is a meridian.Allocation, not {type(value).__name__}")
-    return ops.Allocation(
-        allocation_id=value.allocation_id,
-        account_id=value.account_id,
-        sleeve=value.sleeve,
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        average_price=_money(value.average_price, f"{name}.average_price"),
-        gross_amount=_money(value.gross_amount, f"{name}.gross_amount"),
-        fees=[_fee(each, f"{name}.fees[{i}]") for i, each in enumerate(value.fees)],
-        net_amount=_money(value.net_amount, f"{name}.net_amount"),
-        intended_settlement_date=_date(value.intended_settlement_date, f"{name}.intended_settlement_date"),
-        average_priced=value.average_priced,
-        relieve_lot_ids=list(value.relieve_lot_ids),
-        reason=value.reason,
-        error_cause=_enum(ops.ErrorCause, value.error_cause, f"{name}.error_cause"),
-        error_text=value.error_text,
-        give_up_answers=[_give_up_record(each, f"{name}.give_up_answers[{i}]") for i, each in enumerate(value.give_up_answers)],
-        accrued_interest=None if value.accrued_interest is None else _money(value.accrued_interest, f"{name}.accrued_interest"),
-        markup=None if value.markup is None else _money(value.markup, f"{name}.markup"),
-        prevailing_market_price=None if value.prevailing_market_price is None else _money(value.prevailing_market_price, f"{name}.prevailing_market_price"),
-        prevailing_market_price_basis=_enum(ops.PrevailingMarketPriceBasis, value.prevailing_market_price_basis, f"{name}.prevailing_market_price_basis"),
-        prevailing_market_price_reference=value.prevailing_market_price_reference,
-        capacity=_enum(ops.Capacity, value.capacity, f"{name}.capacity"),
-        execution_time_ns=value.execution_time_ns,
-        execution_time_precision=_enum(ops.TimePrecision, value.execution_time_precision, f"{name}.execution_time_precision"),
-        no_remuneration=value.no_remuneration,
+def _order_change(value: OrderChange, name: str) -> ops.OrderChange:
+    """A OrderChange as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, OrderChange):
+        raise TypeError(f"{name} is a meridian.OrderChange, not {type(value).__name__}")
+    return ops.OrderChange(
+        kind=_enum(ops.OrderChangeKind, value.kind, f"{name}.kind"),
+        quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"),
+        limit_price=None if value.limit_price is None else _money(value.limit_price, f"{name}.limit_price"),
+        time_in_force=_enum(ops.TimeInForce, value.time_in_force, f"{name}.time_in_force"),
+        allocation_instruction=None if value.allocation_instruction is None else _allocation_instruction(value.allocation_instruction, f"{name}.allocation_instruction"),
+        execution_instructions=[_enum(ops.ExecutionInstruction, each, f"{name}.execution_instructions[{i}]") for i, each in enumerate(value.execution_instructions)],
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class GiveUpRecord:
-    """A prime's answer to a give-up (W11.32), its own record, as FIX sends
-    each AllocationReport (AS) as its own message.
+class PlacementChange:
+    """What a placement's change asks (W11.9).
 
-    The SDK's form of the wire's GiveUpRecord: a number as a Decimal, an amount
+    The SDK's form of the wire's PlacementChange: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    answer: ops.GiveUpAnswer | str | None = None
-    prime_reference: str = ""
-    reason: str = ""
-    entry: ops.EntryMeta | None = None
+    kind: ops.PlacementChangeKind | str | None = None
+    quantity: Decimal | int | None = None
+    limit_price: Money | None = None
+    time_in_force: ops.TimeInForce | str | None = None
 
 
-def _give_up_record(value: GiveUpRecord, name: str) -> ops.GiveUpRecord:
-    """A GiveUpRecord as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, GiveUpRecord):
-        raise TypeError(f"{name} is a meridian.GiveUpRecord, not {type(value).__name__}")
-    return ops.GiveUpRecord(
-        answer=_enum(ops.GiveUpAnswer, value.answer, f"{name}.answer"),
-        prime_reference=value.prime_reference,
-        reason=value.reason,
-        entry=value.entry,
+def _placement_change(value: PlacementChange, name: str) -> ops.PlacementChange:
+    """A PlacementChange as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, PlacementChange):
+        raise TypeError(f"{name} is a meridian.PlacementChange, not {type(value).__name__}")
+    return ops.PlacementChange(
+        kind=_enum(ops.PlacementChangeKind, value.kind, f"{name}.kind"),
+        quantity=None if value.quantity is None else _decimal(value.quantity, f"{name}.quantity"),
+        limit_price=None if value.limit_price is None else _money(value.limit_price, f"{name}.limit_price"),
+        time_in_force=_enum(ops.TimeInForce, value.time_in_force, f"{name}.time_in_force"),
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class SleeveCross:
-    """A cross between two sleeves of one account (W11.33), its tax and
-    performance layers; no execution is minted for it.
+class SeriesWant:
+    """Contract v28 (RequestSeriesRecordsRequest.series): names the series
+    wanted (W3.31).
 
-    The SDK's form of the wire's SleeveCross: a number as a Decimal, an amount
+    The SDK's form of the wire's SeriesWant: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    sleeve_cross_id: str = ""
-    account_id: str = ""
-    instrument_id: str = ""
-    giving_sleeve: str = ""
-    receiving_sleeve: str = ""
-    quantity: Decimal | int
-    cross_price: Money
-    price_source: str = ""
-    order_ids: Sequence[str] = ()
-    reason: str = ""
-
-
-def _sleeve_cross(value: SleeveCross, name: str) -> ops.SleeveCross:
-    """A SleeveCross as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, SleeveCross):
-        raise TypeError(f"{name} is a meridian.SleeveCross, not {type(value).__name__}")
-    return ops.SleeveCross(
-        sleeve_cross_id=value.sleeve_cross_id,
-        account_id=value.account_id,
-        instrument_id=value.instrument_id,
-        giving_sleeve=value.giving_sleeve,
-        receiving_sleeve=value.receiving_sleeve,
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        cross_price=_money(value.cross_price, f"{name}.cross_price"),
-        price_source=value.price_source,
-        order_ids=list(value.order_ids),
-        reason=value.reason,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class AlertSubject:
-    """What an alert is about: a booking and its allocation, or for
-    `compliance`'s own an order or a position.
-
-    The SDK's form of the wire's AlertSubject: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    order_id: str = ""
-    booking_id: str = ""
-    allocation_id: str = ""
-    position: PositionKey | None = None
-
-
-def _alert_subject(value: AlertSubject, name: str) -> ops.AlertSubject:
-    """A AlertSubject as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, AlertSubject):
-        raise TypeError(f"{name} is a meridian.AlertSubject, not {type(value).__name__}")
-    return ops.AlertSubject(
-        order_id=value.order_id,
-        booking_id=value.booking_id,
-        allocation_id=value.allocation_id,
-        position=None if value.position is None else _position_key(value.position, f"{name}.position"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class TenorDateInputs:
-    """W3.20: a tenor date from a trade date.
-
-    The SDK's form of the wire's TenorDateInputs: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    pair: Sequence[str] = ()
-    tenor: Tenor | None = None
-    trade_date: date | str = ""
-
-
-def _tenor_date_inputs(value: TenorDateInputs, name: str) -> ops.TenorDateInputs:
-    """A TenorDateInputs as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, TenorDateInputs):
-        raise TypeError(f"{name} is a meridian.TenorDateInputs, not {type(value).__name__}")
-    return ops.TenorDateInputs(
-        pair=list(value.pair),
-        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
-        trade_date=_date(value.trade_date, f"{name}.trade_date"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Tenor:
-    """Tenor.
-
-    The SDK's form of the wire's Tenor: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    count: int = 0
-    unit: ops.TenorUnit | str | None = None
-
-
-def _tenor(value: Tenor, name: str) -> ops.Tenor:
-    """A Tenor as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Tenor):
-        raise TypeError(f"{name} is a meridian.Tenor, not {type(value).__name__}")
-    return ops.Tenor(
-        count=value.count,
-        unit=_enum(ops.TenorUnit, value.unit, f"{name}.unit"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RollInputs:
-    """W3.20: a date rolled by a convention on a set of calendars.
-
-    The SDK's form of the wire's RollInputs: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    date: date | str = ""
-    convention: ops.BusinessDayConvention | str | None = None
-    calendars: Sequence[str] = ()
-
-
-def _roll_inputs(value: RollInputs, name: str) -> ops.RollInputs:
-    """A RollInputs as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, RollInputs):
-        raise TypeError(f"{name} is a meridian.RollInputs, not {type(value).__name__}")
-    return ops.RollInputs(
-        date=_date(value.date, f"{name}.date"),
-        convention=_enum(ops.BusinessDayConvention, value.convention, f"{name}.convention"),
-        calendars=list(value.calendars),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class TemplateFieldValue:
-    """A value at a template field's path, with its provenance (W3.4,
-    W3.23).
-
-    The SDK's form of the wire's TemplateFieldValue: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    path: str = ""
-    value: str = ""
-    provenance: Provenance | None = None
-
-
-def _template_field_value(value: TemplateFieldValue, name: str) -> ops.TemplateFieldValue:
-    """A TemplateFieldValue as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, TemplateFieldValue):
-        raise TypeError(f"{name} is a meridian.TemplateFieldValue, not {type(value).__name__}")
-    return ops.TemplateFieldValue(
-        path=value.path,
-        value=value.value,
-        provenance=None if value.provenance is None else _provenance(value.provenance, f"{name}.provenance"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Price:
-    """A price of one kind for one subject.
-
-    The SDK's form of the wire's Price: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    kind: ops.PriceKind | str | None = None
-    price: Money
-    basis: ops.PriceBasis | str | None = None
-    confidence: Decimal | int | None = None
-    yield_: QuotedYield | None = None
-    spread_bps: Decimal | int | None = None
-    benchmark_instrument_id: str = ""
-
-
-def _price(value: Price, name: str) -> ops.Price:
-    """A Price as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Price):
-        raise TypeError(f"{name} is a meridian.Price, not {type(value).__name__}")
-    return ops.Price(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        kind=_enum(ops.PriceKind, value.kind, f"{name}.kind"),
-        price=_money(value.price, f"{name}.price"),
-        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
-        confidence=None if value.confidence is None else _decimal(value.confidence, f"{name}.confidence"),
-        **_keyword("yield", None if value.yield_ is None else _quoted_yield(value.yield_, f"{name}.yield")),
-        spread_bps=None if value.spread_bps is None else _decimal(value.spread_bps, f"{name}.spread_bps"),
-        benchmark_instrument_id=value.benchmark_instrument_id,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ObservationMeta:
-    """The envelope every row of every data type carries, as its first field
-    (spec/the-lake, requirement 4).
-
-    The SDK's form of the wire's ObservationMeta: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    row_key: str = ""
-    subjects: Sequence[SubjectRef] = ()
-    source: ops.Source | None = None
-    valid_from_ns: int = 0
-    valid_until_ns: int = 0
-    business_date: date | str = ""
-    source_times: Sequence[SourceTime] = ()
-    recorded_at_ns: int = 0
-    version: int = 0
-    sequence: int = 0
-    previous_sequence: int = 0
-    raw: ops.RawRecordRef | None = None
-    unconverted: Sequence[ops.AsReported] = ()
-    closed_day: DateCheck | None = None
     series_key: Sequence[ops.Identifier] = ()
-    quality: ops.QualityState | str | None = None
-    quality_reasons: Sequence[ops.QualityReason | str] = ()
+    underlying_instrument_id: str = ""
+    cause: ops.SeriesRequestCause | str | None = None
 
 
-def _observation_meta(value: ObservationMeta, name: str) -> ops.ObservationMeta:
-    """A ObservationMeta as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ObservationMeta):
-        raise TypeError(f"{name} is a meridian.ObservationMeta, not {type(value).__name__}")
-    return ops.ObservationMeta(
-        row_key=value.row_key,
-        subjects=[_subject_ref(each, f"{name}.subjects[{i}]") for i, each in enumerate(value.subjects)],
-        source=value.source,
-        valid_from_ns=value.valid_from_ns,
-        valid_until_ns=value.valid_until_ns,
-        business_date=_date(value.business_date, f"{name}.business_date"),
-        source_times=[_source_time(each, f"{name}.source_times[{i}]") for i, each in enumerate(value.source_times)],
-        recorded_at_ns=value.recorded_at_ns,
-        version=value.version,
-        sequence=value.sequence,
-        previous_sequence=value.previous_sequence,
-        raw=value.raw,
-        unconverted=list(value.unconverted),
-        closed_day=None if value.closed_day is None else _date_check(value.closed_day, f"{name}.closed_day"),
+def _series_want(value: SeriesWant, name: str) -> ops.SeriesWant:
+    """A SeriesWant as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SeriesWant):
+        raise TypeError(f"{name} is a meridian.SeriesWant, not {type(value).__name__}")
+    return ops.SeriesWant(
         series_key=list(value.series_key),
-        quality=_enum(ops.QualityState, value.quality, f"{name}.quality"),
-        quality_reasons=[_enum(ops.QualityReason, each, f"{name}.quality_reasons[{i}]") for i, each in enumerate(value.quality_reasons)],
+        underlying_instrument_id=value.underlying_instrument_id,
+        cause=_enum(ops.SeriesRequestCause, value.cause, f"{name}.cause"),
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class SubjectRef:
-    """One entity a row is about.
+class Adjustment:
+    """Step 5's non-order transaction's first kind (Q28).
 
-    The SDK's form of the wire's SubjectRef: a number as a Decimal, an amount
+    The SDK's form of the wire's Adjustment: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    entity_id: str = ""
-    role: ops.SubjectRole | str | None = None
+    effective_date: date | str = ""
+    lines: Sequence[MovementLine] = ()
+    basis_adjustments: Sequence[BasisAdjustment] = ()
+    event_reference: str = ""
 
 
-def _subject_ref(value: SubjectRef, name: str) -> ops.SubjectRef:
-    """A SubjectRef as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, SubjectRef):
-        raise TypeError(f"{name} is a meridian.SubjectRef, not {type(value).__name__}")
-    return ops.SubjectRef(
-        entity_id=value.entity_id,
-        role=_enum(ops.SubjectRole, value.role, f"{name}.role"),
+def _adjustment(value: Adjustment, name: str) -> ops.Adjustment:
+    """A Adjustment as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Adjustment):
+        raise TypeError(f"{name} is a meridian.Adjustment, not {type(value).__name__}")
+    return ops.Adjustment(
+        effective_date=_date(value.effective_date, f"{name}.effective_date"),
+        lines=[_movement_line(each, f"{name}.lines[{i}]") for i, each in enumerate(value.lines)],
+        basis_adjustments=[_basis_adjustment(each, f"{name}.basis_adjustments[{i}]") for i, each in enumerate(value.basis_adjustments)],
+        event_reference=value.event_reference,
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class SourceTime:
-    """One of the source's own timestamps.
+class MovementLine:
+    """MovementLine.
 
-    The SDK's form of the wire's SourceTime: a number as a Decimal, an amount
+    The SDK's form of the wire's MovementLine: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    kind: ops.SourceTimeKind | str | None = None
-    at_ns: int = 0
-
-
-def _source_time(value: SourceTime, name: str) -> ops.SourceTime:
-    """A SourceTime as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, SourceTime):
-        raise TypeError(f"{name} is a meridian.SourceTime, not {type(value).__name__}")
-    return ops.SourceTime(
-        kind=_enum(ops.SourceTimeKind, value.kind, f"{name}.kind"),
-        at_ns=value.at_ns,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Bar:
-    """Open, high, low and close over an interval, the envelope's valid
-    time: a daily bar names its business date.
-
-    The SDK's form of the wire's Bar: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    open: Money
-    high: Money
-    low: Money
-    close: Money
-    volume: Decimal | int
-    vwap: Money | None = None
-    trade_count: int | None = None
-
-
-def _bar(value: Bar, name: str) -> ops.Bar:
-    """A Bar as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Bar):
-        raise TypeError(f"{name} is a meridian.Bar, not {type(value).__name__}")
-    return ops.Bar(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        open=_money(value.open, f"{name}.open"),
-        high=_money(value.high, f"{name}.high"),
-        low=_money(value.low, f"{name}.low"),
-        close=_money(value.close, f"{name}.close"),
-        volume=_decimal(value.volume, f"{name}.volume"),
-        vwap=None if value.vwap is None else _money(value.vwap, f"{name}.vwap"),
-        **_stated(trade_count=value.trade_count),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Trade:
-    """One trade as its source reported it.
-
-    The SDK's form of the wire's Trade: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    price: Money
+    instrument_id: str = ""
+    side: ops.HoldingSide | str | None = None
+    bucket: ops.SettlementBucket | str | None = None
+    value_date: date | str = ""
     quantity: Decimal | int
-    attributes: TradeAttributes | None = None
-    aggressor: ops.Aggressor | str | None = None
-    source_sequence: int = 0
-    cancelled: bool = False
-    quote_at_trade: QuoteAtTrade | None = None
-    basis: ops.PriceBasis | str | None = None
-    yield_: QuotedYield | None = None
-    spread_bps: Decimal | int | None = None
-    benchmark_instrument_id: str = ""
-    quantity_capped: bool = False
+    lot_id: str = ""
+    opens_lot: LotTerms | None = None
+    pending_state: ops.PendingState | None = None
+    sleeve: str = ""
 
 
-def _trade(value: Trade, name: str) -> ops.Trade:
-    """A Trade as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Trade):
-        raise TypeError(f"{name} is a meridian.Trade, not {type(value).__name__}")
-    return ops.Trade(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        price=_money(value.price, f"{name}.price"),
+def _movement_line(value: MovementLine, name: str) -> ops.MovementLine:
+    """A MovementLine as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, MovementLine):
+        raise TypeError(f"{name} is a meridian.MovementLine, not {type(value).__name__}")
+    return ops.MovementLine(
+        instrument_id=value.instrument_id,
+        side=_enum(ops.HoldingSide, value.side, f"{name}.side"),
+        bucket=_enum(ops.SettlementBucket, value.bucket, f"{name}.bucket"),
+        value_date=_date(value.value_date, f"{name}.value_date"),
         quantity=_decimal(value.quantity, f"{name}.quantity"),
-        attributes=None if value.attributes is None else _trade_attributes(value.attributes, f"{name}.attributes"),
-        aggressor=_enum(ops.Aggressor, value.aggressor, f"{name}.aggressor"),
-        source_sequence=value.source_sequence,
-        cancelled=value.cancelled,
-        quote_at_trade=None if value.quote_at_trade is None else _quote_at_trade(value.quote_at_trade, f"{name}.quote_at_trade"),
-        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
-        **_keyword("yield", None if value.yield_ is None else _quoted_yield(value.yield_, f"{name}.yield")),
-        spread_bps=None if value.spread_bps is None else _decimal(value.spread_bps, f"{name}.spread_bps"),
-        benchmark_instrument_id=value.benchmark_instrument_id,
-        quantity_capped=value.quantity_capped,
+        lot_id=value.lot_id,
+        opens_lot=None if value.opens_lot is None else _lot_terms(value.opens_lot, f"{name}.opens_lot"),
+        pending_state=value.pending_state,
+        sleeve=value.sleeve,
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class TradeAttributes:
-    """What a trade may count for (spec/the-lake, "Trade attributes"):
-    written on each trade, so no reader needs a table to compute a bar.
+class BasisAdjustment:
+    """BasisAdjustment.
 
-    The SDK's form of the wire's TradeAttributes: a number as a Decimal, an amount
+    The SDK's form of the wire's BasisAdjustment: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    consolidated: Eligibility | None = None
-    market_centre: Eligibility | None = None
-    characteristics: Sequence[ops.TradeCharacteristic | str] = ()
+    lot_id: str = ""
+    cost_change: Money | None = None
+    stated_cost: Money | None = None
+    holding_period_start: date | str = ""
 
 
-def _trade_attributes(value: TradeAttributes, name: str) -> ops.TradeAttributes:
-    """A TradeAttributes as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, TradeAttributes):
-        raise TypeError(f"{name} is a meridian.TradeAttributes, not {type(value).__name__}")
-    return ops.TradeAttributes(
-        consolidated=None if value.consolidated is None else _eligibility(value.consolidated, f"{name}.consolidated"),
-        market_centre=None if value.market_centre is None else _eligibility(value.market_centre, f"{name}.market_centre"),
-        characteristics=[_enum(ops.TradeCharacteristic, each, f"{name}.characteristics[{i}]") for i, each in enumerate(value.characteristics)],
+def _basis_adjustment(value: BasisAdjustment, name: str) -> ops.BasisAdjustment:
+    """A BasisAdjustment as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, BasisAdjustment):
+        raise TypeError(f"{name} is a meridian.BasisAdjustment, not {type(value).__name__}")
+    return ops.BasisAdjustment(
+        lot_id=value.lot_id,
+        **_arm(f"{name}.cost", cost_change=None if value.cost_change is None else _money(value.cost_change, f"{name}.cost_change"), stated_cost=None if value.stated_cost is None else _money(value.stated_cost, f"{name}.stated_cost")),
+        holding_period_start=_date(value.holding_period_start, f"{name}.holding_period_start"),
     )
 
 
 @dataclass(frozen=True, kw_only=True)
-class Eligibility:
-    """Whether a trade may set each statistic of a bar; not whether it did.
+class BinaryEventContract:
+    """A binary event contract's attributes (contract v19; plans/the-lake-
+    prices- the-book, Q38): what it pays and when trading in it closes.
 
-    The SDK's form of the wire's Eligibility: a number as a Decimal, an amount
+    The SDK's form of the wire's BinaryEventContract: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    high_low: ops.Eligible | str | None = None
-    open: ops.Eligible | str | None = None
-    close: ops.Eligible | str | None = None
-    volume: ops.Eligible | str | None = None
+    payout: Money | None = None
+    closes_at_ns: int = 0
+    floor: EventContractBound | None = None
+    cap: EventContractBound | None = None
+    bound_unit: str = ""
+    category: str = ""
 
 
-def _eligibility(value: Eligibility, name: str) -> ops.Eligibility:
-    """A Eligibility as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Eligibility):
-        raise TypeError(f"{name} is a meridian.Eligibility, not {type(value).__name__}")
-    return ops.Eligibility(
-        high_low=_enum(ops.Eligible, value.high_low, f"{name}.high_low"),
-        open=_enum(ops.Eligible, value.open, f"{name}.open"),
-        close=_enum(ops.Eligible, value.close, f"{name}.close"),
-        volume=_enum(ops.Eligible, value.volume, f"{name}.volume"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class QuoteAtTrade:
-    """Contract v28 (Trade.quote_at_trade): carries the quote in force when
-    the print happened (G9; approved 573).
-
-    The SDK's form of the wire's QuoteAtTrade: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    bid: Money | None = None
-    ask: Money | None = None
-    bid_quantity: Decimal | int | None = None
-    ask_quantity: Decimal | int | None = None
-    source_time_ns: int = 0
-    as_last_received: bool = False
-
-
-def _quote_at_trade(value: QuoteAtTrade, name: str) -> ops.QuoteAtTrade:
-    """A QuoteAtTrade as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, QuoteAtTrade):
-        raise TypeError(f"{name} is a meridian.QuoteAtTrade, not {type(value).__name__}")
-    return ops.QuoteAtTrade(
-        bid=None if value.bid is None else _money(value.bid, f"{name}.bid"),
-        ask=None if value.ask is None else _money(value.ask, f"{name}.ask"),
-        bid_quantity=None if value.bid_quantity is None else _decimal(value.bid_quantity, f"{name}.bid_quantity"),
-        ask_quantity=None if value.ask_quantity is None else _decimal(value.ask_quantity, f"{name}.ask_quantity"),
-        source_time_ns=value.source_time_ns,
-        as_last_received=value.as_last_received,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Quote:
-    """The best bid and offer, on a venue or consolidated: in force from its
-    valid time until the next quote for the same subject, dataset, venue and
-    asset.
-
-    The SDK's form of the wire's Quote: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    bid: Money | None = None
-    ask: Money | None = None
-    bid_quantity: Decimal | int | None = None
-    ask_quantity: Decimal | int | None = None
-    characteristics: Sequence[ops.QuoteCharacteristic | str] = ()
-    bid_size_capped: bool = False
-    ask_size_capped: bool = False
-    basis: ops.PriceBasis | str | None = None
-    bid_yield: QuotedYield | None = None
-    bid_spread_bps: Decimal | int | None = None
-    ask_yield: QuotedYield | None = None
-    ask_spread_bps: Decimal | int | None = None
-    benchmark_instrument_id: str = ""
-
-
-def _quote(value: Quote, name: str) -> ops.Quote:
-    """A Quote as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Quote):
-        raise TypeError(f"{name} is a meridian.Quote, not {type(value).__name__}")
-    return ops.Quote(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        bid=None if value.bid is None else _money(value.bid, f"{name}.bid"),
-        ask=None if value.ask is None else _money(value.ask, f"{name}.ask"),
-        bid_quantity=None if value.bid_quantity is None else _decimal(value.bid_quantity, f"{name}.bid_quantity"),
-        ask_quantity=None if value.ask_quantity is None else _decimal(value.ask_quantity, f"{name}.ask_quantity"),
-        characteristics=[_enum(ops.QuoteCharacteristic, each, f"{name}.characteristics[{i}]") for i, each in enumerate(value.characteristics)],
-        bid_size_capped=value.bid_size_capped,
-        ask_size_capped=value.ask_size_capped,
-        basis=_enum(ops.PriceBasis, value.basis, f"{name}.basis"),
-        bid_yield=None if value.bid_yield is None else _quoted_yield(value.bid_yield, f"{name}.bid_yield"),
-        bid_spread_bps=None if value.bid_spread_bps is None else _decimal(value.bid_spread_bps, f"{name}.bid_spread_bps"),
-        ask_yield=None if value.ask_yield is None else _quoted_yield(value.ask_yield, f"{name}.ask_yield"),
-        ask_spread_bps=None if value.ask_spread_bps is None else _decimal(value.ask_spread_bps, f"{name}.ask_spread_bps"),
-        benchmark_instrument_id=value.benchmark_instrument_id,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Outcome:
-    """An event contract's outcome, as its venue determined it, at one stage
-    (W10.4; the lake plan's "vL1c").
-
-    The SDK's form of the wire's Outcome: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    determination: ops.OutcomeDetermination | str | None = None
-    stage: ops.OutcomeStage | str | None = None
-    settlement_value: Money
-    settled_at_ns: int = 0
-    determination_as_reported: ops.AsReported | None = None
-    challenge_ends_at_ns: int = 0
-
-
-def _outcome(value: Outcome, name: str) -> ops.Outcome:
-    """A Outcome as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Outcome):
-        raise TypeError(f"{name} is a meridian.Outcome, not {type(value).__name__}")
-    return ops.Outcome(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        determination=_enum(ops.OutcomeDetermination, value.determination, f"{name}.determination"),
-        stage=_enum(ops.OutcomeStage, value.stage, f"{name}.stage"),
-        settlement_value=_money(value.settlement_value, f"{name}.settlement_value"),
-        settled_at_ns=value.settled_at_ns,
-        determination_as_reported=value.determination_as_reported,
-        challenge_ends_at_ns=value.challenge_ends_at_ns,
+def _binary_event_contract(value: BinaryEventContract, name: str) -> ops.BinaryEventContract:
+    """A BinaryEventContract as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, BinaryEventContract):
+        raise TypeError(f"{name} is a meridian.BinaryEventContract, not {type(value).__name__}")
+    return ops.BinaryEventContract(
+        payout=None if value.payout is None else _money(value.payout, f"{name}.payout"),
+        closes_at_ns=value.closes_at_ns,
+        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
+        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
+        bound_unit=value.bound_unit,
+        category=value.category,
     )
 
 
@@ -2327,38 +3185,6 @@ def _job(value: Job, name: str) -> ops.Job:
         scenario_set=None if value.scenario_set is None else _scenario_set(value.scenario_set, f"{name}.scenario_set"),
         scenario_ref=value.scenario_ref,
         standing=value.standing,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class MeasureRef:
-    """A measure, by definition and version (requirement 14).
-
-    The SDK's form of the wire's MeasureRef: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    definition: str = ""
-    version: int = 0
-    breakdowns: Sequence[str] = ()
-    event_group_id: str = ""
-    refresh: ops.Refresh | str | None = None
-    cadence_ns: int = 0
-    material_move_bp: int = 0
-
-
-def _measure_ref(value: MeasureRef, name: str) -> ops.MeasureRef:
-    """A MeasureRef as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, MeasureRef):
-        raise TypeError(f"{name} is a meridian.MeasureRef, not {type(value).__name__}")
-    return ops.MeasureRef(
-        definition=value.definition,
-        version=value.version,
-        breakdowns=list(value.breakdowns),
-        event_group_id=value.event_group_id,
-        refresh=_enum(ops.Refresh, value.refresh, f"{name}.refresh"),
-        cadence_ns=value.cadence_ns,
-        material_move_bp=value.material_move_bp,
     )
 
 
@@ -2411,832 +3237,6 @@ def _what_if_trade(value: WhatIfTrade, name: str) -> ops.WhatIfTrade:
     )
 
 
-@dataclass(frozen=True, kw_only=True)
-class ScenarioSet:
-    """Contract v28 (Job.scenario_set): carries a scenario set inline,
-    unsaved (the one-API spec's Q20).
-
-    The SDK's form of the wire's ScenarioSet: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    name: str = ""
-    axes: Sequence[ScenarioAxis] = ()
-
-
-def _scenario_set(value: ScenarioSet, name: str) -> ops.ScenarioSet:
-    """A ScenarioSet as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ScenarioSet):
-        raise TypeError(f"{name} is a meridian.ScenarioSet, not {type(value).__name__}")
-    return ops.ScenarioSet(
-        name=value.name,
-        axes=[_scenario_axis(each, f"{name}.axes[{i}]") for i, each in enumerate(value.axes)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ScenarioAxis:
-    """Contract v28 (ScenarioSet.axes): names the axes the set's points are
-    generated from (ruling 582).
-
-    The SDK's form of the wire's ScenarioAxis: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    name: str = ""
-    steps: Sequence[Scenario] = ()
-
-
-def _scenario_axis(value: ScenarioAxis, name: str) -> ops.ScenarioAxis:
-    """A ScenarioAxis as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ScenarioAxis):
-        raise TypeError(f"{name} is a meridian.ScenarioAxis, not {type(value).__name__}")
-    return ops.ScenarioAxis(
-        name=value.name,
-        steps=[_scenario(each, f"{name}.steps[{i}]") for i, each in enumerate(value.steps)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Scenario:
-    """Contract v28 (ScenarioAxis.steps): lists an axis's steps in order.
-
-    The SDK's form of the wire's Scenario: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    name: str = ""
-    shocks: Sequence[Shock] = ()
-
-
-def _scenario(value: Scenario, name: str) -> ops.Scenario:
-    """A Scenario as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Scenario):
-        raise TypeError(f"{name} is a meridian.Scenario, not {type(value).__name__}")
-    return ops.Scenario(
-        name=value.name,
-        shocks=[_shock(each, f"{name}.shocks[{i}]") for i, each in enumerate(value.shocks)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Shock:
-    """Contract v28 (Scenario.shocks): carries the shocks applied together.
-
-    The SDK's form of the wire's Shock: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    object: ops.ShockObject | str | None = None
-    target: ops.ShockTarget | None = None
-    form: ops.ShockForm | str | None = None
-    unit: ops.ShockUnit | str | None = None
-    value: Decimal | int | None = None
-    buckets: Sequence[ShockBucket] = ()
-
-
-def _shock(value: Shock, name: str) -> ops.Shock:
-    """A Shock as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Shock):
-        raise TypeError(f"{name} is a meridian.Shock, not {type(value).__name__}")
-    return ops.Shock(
-        object=_enum(ops.ShockObject, value.object, f"{name}.object"),
-        target=value.target,
-        form=_enum(ops.ShockForm, value.form, f"{name}.form"),
-        unit=_enum(ops.ShockUnit, value.unit, f"{name}.unit"),
-        value=None if value.value is None else _decimal(value.value, f"{name}.value"),
-        buckets=[_shock_bucket(each, f"{name}.buckets[{i}]") for i, each in enumerate(value.buckets)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ShockBucket:
-    """Contract v28 (Shock.buckets): states a bucketed shock's values.
-
-    The SDK's form of the wire's ShockBucket: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    tenor: Tenor | None = None
-    value: Decimal | int
-
-
-def _shock_bucket(value: ShockBucket, name: str) -> ops.ShockBucket:
-    """A ShockBucket as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ShockBucket):
-        raise TypeError(f"{name} is a meridian.ShockBucket, not {type(value).__name__}")
-    return ops.ShockBucket(
-        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
-        value=_decimal(value.value, f"{name}.value"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PricedUnit:
-    """PricedUnit.
-
-    The SDK's form of the wire's PricedUnit: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    scenario_key: ScenarioKey | None = None
-    value_per_unit: Money
-
-
-def _priced_unit(value: PricedUnit, name: str) -> ops.PricedUnit:
-    """A PricedUnit as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, PricedUnit):
-        raise TypeError(f"{name} is a meridian.PricedUnit, not {type(value).__name__}")
-    return ops.PricedUnit(
-        instrument_id=value.instrument_id,
-        scenario_key=None if value.scenario_key is None else _scenario_key(value.scenario_key, f"{name}.scenario_key"),
-        value_per_unit=_money(value.value_per_unit, f"{name}.value_per_unit"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ScenarioKey:
-    """Which scenario a figure is under (the first release's Q13, approved
-    2026-10-14): one shape for what-ifs, VaR's days, resolution payoffs and,
-    from v28, a grid point, which adds a kind and no field.
-
-    The SDK's form of the wire's ScenarioKey: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    kind: ops.ScenarioKind | str | None = None
-    business_date: date | str = ""
-    outcome_instrument_id: str = ""
-    scenario_row_key: str = ""
-    scenario_version: int = 0
-    axis_positions: Sequence[int] = ()
-
-
-def _scenario_key(value: ScenarioKey, name: str) -> ops.ScenarioKey:
-    """A ScenarioKey as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ScenarioKey):
-        raise TypeError(f"{name} is a meridian.ScenarioKey, not {type(value).__name__}")
-    return ops.ScenarioKey(
-        kind=_enum(ops.ScenarioKind, value.kind, f"{name}.kind"),
-        business_date=_date(value.business_date, f"{name}.business_date"),
-        outcome_instrument_id=value.outcome_instrument_id,
-        scenario_row_key=value.scenario_row_key,
-        scenario_version=value.scenario_version,
-        axis_positions=list(value.axis_positions),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Sensitivity:
-    """A sensitivity a model declares: carried empty in v26.
-
-    The SDK's form of the wire's Sensitivity: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    scenario_key: ScenarioKey | None = None
-    name: str = ""
-    value: Decimal | int
-
-
-def _sensitivity(value: Sensitivity, name: str) -> ops.Sensitivity:
-    """A Sensitivity as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Sensitivity):
-        raise TypeError(f"{name} is a meridian.Sensitivity, not {type(value).__name__}")
-    return ops.Sensitivity(
-        instrument_id=value.instrument_id,
-        scenario_key=None if value.scenario_key is None else _scenario_key(value.scenario_key, f"{name}.scenario_key"),
-        name=value.name,
-        value=_decimal(value.value, f"{name}.value"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class EventGroupMemberBound:
-    """One range member's bounds as its venue states them (contract v27;
-    ruling 464): the binary event contract template's floor, cap and
-    bound_unit.
-
-    The SDK's form of the wire's EventGroupMemberBound: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    floor: EventContractBound | None = None
-    cap: EventContractBound | None = None
-    bound_unit: str = ""
-
-
-def _event_group_member_bound(value: EventGroupMemberBound, name: str) -> ops.EventGroupMemberBound:
-    """A EventGroupMemberBound as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, EventGroupMemberBound):
-        raise TypeError(f"{name} is a meridian.EventGroupMemberBound, not {type(value).__name__}")
-    return ops.EventGroupMemberBound(
-        instrument_id=value.instrument_id,
-        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
-        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
-        bound_unit=value.bound_unit,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LatencySnapshot:
-    """One histogram snapshot over an interval: a session's metric, or a
-    dataset's age at a hop.
-
-    The SDK's form of the wire's LatencySnapshot: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    interval_start_ns: int = 0
-    interval_ns: int = 0
-    session: str = ""
-    dataset: str = ""
-    hop: ops.AgeHop | str | None = None
-    metric: ops.LatencyMetric | str | None = None
-    histogram: ops.LatencyHistogram | None = None
-    counters: ops.LatencyCounters | None = None
-    clock_skew_ns: int = 0
-    alive_at_ns: int = 0
-    ceilings: ops.LatencyCeilings | None = None
-
-
-def _latency_snapshot(value: LatencySnapshot, name: str) -> ops.LatencySnapshot:
-    """A LatencySnapshot as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, LatencySnapshot):
-        raise TypeError(f"{name} is a meridian.LatencySnapshot, not {type(value).__name__}")
-    return ops.LatencySnapshot(
-        interval_start_ns=value.interval_start_ns,
-        interval_ns=value.interval_ns,
-        session=value.session,
-        dataset=value.dataset,
-        hop=_enum(ops.AgeHop, value.hop, f"{name}.hop"),
-        metric=_enum(ops.LatencyMetric, value.metric, f"{name}.metric"),
-        histogram=value.histogram,
-        counters=value.counters,
-        clock_skew_ns=value.clock_skew_ns,
-        alive_at_ns=value.alive_at_ns,
-        ceilings=value.ceilings,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Rate:
-    """A rate (W10.4): a fixing, an average, an index level or a curve
-    point, for one subject -- a referential `INS-` record -- as one source
-    stated it.
-
-    The SDK's form of the wire's Rate: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    kind: ops.RateKind | str | None = None
-    value: UnitValue | None = None
-    convention: RateConvention | None = None
-    tenor: Tenor | None = None
-    maturity_date: date | str = ""
-    preliminary: bool = False
-    volume: Money | None = None
-    transaction_count: int | None = None
-    percentiles: Sequence[RatePercentile] = ()
-
-
-def _rate(value: Rate, name: str) -> ops.Rate:
-    """A Rate as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Rate):
-        raise TypeError(f"{name} is a meridian.Rate, not {type(value).__name__}")
-    return ops.Rate(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        kind=_enum(ops.RateKind, value.kind, f"{name}.kind"),
-        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
-        convention=None if value.convention is None else _rate_convention(value.convention, f"{name}.convention"),
-        tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
-        maturity_date=_date(value.maturity_date, f"{name}.maturity_date"),
-        preliminary=value.preliminary,
-        volume=None if value.volume is None else _money(value.volume, f"{name}.volume"),
-        **_stated(transaction_count=value.transaction_count),
-        percentiles=[_rate_percentile(each, f"{name}.percentiles[{i}]") for i, each in enumerate(value.percentiles)],
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RatePercentile:
-    """One percentile of a rate's distribution, as the source states it.
-
-    The SDK's form of the wire's RatePercentile: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    percentile: int = 0
-    value: Decimal | int
-
-
-def _rate_percentile(value: RatePercentile, name: str) -> ops.RatePercentile:
-    """A RatePercentile as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, RatePercentile):
-        raise TypeError(f"{name} is a meridian.RatePercentile, not {type(value).__name__}")
-    return ops.RatePercentile(
-        percentile=value.percentile,
-        value=_decimal(value.value, f"{name}.value"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class SeriesWant:
-    """Contract v28 (RequestSeriesRecordsRequest.series): names the series
-    wanted (W3.31).
-
-    The SDK's form of the wire's SeriesWant: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    series_key: Sequence[ops.Identifier] = ()
-    underlying_instrument_id: str = ""
-    cause: ops.SeriesRequestCause | str | None = None
-
-
-def _series_want(value: SeriesWant, name: str) -> ops.SeriesWant:
-    """A SeriesWant as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, SeriesWant):
-        raise TypeError(f"{name} is a meridian.SeriesWant, not {type(value).__name__}")
-    return ops.SeriesWant(
-        series_key=list(value.series_key),
-        underlying_instrument_id=value.underlying_instrument_id,
-        cause=_enum(ops.SeriesRequestCause, value.cause, f"{name}.cause"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ListedSeries:
-    """Contract v28: a listed option or future series as its source lists
-    it: its key, its underlying and its terms as the template's fields,
-    never minting it (contract v28).
-
-    The SDK's form of the wire's ListedSeries: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    template_id: str = ""
-    template_version: str = ""
-    fields: Sequence[TemplateFieldValue] = ()
-    instrument_id: str = ""
-
-
-def _listed_series(value: ListedSeries, name: str) -> ops.ListedSeries:
-    """A ListedSeries as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ListedSeries):
-        raise TypeError(f"{name} is a meridian.ListedSeries, not {type(value).__name__}")
-    return ops.ListedSeries(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        template_id=value.template_id,
-        template_version=value.template_version,
-        fields=[_template_field_value(each, f"{name}.fields[{i}]") for i, each in enumerate(value.fields)],
-        instrument_id=value.instrument_id,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Statistic:
-    """Contract v28: a value per contract per trading date as its source
-    publishes it: open interest, volume, block volume (contract v28).
-
-    The SDK's form of the wire's Statistic: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    kind: ops.StatisticKind | str | None = None
-    value: UnitValue | None = None
-
-
-def _statistic(value: Statistic, name: str) -> ops.Statistic:
-    """A Statistic as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Statistic):
-        raise TypeError(f"{name} is a meridian.Statistic, not {type(value).__name__}")
-    return ops.Statistic(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        kind=_enum(ops.StatisticKind, value.kind, f"{name}.kind"),
-        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LifecycleEvent:
-    """Contract v28: a listed option's exercise, assignment or expiry, or a
-    future's day of settlement variation, reported, proposed or released,
-    each its own record (contract v28, W9.16 to W9.19).
-
-    The SDK's form of the wire's LifecycleEvent: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    event_id: str = ""
-    account_id: str = ""
-    instrument_id: str = ""
-    kind: ops.LifecycleEventKind | str | None = None
-    state: ops.LifecycleEventState | str | None = None
-    quantity: Decimal | int
-    event_date: date | str = ""
-    deliveries: Sequence[LifecycleDelivery] = ()
-    cash: Money | None = None
-    settlement_price: Money | None = None
-    external_event_id: str = ""
-    answers_event_id: str = ""
-    proposal_basis: Money | None = None
-    raw_record: ops.RawRecordRef | None = None
-    last_change: ops.JournalRef | None = None
-    redemption_kind: ops.RedemptionEventKind | str | None = None
-    redemption_price: Decimal | int | None = None
-    period_start_date: date | str = ""
-    period_end_date: date | str = ""
-    record_date: date | str = ""
-    factor: Decimal | int | None = None
-    prior_factor: Decimal | int | None = None
-    face_change: Decimal | int | None = None
-    cost_change: Money | None = None
-    execution_id: str = ""
-
-
-def _lifecycle_event(value: LifecycleEvent, name: str) -> ops.LifecycleEvent:
-    """A LifecycleEvent as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, LifecycleEvent):
-        raise TypeError(f"{name} is a meridian.LifecycleEvent, not {type(value).__name__}")
-    return ops.LifecycleEvent(
-        event_id=value.event_id,
-        account_id=value.account_id,
-        instrument_id=value.instrument_id,
-        kind=_enum(ops.LifecycleEventKind, value.kind, f"{name}.kind"),
-        state=_enum(ops.LifecycleEventState, value.state, f"{name}.state"),
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        event_date=_date(value.event_date, f"{name}.event_date"),
-        deliveries=[_lifecycle_delivery(each, f"{name}.deliveries[{i}]") for i, each in enumerate(value.deliveries)],
-        cash=None if value.cash is None else _money(value.cash, f"{name}.cash"),
-        settlement_price=None if value.settlement_price is None else _money(value.settlement_price, f"{name}.settlement_price"),
-        external_event_id=value.external_event_id,
-        answers_event_id=value.answers_event_id,
-        proposal_basis=None if value.proposal_basis is None else _money(value.proposal_basis, f"{name}.proposal_basis"),
-        raw_record=value.raw_record,
-        last_change=value.last_change,
-        redemption_kind=_enum(ops.RedemptionEventKind, value.redemption_kind, f"{name}.redemption_kind"),
-        redemption_price=None if value.redemption_price is None else _decimal(value.redemption_price, f"{name}.redemption_price"),
-        period_start_date=_date(value.period_start_date, f"{name}.period_start_date"),
-        period_end_date=_date(value.period_end_date, f"{name}.period_end_date"),
-        record_date=_date(value.record_date, f"{name}.record_date"),
-        factor=None if value.factor is None else _decimal(value.factor, f"{name}.factor"),
-        prior_factor=None if value.prior_factor is None else _decimal(value.prior_factor, f"{name}.prior_factor"),
-        face_change=None if value.face_change is None else _decimal(value.face_change, f"{name}.face_change"),
-        cost_change=None if value.cost_change is None else _money(value.cost_change, f"{name}.cost_change"),
-        execution_id=value.execution_id,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LifecycleDelivery:
-    """Contract v28 (LifecycleEvent.deliveries): states what changed hands
-    on physical delivery.
-
-    The SDK's form of the wire's LifecycleDelivery: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    instrument_id: str = ""
-    quantity: Decimal | int
-    price: Money | None = None
-
-
-def _lifecycle_delivery(value: LifecycleDelivery, name: str) -> ops.LifecycleDelivery:
-    """A LifecycleDelivery as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, LifecycleDelivery):
-        raise TypeError(f"{name} is a meridian.LifecycleDelivery, not {type(value).__name__}")
-    return ops.LifecycleDelivery(
-        instrument_id=value.instrument_id,
-        quantity=_decimal(value.quantity, f"{name}.quantity"),
-        price=None if value.price is None else _money(value.price, f"{name}.price"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class DerivedSeries:
-    """Contract v28: one value of a signal plugin's own series, naming its
-    rule and inputs, never presented as a publisher's figure; from the
-    amendment of 2026-10-31 (ruling 955), or a publisher's figure a data
-    plugin records, marked published_by.
-
-    The SDK's form of the wire's DerivedSeries: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    series: str = ""
-    value: UnitValue | None = None
-    rule: MeasureRef | None = None
-    inputs: Sequence[ops.DerivedInput] = ()
-    published_by: str = ""
-    money_value: Money | None = None
-
-
-def _derived_series(value: DerivedSeries, name: str) -> ops.DerivedSeries:
-    """A DerivedSeries as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, DerivedSeries):
-        raise TypeError(f"{name} is a meridian.DerivedSeries, not {type(value).__name__}")
-    return ops.DerivedSeries(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        series=value.series,
-        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
-        rule=None if value.rule is None else _measure_ref(value.rule, f"{name}.rule"),
-        inputs=list(value.inputs),
-        published_by=value.published_by,
-        money_value=None if value.money_value is None else _money(value.money_value, f"{name}.money_value"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class SavedScenario:
-    """Contract v28: a scenario or scenario set a signal plugin saved, each
-    change the next version of its key (contract v28, W12.8).
-
-    The SDK's form of the wire's SavedScenario: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    scenario: Scenario | None = None
-    scenario_set: ScenarioSet | None = None
-    description: str = ""
-
-
-def _saved_scenario(value: SavedScenario, name: str) -> ops.SavedScenario:
-    """A SavedScenario as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, SavedScenario):
-        raise TypeError(f"{name} is a meridian.SavedScenario, not {type(value).__name__}")
-    return ops.SavedScenario(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        scenario=None if value.scenario is None else _scenario(value.scenario, f"{name}.scenario"),
-        scenario_set=None if value.scenario_set is None else _scenario_set(value.scenario_set, f"{name}.scenario_set"),
-        description=value.description,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Filing:
-    """Contract v28: a filing as its publisher accepted it, keyed by
-    accession, its documents kept at the edge (contract v28).
-
-    The SDK's form of the wire's Filing: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    filing: ops.FilingRef | None = None
-    kind: ops.FilingKind | str | None = None
-    items: Sequence[str] = ()
-    period_of_report: date | str = ""
-    filed_date: date | str = ""
-
-
-def _filing(value: Filing, name: str) -> ops.Filing:
-    """A Filing as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Filing):
-        raise TypeError(f"{name} is a meridian.Filing, not {type(value).__name__}")
-    return ops.Filing(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        filing=value.filing,
-        kind=_enum(ops.FilingKind, value.kind, f"{name}.kind"),
-        items=list(value.items),
-        period_of_report=_date(value.period_of_report, f"{name}.period_of_report"),
-        filed_date=_date(value.filed_date, f"{name}.filed_date"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ReportedFact:
-    """Contract v28: a value a filer reported for a concept and period, each
-    later filing's different value the next version (contract v28).
-
-    The SDK's form of the wire's ReportedFact: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    concept: str = ""
-    amount: Money | None = None
-    value: UnitValue | None = None
-    period_start: date | str = ""
-    period_end: date | str = ""
-    dimensions: Sequence[ops.FactDimension] = ()
-    filing: ops.FilingRef | None = None
-
-
-def _reported_fact(value: ReportedFact, name: str) -> ops.ReportedFact:
-    """A ReportedFact as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ReportedFact):
-        raise TypeError(f"{name} is a meridian.ReportedFact, not {type(value).__name__}")
-    return ops.ReportedFact(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        concept=value.concept,
-        amount=None if value.amount is None else _money(value.amount, f"{name}.amount"),
-        value=None if value.value is None else _unit_value(value.value, f"{name}.value"),
-        period_start=_date(value.period_start, f"{name}.period_start"),
-        period_end=_date(value.period_end, f"{name}.period_end"),
-        dimensions=list(value.dimensions),
-        filing=value.filing,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class HoldingsReport:
-    """Contract v28: a holder's report of its holdings as of a date,
-    complete or not (contract v28).
-
-    The SDK's form of the wire's HoldingsReport: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    kind: ops.HoldingsReportKind | str | None = None
-    report_date: date | str = ""
-    complete: bool = False
-    filing: ops.FilingRef | None = None
-
-
-def _holdings_report(value: HoldingsReport, name: str) -> ops.HoldingsReport:
-    """A HoldingsReport as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, HoldingsReport):
-        raise TypeError(f"{name} is a meridian.HoldingsReport, not {type(value).__name__}")
-    return ops.HoldingsReport(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        kind=_enum(ops.HoldingsReportKind, value.kind, f"{name}.kind"),
-        report_date=_date(value.report_date, f"{name}.report_date"),
-        complete=value.complete,
-        filing=value.filing,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Holding:
-    """Contract v28: one holding of a holdings report (contract v28).
-
-    The SDK's form of the wire's Holding: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    report_row_key: str = ""
-    quantity: UnitValue | None = None
-    market_value: Money | None = None
-    percent_of_class: UnitValue | None = None
-
-
-def _holding(value: Holding, name: str) -> ops.Holding:
-    """A Holding as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Holding):
-        raise TypeError(f"{name} is a meridian.Holding, not {type(value).__name__}")
-    return ops.Holding(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        report_row_key=value.report_row_key,
-        quantity=None if value.quantity is None else _unit_value(value.quantity, f"{name}.quantity"),
-        market_value=None if value.market_value is None else _money(value.market_value, f"{name}.market_value"),
-        percent_of_class=None if value.percent_of_class is None else _unit_value(value.percent_of_class, f"{name}.percent_of_class"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class CorporateActionAnnounced:
-    """Contract v28: a corporate action as announced, a declared dividend in
-    v28: market data, never a servicing event (contract v28).
-
-    The SDK's form of the wire's CorporateActionAnnounced: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    kind: ops.CorporateActionKind | str | None = None
-    amount_per_share: Money
-    declared_date: date | str = ""
-    ex_date: date | str = ""
-    record_date: date | str = ""
-    payment_date: date | str = ""
-    rule: MeasureRef | None = None
-    filing: ops.FilingRef | None = None
-
-
-def _corporate_action_announced(value: CorporateActionAnnounced, name: str) -> ops.CorporateActionAnnounced:
-    """A CorporateActionAnnounced as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, CorporateActionAnnounced):
-        raise TypeError(f"{name} is a meridian.CorporateActionAnnounced, not {type(value).__name__}")
-    return ops.CorporateActionAnnounced(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        kind=_enum(ops.CorporateActionKind, value.kind, f"{name}.kind"),
-        amount_per_share=_money(value.amount_per_share, f"{name}.amount_per_share"),
-        declared_date=_date(value.declared_date, f"{name}.declared_date"),
-        ex_date=_date(value.ex_date, f"{name}.ex_date"),
-        record_date=_date(value.record_date, f"{name}.record_date"),
-        payment_date=_date(value.payment_date, f"{name}.payment_date"),
-        rule=None if value.rule is None else _measure_ref(value.rule, f"{name}.rule"),
-        filing=value.filing,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RatingAction:
-    """Contract v28: a rating agency's action on a rating, from its
-    published history (contract v28).
-
-    The SDK's form of the wire's RatingAction: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    rating: str = ""
-    rating_class: str = ""
-    action: ops.RatingActionKind | str | None = None
-
-
-def _rating_action(value: RatingAction, name: str) -> ops.RatingAction:
-    """A RatingAction as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, RatingAction):
-        raise TypeError(f"{name} is a meridian.RatingAction, not {type(value).__name__}")
-    return ops.RatingAction(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        rating=value.rating,
-        rating_class=value.rating_class,
-        action=_enum(ops.RatingActionKind, value.action, f"{name}.action"),
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class QualityAssessment:
-    """Contract v28: a signal plugin's escalation of one row version's
-    quality, its own record, never a rewrite (contract v28, W10.12).
-
-    The SDK's form of the wire's QualityAssessment: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    dataset: str = ""
-    row_key: str = ""
-    version: int = 0
-    state: ops.QualityState | str | None = None
-    reasons: Sequence[ops.QualityReason | str] = ()
-    data_type: str = ""
-
-
-def _quality_assessment(value: QualityAssessment, name: str) -> ops.QualityAssessment:
-    """A QualityAssessment as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, QualityAssessment):
-        raise TypeError(f"{name} is a meridian.QualityAssessment, not {type(value).__name__}")
-    return ops.QualityAssessment(
-        dataset=value.dataset,
-        row_key=value.row_key,
-        version=value.version,
-        state=_enum(ops.QualityState, value.state, f"{name}.state"),
-        reasons=[_enum(ops.QualityReason, each, f"{name}.reasons[{i}]") for i, each in enumerate(value.reasons)],
-        data_type=value.data_type,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Factor:
-    """Contract v29 (W10.4): one month's factor of a pool or a REMIC class,
-    as the agency publishes it; current face is original face times the
-    latest row.
-
-    The SDK's form of the wire's Factor: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    meta: ObservationMeta | None = None
-    factor: Decimal | int
-    factor_month: str = ""
-    record_date: date | str = ""
-    payment_date: date | str = ""
-    coupon_rate: Decimal | int | None = None
-    wac: Decimal | int | None = None
-    wam: int | None = None
-    wala: int | None = None
-
-
-def _factor(value: Factor, name: str) -> ops.Factor:
-    """A Factor as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Factor):
-        raise TypeError(f"{name} is a meridian.Factor, not {type(value).__name__}")
-    return ops.Factor(
-        meta=None if value.meta is None else _observation_meta(value.meta, f"{name}.meta"),
-        factor=_decimal(value.factor, f"{name}.factor"),
-        factor_month=value.factor_month,
-        record_date=_date(value.record_date, f"{name}.record_date"),
-        payment_date=_date(value.payment_date, f"{name}.payment_date"),
-        coupon_rate=None if value.coupon_rate is None else _decimal(value.coupon_rate, f"{name}.coupon_rate"),
-        wac=None if value.wac is None else _decimal(value.wac, f"{name}.wac"),
-        **_stated(wam=value.wam),
-        **_stated(wala=value.wala),
-    )
-
-
 def _assertion(header: str | None) -> sidecar_pb2.CallerAssertion | None:
     """The person a command is sent for, from the Meridian-Caller header as the
     plugin received it: base64url, unpadded. Handed back to the sidecar, which
@@ -3275,322 +3275,290 @@ class Operations:
     def _operations(self) -> Any:  # pragma: no cover - Plugin's
         raise NotImplementedError
 
-    async def report_external_accounts(
+    async def accept_execution(
         self: _Acting,
         *,
-        accounts: Sequence[ExternalAccount] = (),
-    ) -> ops.Published:
-        """W2.8: Every external account a connection reaches, as the connector sees it now (stable)."""
-        params = ops.ReportExternalAccountsParams(
-            accounts=[_external_account(each, f"accounts[{i}]") for i, each in enumerate(accounts)],
-        )
-        return await self._operate(self._operations().ReportExternalAccounts, params)
-
-    async def report_sync_status(
-        self: _Acting,
-        *,
-        source: str = "",
-        last_synced_at_ns: int = 0,
-        connection_healthy: bool = False,
-        status_detail: str = "",
-        observed_at_ns: int = 0,
-        external_account_id: str = "",
-        state: ops.SyncState | str | None = None,
-        holdings_as_of_ns: int = 0,
-        history_as_of_ns: int = 0,
-        history_from: date | str = "",
-    ) -> ops.Published:
-        """W2.1: How fresh a connected account's data is, as reported by the rail (stable)."""
-        params = ops.ReportSyncStatusParams(
-            source=source,
-            last_synced_at_ns=last_synced_at_ns,
-            connection_healthy=connection_healthy,
-            status_detail=status_detail,
-            observed_at_ns=observed_at_ns,
-            external_account_id=external_account_id,
-            state=_enum(ops.SyncState, state, "state"),
-            holdings_as_of_ns=holdings_as_of_ns,
-            history_as_of_ns=history_as_of_ns,
-            history_from=_date(history_from, "history_from"),
-        )
-        return await self._operate(self._operations().ReportSyncStatus, params)
-
-    async def record_holdings_statement(
-        self: _Acting,
-        *,
-        source: str = "",
-        external_statement_id: str = "",
-        as_of_date: date | str = "",
-        read_at_ns: int = 0,
-        expected_rows: int = 0,
-        buying_power: Money | None = None,
-        margin_requirement: Money | None = None,
-        maintenance_excess: Money | None = None,
-        currency_assumed: bool = False,
-        external_account_id: str = "",
-        figures: Sequence[StatementFigures] = (),
-        institution: str = "",
-        security_interest: bool | None = None,
-        raw_record: ops.RawRecordRef | None = None,
-        provenance: Sequence[Provenance] = (),
+        execution_ids: Sequence[str] = (),
+        order_id: str | None = None,
+        new_order: ops.NewOrderFromExecutions | None = None,
+        note: str = "",
         acting_for: str | None = None,
-    ) -> ops.RecordHoldingsStatementResult:
-        """W2.2: Open one statement: the connector's snapshot of one account, at one moment (stable)."""
-        params = ops.RecordHoldingsStatementParams(
-            source=source,
-            external_statement_id=external_statement_id,
-            as_of_date=_date(as_of_date, "as_of_date"),
-            read_at_ns=read_at_ns,
-            expected_rows=expected_rows,
-            buying_power=None if buying_power is None else _money(buying_power, "buying_power"),
-            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
-            maintenance_excess=None if maintenance_excess is None else _money(maintenance_excess, "maintenance_excess"),
-            currency_assumed=currency_assumed,
-            external_account_id=external_account_id,
-            figures=[_statement_figures(each, f"figures[{i}]") for i, each in enumerate(figures)],
-            institution=institution,
-            **_stated(security_interest=security_interest),
-            raw_record=raw_record,
-            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
+    ) -> ops.AcceptExecutionResult:
+        """W11.23: W11.23 (contract v23). By the `ems`, for a person or its service account: (stable)."""
+        params = ops.AcceptExecutionParams(
+            execution_ids=list(execution_ids),
+            **_arm("matched_order", order_id=order_id, new_order=new_order),
+            note=note,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordHoldingsStatement, params)
+        return await self._operate(self._operations().AcceptExecution, params)
 
-    async def record_holding(
+    async def acknowledge_alert(
         self: _Acting,
         *,
-        statement_id: str = "",
-        instrument_id: str = "",
-        unresolved_identifiers: Sequence[ops.Identifier] = (),
+        alert_id: str = "",
+        reason: str = "",
+        acting_for: str | None = None,
+    ) -> ops.AcknowledgeAlertResult:
+        """W11.34: W11.34: an alert acknowledged, for a person, with a reason (preview)."""
+        params = ops.AcknowledgeAlertParams(
+            alert_id=alert_id,
+            reason=reason,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().AcknowledgeAlert, params)
+
+    async def acknowledge_flag(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        condition: ops.OrderCondition | str | None = None,
+        reason: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.AcknowledgeFlagResult:
+        """W11.14: W11.14. Late fact only; does not tie out is never acknowledged (stable)."""
+        params = ops.AcknowledgeFlagParams(
+            order_id=order_id,
+            condition=_enum(ops.OrderCondition, condition, "condition"),
+            reason=reason,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().AcknowledgeFlag, params)
+
+    async def answer_price_batch(
+        self: _Acting,
+        *,
+        batch_id: str = "",
+        values: Sequence[PricedUnit] = (),
+        sensitivities: Sequence[Sensitivity] = (),
+        acting_for: str | None = None,
+    ) -> ops.AnswerPriceBatchResult:
+        """W12.3: A `pricing` plugin's answer to a batch (W12.3) (preview)."""
+        params = ops.AnswerPriceBatchParams(
+            batch_id=batch_id,
+            values=[_priced_unit(each, f"values[{i}]") for i, each in enumerate(values)],
+            sensitivities=[_sensitivity(each, f"sensitivities[{i}]") for i, each in enumerate(sensitivities)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().AnswerPriceBatch, params)
+
+    async def book_order(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        execution_ids: Sequence[str] = (),
+        allocations: Sequence[Allocation] = (),
+        hand_off: bool = False,
+        acting_for: str | None = None,
+    ) -> ops.BookOrderResult:
+        """W11.27: W11.27: book an explicit list of executions on one order (preview)."""
+        params = ops.BookOrderParams(
+            order_id=order_id,
+            execution_ids=list(execution_ids),
+            allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
+            hand_off=hand_off,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().BookOrder, params)
+
+    async def close_breaks_as_cleared(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        break_ids: Sequence[str] = (),
+        cleared_at: ops.StreetRecordRef | None = None,
+        reason: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.CloseBreaksAsClearedResult:
+        """W9.7: W9.7. Close breaks as cleared, with no entry (stable)."""
+        params = ops.CloseBreaksAsClearedParams(
+            account_id=account_id,
+            break_ids=list(break_ids),
+            cleared_at=cleared_at,
+            reason=reason,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().CloseBreaksAsCleared, params)
+
+    async def compute_date(
+        self: _Acting,
+        *,
+        settlement: ops.SettlementDateInputs | None = None,
+        spot: ops.SpotDateInputs | None = None,
+        tenor: TenorDateInputs | None = None,
+        roll: RollInputs | None = None,
+        business_day: ops.BusinessDayInputs | None = None,
+        as_of_ns: int = 0,
+    ) -> ops.ComputeDateResult:
+        """W3.20: W3.20: one way to work out a date, in core. The same inputs and versions (preview)."""
+        params = ops.ComputeDateParams(
+            **_arm("inputs", settlement=settlement, spot=spot, tenor=None if tenor is None else _tenor_date_inputs(tenor, "tenor"), roll=None if roll is None else _roll_inputs(roll, "roll"), business_day=business_day),
+            as_of_ns=as_of_ns,
+        )
+        return await self._operate(self._operations().ComputeDate, params)
+
+    async def correct_booking(
+        self: _Acting,
+        *,
+        booking_id: str = "",
+        kind: ops.BookingCorrectionKind | str | None = None,
+        allocations: Sequence[Allocation] = (),
+        effective_date: date | str = "",
+        reason: str = "",
+        acting_for: str | None = None,
+    ) -> ops.CorrectBookingResult:
+        """W11.29: W11.29: cancel a booking before its hand-off, or replace its allocations (preview)."""
+        params = ops.CorrectBookingParams(
+            booking_id=booking_id,
+            kind=_enum(ops.BookingCorrectionKind, kind, "kind"),
+            allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
+            effective_date=_date(effective_date, "effective_date"),
+            reason=reason,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().CorrectBooking, params)
+
+    async def create_placement(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        connectivity_instance_id: str = "",
+        venue_account_code: str = "",
         quantity: Decimal | int,
-        market_value: Money | None = None,
-        external_account_id: str = "",
-        side: ops.HoldingSide | str | None = None,
-        settle_date_quantity: Decimal | int | None = None,
-        currency_assumed: bool = False,
-        also_counted_in_cash: bool = False,
-        cost_basis: Money | None = None,
-        lots: Sequence[ReportedLot] = (),
-        margin_requirement: Money | None = None,
-        average_cost: Money | None = None,
-        available_quantity: Decimal | int | None = None,
-        not_available_quantity: Decimal | int | None = None,
-        available_basis: ops.AvailableBasis | str | None = None,
-        encumbrances: Sequence[ReportedEncumbrance] = (),
-        raw_record: ops.RawRecordRef | None = None,
-        provenance: Sequence[Provenance] = (),
-        pending: Sequence[ReportedPending] = (),
-        backfill: ops.Backfill | None = None,
+        limit_price: Money | None = None,
+        time_in_force: ops.TimeInForce | str | None = None,
+        strategy: StrategyInstruction | None = None,
+        destination: str = "",
+        route_type: ops.RouteType | str | None = None,
+        handling_instructions: Sequence[str] = (),
+        rfq_id: str = "",
+        axe_id: str = "",
+        idempotency_key: str = "",
+        placement_type: ops.PlacementType | str | None = None,
+        counterparty_contact: str = "",
+        agreed_at_ns: int = 0,
+        agreed_precision: ops.TimePrecision | str | None = None,
+        stale_reference: ops.StaleReference | None = None,
         acting_for: str | None = None,
-    ) -> ops.RecordHoldingResult:
-        """W2.3: One holding, for one account, at one instrument, on one side (stable)."""
-        params = ops.RecordHoldingParams(
-            statement_id=statement_id,
-            instrument_id=instrument_id,
-            unresolved_identifiers=list(unresolved_identifiers),
+    ) -> ops.CreatePlacementResult:
+        """W11.8: W11.8. By the `ems` alone (ruled 2026-10-13) (stable)."""
+        params = ops.CreatePlacementParams(
+            order_id=order_id,
+            connectivity_instance_id=connectivity_instance_id,
+            venue_account_code=venue_account_code,
             quantity=_decimal(quantity, "quantity"),
-            market_value=None if market_value is None else _money(market_value, "market_value"),
-            external_account_id=external_account_id,
-            side=_enum(ops.HoldingSide, side, "side"),
-            settle_date_quantity=None if settle_date_quantity is None else _decimal(settle_date_quantity, "settle_date_quantity"),
-            currency_assumed=currency_assumed,
-            also_counted_in_cash=also_counted_in_cash,
-            cost_basis=None if cost_basis is None else _money(cost_basis, "cost_basis"),
-            lots=[_reported_lot(each, f"lots[{i}]") for i, each in enumerate(lots)],
-            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
-            average_cost=None if average_cost is None else _money(average_cost, "average_cost"),
-            available_quantity=None if available_quantity is None else _decimal(available_quantity, "available_quantity"),
-            not_available_quantity=None if not_available_quantity is None else _decimal(not_available_quantity, "not_available_quantity"),
-            available_basis=_enum(ops.AvailableBasis, available_basis, "available_basis"),
-            encumbrances=[_reported_encumbrance(each, f"encumbrances[{i}]") for i, each in enumerate(encumbrances)],
-            raw_record=raw_record,
-            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
-            pending=[_reported_pending(each, f"pending[{i}]") for i, each in enumerate(pending)],
-            backfill=backfill,
+            limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
+            time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
+            strategy=None if strategy is None else _strategy_instruction(strategy, "strategy"),
+            destination=destination,
+            route_type=_enum(ops.RouteType, route_type, "route_type"),
+            handling_instructions=list(handling_instructions),
+            rfq_id=rfq_id,
+            axe_id=axe_id,
+            idempotency_key=idempotency_key,
+            placement_type=_enum(ops.PlacementType, placement_type, "placement_type"),
+            counterparty_contact=counterparty_contact,
+            agreed_at_ns=agreed_at_ns,
+            agreed_precision=_enum(ops.TimePrecision, agreed_precision, "agreed_precision"),
+            stale_reference=stale_reference,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordHolding, params)
+        return await self._operate(self._operations().CreatePlacement, params)
 
-    async def list_custodial_positions(
+    async def decide_approval(
         self: _Acting,
         *,
-        account_id: str = "",
-        include_unresolved: bool = False,
-        page_size: int = 0,
-        cursor: str = "",
-        since: ops.Watermark | None = None,
-    ) -> ops.ListCustodialPositionsResult:
-        """W2.7: Read custodial positions, and the unresolved holdings beside them (W2.7) (stable)."""
-        params = ops.ListCustodialPositionsParams(
-            account_id=account_id,
-            include_unresolved=include_unresolved,
-            page_size=page_size,
-            cursor=cursor,
-            since=since,
-        )
-        return await self._operate(self._operations().ListCustodialPositions, params)
-
-    async def list_statements(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        as_of_date: date | str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListStatementsResult:
-        """W2.9: Read completed statements and their figures (W2.9) (stable)."""
-        params = ops.ListStatementsParams(
-            account_id=account_id,
-            as_of_date=_date(as_of_date, "as_of_date"),
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListStatements, params)
-
-    async def record_activity(
-        self: _Acting,
-        *,
-        external_account_id: str = "",
-        source: str = "",
-        activity: CustodialActivity | None = None,
+        order_id: str = "",
+        decision: ops.ApprovalDecision | str | None = None,
+        reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
-    ) -> ops.RecordActivityResult:
-        """W2.10: Record one activity (W2.10), as a holding row is recorded (preview)."""
-        params = ops.RecordActivityParams(
-            external_account_id=external_account_id,
-            source=source,
-            activity=None if activity is None else _custodial_activity(activity, "activity"),
+    ) -> ops.DecideApprovalResult:
+        """W11.5: W11.5 (stable)."""
+        params = ops.DecideApprovalParams(
+            order_id=order_id,
+            decision=_enum(ops.ApprovalDecision, decision, "decision"),
+            reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordActivity, params)
+        return await self._operate(self._operations().DecideApproval, params)
 
-    async def list_activities(
+    async def decline_want(
         self: _Acting,
         *,
-        account_id: str = "",
-        trade_date_from: date | str = "",
-        trade_date_to: date | str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListActivitiesResult:
-        """W2.11: Read an account's activity (W2.11), by trade date, paged (preview)."""
-        params = ops.ListActivitiesParams(
-            account_id=account_id,
-            trade_date_from=_date(trade_date_from, "trade_date_from"),
-            trade_date_to=_date(trade_date_to, "trade_date_to"),
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListActivities, params)
-
-    async def re_resolve_activity(
-        self: _Acting,
-        *,
-        external_account_id: str = "",
-        source: str = "",
-        external_activity_id: str = "",
-        instrument_id: str = "",
-        provenance: Provenance | None = None,
-        resolved_at_ns: int = 0,
+        want_id: str = "",
+        subjects: Sequence[SubjectRef] = (),
+        reason: ops.UnansweredReason | str | None = None,
         acting_for: str | None = None,
-    ) -> ops.ReResolveActivityResult:
-        """W2.15: Re-resolve a recorded activity (W2.15): its instrument resolved later, or (preview)."""
-        params = ops.ReResolveActivityParams(
-            external_account_id=external_account_id,
-            source=source,
-            external_activity_id=external_activity_id,
-            instrument_id=instrument_id,
-            provenance=None if provenance is None else _provenance(provenance, "provenance"),
-            resolved_at_ns=resolved_at_ns,
+    ) -> ops.DeclineWantResult:
+        """W10.7: What a data plugin cannot serve of a want, per subject, with its reason. It (preview)."""
+        params = ops.DeclineWantParams(
+            want_id=want_id,
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            reason=_enum(ops.UnansweredReason, reason, "reason"),
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().ReResolveActivity, params)
+        return await self._operate(self._operations().DeclineWant, params)
 
-    async def list_sync_statuses(
+    async def dont_know_execution(
+        self: _Acting,
+        *,
+        execution_ids: Sequence[str] = (),
+        reason: ops.DkReason | str | None = None,
+        text: str = "",
+        acting_for: str | None = None,
+    ) -> ops.DontKnowExecutionResult:
+        """W11.24: W11.24 (contract v23). By the `ems`, for a person or its service account: (stable)."""
+        params = ops.DontKnowExecutionParams(
+            execution_ids=list(execution_ids),
+            reason=_enum(ops.DkReason, reason, "reason"),
+            text=text,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().DontKnowExecution, params)
+
+    async def hand_off_booking(
+        self: _Acting,
+        *,
+        booking_id: str = "",
+        close: bool = False,
+        acting_for: str | None = None,
+    ) -> ops.HandOffBookingResult:
+        """W11.28: W11.28: hand a booked or held booking off to `operations`, or close a (preview)."""
+        params = ops.HandOffBookingParams(
+            booking_id=booking_id,
+            close=close,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().HandOffBooking, params)
+
+    async def handle_break(
         self: _Acting,
         *,
         account_id: str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListSyncStatusesResult:
-        """W2.14: Read the latest sync status of each account in scope, or those recorded (preview)."""
-        params = ops.ListSyncStatusesParams(
+        break_id: str = "",
+        confirmed_cause: BreakCause | None = None,
+        handling: ops.BreakHandling | None = None,
+        reason: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.HandleBreakResult:
+        """W9.6: W9.6. For a person (stable)."""
+        params = ops.HandleBreakParams(
             account_id=account_id,
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
+            break_id=break_id,
+            confirmed_cause=None if confirmed_cause is None else _break_cause(confirmed_cause, "confirmed_cause"),
+            handling=handling,
+            reason=reason,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().ListSyncStatuses, params)
-
-    async def resolve_identifier(
-        self: _Acting,
-        *,
-        identifiers: Sequence[ops.Identifier] = (),
-        as_of_ns: int = 0,
-        exchange_mic: str = "",
-        currency: str = "",
-        stated_asset_class: ops.AssetClass | str | None = None,
-        stated_currency: str = "",
-        stated_description: str = "",
-        stated_instrument_type: ops.InstrumentType | str | None = None,
-        provenance: Sequence[Provenance] = (),
-        stated_binary_event_contract: BinaryEventContract | None = None,
-    ) -> ops.ResolveIdentifierResult:
-        """W3.1: Reverse resolution: identifiers to an instrument, as of a date. Answered (stable)."""
-        params = ops.ResolveIdentifierParams(
-            identifiers=list(identifiers),
-            as_of_ns=as_of_ns,
-            exchange_mic=exchange_mic,
-            currency=currency,
-            stated_asset_class=_enum(ops.AssetClass, stated_asset_class, "stated_asset_class"),
-            stated_currency=stated_currency,
-            stated_description=stated_description,
-            stated_instrument_type=_enum(ops.InstrumentType, stated_instrument_type, "stated_instrument_type"),
-            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
-            stated_binary_event_contract=None if stated_binary_event_contract is None else _binary_event_contract(stated_binary_event_contract, "stated_binary_event_contract"),
-        )
-        return await self._operate(self._operations().ResolveIdentifier, params)
-
-    async def report_missing_instrument(
-        self: _Acting,
-        *,
-        source: str = "",
-        asset_class: ops.AssetClass | str | None = None,
-        identifiers: Sequence[ops.Identifier] = (),
-        as_of_ns: int = 0,
-        reason: ops.MissReason | str | None = None,
-        observed_at_ns: int = 0,
-        asset_class_as_reported: ops.AsReported | None = None,
-    ) -> ops.Published:
-        """W3.2: A resolution missed. A fact, not a request (stable)."""
-        params = ops.ReportMissingInstrumentParams(
-            source=source,
-            asset_class=_enum(ops.AssetClass, asset_class, "asset_class"),
-            identifiers=list(identifiers),
-            as_of_ns=as_of_ns,
-            reason=_enum(ops.MissReason, reason, "reason"),
-            observed_at_ns=observed_at_ns,
-            asset_class_as_reported=asset_class_as_reported,
-        )
-        return await self._operate(self._operations().ReportMissingInstrument, params)
-
-    async def resolve_instrument(
-        self: _Acting,
-        *,
-        instrument_id: str = "",
-        as_of_ns: int = 0,
-    ) -> ops.ResolveInstrumentResult:
-        """W3.6: Forward resolution: an instrument identifier to its record (stable)."""
-        params = ops.ResolveInstrumentParams(
-            instrument_id=instrument_id,
-            as_of_ns=as_of_ns,
-        )
-        return await self._operate(self._operations().ResolveInstrument, params)
+        return await self._operate(self._operations().HandleBreak, params)
 
     async def link_external_account(
         self: _Acting,
@@ -3617,225 +3585,22 @@ class Operations:
         )
         return await self._operate(self._operations().LinkExternalAccount, params)
 
-    async def read_accounts_for_linking(
-        self: _Acting,
-        *,
-        acting_for: str | None = None,
-    ) -> ops.ReadAccountsForLinkingResult:
-        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
-        params = ops.ReadAccountsForLinkingParams(
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReadAccountsForLinking, params)
-
-    async def record_opening_balance(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        as_of_date: date | str = "",
-        sources: Sequence[OpeningSource] = (),
-        positions: Sequence[OpeningPosition] = (),
-        reason: str = "",
-        replaces_entry_id: str = "",
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordOpeningBalanceResult:
-        """W9.1: RecordOpeningBalance (stable)."""
-        params = ops.RecordOpeningBalanceParams(
-            account_id=account_id,
-            as_of_date=_date(as_of_date, "as_of_date"),
-            sources=[_opening_source(each, f"sources[{i}]") for i, each in enumerate(sources)],
-            positions=[_opening_position(each, f"positions[{i}]") for i, each in enumerate(positions)],
-            reason=reason,
-            replaces_entry_id=replaces_entry_id,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordOpeningBalance, params)
-
-    async def record_break(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        break_id: str = "",
-        position: PositionKey | None = None,
-        figure: ops.FigureKey | None = None,
-        category: ops.BreakCategory | str | None = None,
-        differences: Sequence[BreakDifference] = (),
-        book_watermark: ops.Watermark | None = None,
-        street: ops.StreetRecordRef | None = None,
-        business_date: date | str = "",
-        candidate_causes: Sequence[BreakCause] = (),
-        idempotency_key: str = "",
-        unresolved_identifiers: Sequence[ops.Identifier] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordBreakResult:
-        """W9.4: W9.4. A new break, or an open one brought up to date (stable)."""
-        params = ops.RecordBreakParams(
-            account_id=account_id,
-            break_id=break_id,
-            **_arm("subject", position=None if position is None else _position_key(position, "position"), figure=figure),
-            category=_enum(ops.BreakCategory, category, "category"),
-            differences=[_break_difference(each, f"differences[{i}]") for i, each in enumerate(differences)],
-            book_watermark=book_watermark,
-            street=street,
-            business_date=_date(business_date, "business_date"),
-            candidate_causes=[_break_cause(each, f"candidate_causes[{i}]") for i, each in enumerate(candidate_causes)],
-            idempotency_key=idempotency_key,
-            unresolved_identifiers=list(unresolved_identifiers),
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordBreak, params)
-
-    async def record_account_figures(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        business_date: date | str = "",
-        source: ops.StreetRecordRef | None = None,
-        agreements: Sequence[AgreementFigures] = (),
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordAccountFiguresResult:
-        """W9.5: RecordAccountFigures (stable)."""
-        params = ops.RecordAccountFiguresParams(
-            account_id=account_id,
-            business_date=_date(business_date, "business_date"),
-            source=source,
-            agreements=[_agreement_figures(each, f"agreements[{i}]") for i, each in enumerate(agreements)],
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordAccountFigures, params)
-
-    async def record_encumbrances(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        business_date: date | str = "",
-        source: ops.StreetRecordRef | None = None,
-        positions: Sequence[PositionEncumbrances] = (),
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordEncumbrancesResult:
-        """W9.15: W9.15. A finding, so the plugin may send it as itself (stable)."""
-        params = ops.RecordEncumbrancesParams(
-            account_id=account_id,
-            business_date=_date(business_date, "business_date"),
-            source=source,
-            positions=[_position_encumbrances(each, f"positions[{i}]") for i, each in enumerate(positions)],
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordEncumbrances, params)
-
-    async def handle_break(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        break_id: str = "",
-        confirmed_cause: BreakCause | None = None,
-        handling: ops.BreakHandling | None = None,
-        reason: str = "",
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.HandleBreakResult:
-        """W9.6: W9.6. For a person (stable)."""
-        params = ops.HandleBreakParams(
-            account_id=account_id,
-            break_id=break_id,
-            confirmed_cause=None if confirmed_cause is None else _break_cause(confirmed_cause, "confirmed_cause"),
-            handling=handling,
-            reason=reason,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().HandleBreak, params)
-
-    async def resolve_break(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        break_ids: Sequence[str] = (),
-        reason: str = "",
-        adjustment: Adjustment | None = None,
-        reversal: ops.Reversal | None = None,
-        entries: ops.ResolvedByEntries | None = None,
-        explanation: str | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.ResolveBreakResult:
-        """W9.7: W9.7. For a person (stable)."""
-        params = ops.ResolveBreakParams(
-            account_id=account_id,
-            break_ids=list(break_ids),
-            reason=reason,
-            **_arm("resolution", adjustment=None if adjustment is None else _adjustment(adjustment, "adjustment"), reversal=reversal, entries=entries, explanation=explanation),
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ResolveBreak, params)
-
-    async def close_breaks_as_cleared(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        break_ids: Sequence[str] = (),
-        cleared_at: ops.StreetRecordRef | None = None,
-        reason: str = "",
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.CloseBreaksAsClearedResult:
-        """W9.7: W9.7. Close breaks as cleared, with no entry (stable)."""
-        params = ops.CloseBreaksAsClearedParams(
-            account_id=account_id,
-            break_ids=list(break_ids),
-            cleared_at=cleared_at,
-            reason=reason,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().CloseBreaksAsCleared, params)
-
-    async def list_positions(
+    async def list_account_attributes(
         self: _Acting,
         *,
         account_id: str = "",
         since: ops.Watermark | None = None,
-        business_date: date | str = "",
-        at: ops.Watermark | None = None,
         page_size: int = 0,
         cursor: str = "",
-    ) -> ops.ListPositionsResult:
-        """W9.10: ListPositions (stable)."""
-        params = ops.ListPositionsParams(
+    ) -> ops.ListAccountAttributesResult:
+        """W9.14: ListAccountAttributes (stable)."""
+        params = ops.ListAccountAttributesParams(
             account_id=account_id,
-            since=since,
-            business_date=_date(business_date, "business_date"),
-            at=at,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListPositions, params)
-
-    async def list_breaks(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        states: Sequence[ops.BreakState | str] = (),
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListBreaksResult:
-        """W9.11: ListBreaks (stable)."""
-        params = ops.ListBreaksParams(
-            account_id=account_id,
-            states=[_enum(ops.BreakState, value, "states") for value in states],
             since=since,
             page_size=page_size,
             cursor=cursor,
         )
-        return await self._operate(self._operations().ListBreaks, params)
+        return await self._operate(self._operations().ListAccountAttributes, params)
 
     async def list_account_figures(
         self: _Acting,
@@ -3862,22 +3627,874 @@ class Operations:
         )
         return await self._operate(self._operations().ListAccountFigures, params)
 
-    async def list_account_attributes(
+    async def list_activities(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        trade_date_from: date | str = "",
+        trade_date_to: date | str = "",
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListActivitiesResult:
+        """W2.11: Read an account's activity (W2.11), by trade date, paged (preview)."""
+        params = ops.ListActivitiesParams(
+            account_id=account_id,
+            trade_date_from=_date(trade_date_from, "trade_date_from"),
+            trade_date_to=_date(trade_date_to, "trade_date_to"),
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListActivities, params)
+
+    async def list_alerts(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        state: ops.AlertState | str | None = None,
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+        kind: ops.AlertKind | str | None = None,
+    ) -> ops.ListAlertsResult:
+        """W11.35: W11.35: the alerts in the reader's scope, as of now or changed since a (preview)."""
+        params = ops.ListAlertsParams(
+            account_id=account_id,
+            state=_enum(ops.AlertState, state, "state"),
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+            kind=_enum(ops.AlertKind, kind, "kind"),
+        )
+        return await self._operate(self._operations().ListAlerts, params)
+
+    async def list_bars(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        interval_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        at_ns: int = 0,
+        business_date: date | str = "",
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListBarsResult:
+        """W10.6: Bars for subjects, at a valid time, a business date or a range, as a (preview)."""
+        params = ops.ListBarsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            interval_ns=interval_ns,
+            sources=sources,
+            at_ns=at_ns,
+            business_date=_date(business_date, "business_date"),
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListBars, params)
+
+    async def list_bookings(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        since: ops.Watermark | None = None,
+        state: ops.BookingState | str | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListBookingsResult:
+        """W11.31: W11.31: the bookings in the reader's scope, as of now or changed since a (preview)."""
+        params = ops.ListBookingsParams(
+            account_id=account_id,
+            since=since,
+            state=_enum(ops.BookingState, state, "state"),
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListBookings, params)
+
+    async def list_breaks(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        states: Sequence[ops.BreakState | str] = (),
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListBreaksResult:
+        """W9.11: ListBreaks (stable)."""
+        params = ops.ListBreaksParams(
+            account_id=account_id,
+            states=[_enum(ops.BreakState, value, "states") for value in states],
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListBreaks, params)
+
+    async def list_corporate_actions(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        kinds: Sequence[ops.CorporateActionKind | str] = (),
+        published_as_of_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        after_watermark: ops.Watermark | None = None,
+    ) -> ops.ListCorporateActionsResult:
+        """W10.6: Contract v28 (W10.6): ListCorporateActions's request (preview)."""
+        params = ops.ListCorporateActionsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            kinds=[_enum(ops.CorporateActionKind, value, "kinds") for value in kinds],
+            published_as_of_ns=published_as_of_ns,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            after_watermark=after_watermark,
+        )
+        return await self._operate(self._operations().ListCorporateActions, params)
+
+    async def list_custodial_positions(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        include_unresolved: bool = False,
+        page_size: int = 0,
+        cursor: str = "",
+        since: ops.Watermark | None = None,
+    ) -> ops.ListCustodialPositionsResult:
+        """W2.7: Read custodial positions, and the unresolved holdings beside them (W2.7) (stable)."""
+        params = ops.ListCustodialPositionsParams(
+            account_id=account_id,
+            include_unresolved=include_unresolved,
+            page_size=page_size,
+            cursor=cursor,
+            since=since,
+        )
+        return await self._operate(self._operations().ListCustodialPositions, params)
+
+    async def list_datasets(
+        self: _Acting,
+    ) -> ops.ListDatasetsResult:
+        """W10.9: The datasets a reader may read, with their catalogue entries; and, to the (preview)."""
+        params = ops.ListDatasetsParams(
+        )
+        return await self._operate(self._operations().ListDatasets, params)
+
+    async def list_derived_series(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        series: Sequence[str] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+    ) -> ops.ListDerivedSeriesResult:
+        """W10.6: Contract v28 (W10.6): ListDerivedSeries's request (preview)."""
+        params = ops.ListDerivedSeriesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            series=list(series),
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+        )
+        return await self._operate(self._operations().ListDerivedSeries, params)
+
+    async def list_event_groups(
+        self: _Acting,
+        *,
+        instrument_ids: Sequence[str] = (),
+        event_group_ids: Sequence[str] = (),
+        as_of_ns: int = 0,
+        after_sequence: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListEventGroupsResult:
+        """W3.30: W3.30: the groups holding given instruments or given groups, as of a (preview)."""
+        params = ops.ListEventGroupsParams(
+            instrument_ids=list(instrument_ids),
+            event_group_ids=list(event_group_ids),
+            as_of_ns=as_of_ns,
+            after_sequence=after_sequence,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListEventGroups, params)
+
+    async def list_execution_costs(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        execution_ids: Sequence[str] = (),
+        order_id: str = "",
+        trade_date: date | str = "",
+        benchmarks: Sequence[ops.TcaBenchmark | str] = (),
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListExecutionCostsResult:
+        """W10.11: One account's execution costs (W10.11): by execution, by order or by trade (preview)."""
+        params = ops.ListExecutionCostsParams(
+            account_id=account_id,
+            execution_ids=list(execution_ids),
+            order_id=order_id,
+            trade_date=_date(trade_date, "trade_date"),
+            benchmarks=[_enum(ops.TcaBenchmark, value, "benchmarks") for value in benchmarks],
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListExecutionCosts, params)
+
+    async def list_expirations(
+        self: _Acting,
+        *,
+        underlying_id: str = "",
+        instrument_type: ops.InstrumentType | str | None = None,
+        expiration_from: date | str = "",
+        expiration_to: date | str = "",
+    ) -> ops.ListExpirationsResult:
+        """W10.6: Contract v28, amended 2026-10-28 (W10.6): ListExpirations's request (preview)."""
+        params = ops.ListExpirationsParams(
+            underlying_id=underlying_id,
+            instrument_type=_enum(ops.InstrumentType, instrument_type, "instrument_type"),
+            expiration_from=_date(expiration_from, "expiration_from"),
+            expiration_to=_date(expiration_to, "expiration_to"),
+        )
+        return await self._operate(self._operations().ListExpirations, params)
+
+    async def list_factors(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        after_watermark: ops.Watermark | None = None,
+    ) -> ops.ListFactorsResult:
+        """W10.6: Contract v29 (W10.6): ListFactors's request, point in time as every read is (preview)."""
+        params = ops.ListFactorsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            after_watermark=after_watermark,
+        )
+        return await self._operate(self._operations().ListFactors, params)
+
+    async def list_filings(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        kinds: Sequence[ops.FilingKind | str] = (),
+        published_as_of_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        after_watermark: ops.Watermark | None = None,
+    ) -> ops.ListFilingsResult:
+        """W10.6: Contract v28 (W10.6): ListFilings's request (preview)."""
+        params = ops.ListFilingsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            kinds=[_enum(ops.FilingKind, value, "kinds") for value in kinds],
+            published_as_of_ns=published_as_of_ns,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            after_watermark=after_watermark,
+        )
+        return await self._operate(self._operations().ListFilings, params)
+
+    async def list_finished_jobs(
+        self: _Acting,
+        *,
+        after_sequence: int = 0,
+    ) -> ops.ListFinishedJobsResult:
+        """W12.4: ListFinishedJobs (preview)."""
+        params = ops.ListFinishedJobsParams(
+            after_sequence=after_sequence,
+        )
+        return await self._operate(self._operations().ListFinishedJobs, params)
+
+    async def list_holdings(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        kinds: Sequence[ops.HoldingsReportKind | str] = (),
+        published_as_of_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListHoldingsResult:
+        """W10.6: Contract v28 (W10.6): ListHoldings's request (preview)."""
+        params = ops.ListHoldingsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            kinds=[_enum(ops.HoldingsReportKind, value, "kinds") for value in kinds],
+            published_as_of_ns=published_as_of_ns,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListHoldings, params)
+
+    async def list_lifecycle_events(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        instrument_id: str = "",
+        kinds: Sequence[ops.LifecycleEventKind | str] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListLifecycleEventsResult:
+        """W9.19: Contract v28 (W9.19): ListLifecycleEvents's request (preview)."""
+        params = ops.ListLifecycleEventsParams(
+            account_id=account_id,
+            instrument_id=instrument_id,
+            kinds=[_enum(ops.LifecycleEventKind, value, "kinds") for value in kinds],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListLifecycleEvents, params)
+
+    async def list_locates(
         self: _Acting,
         *,
         account_id: str = "",
         since: ops.Watermark | None = None,
         page_size: int = 0,
         cursor: str = "",
-    ) -> ops.ListAccountAttributesResult:
-        """W9.14: ListAccountAttributes (stable)."""
-        params = ops.ListAccountAttributesParams(
+    ) -> ops.ListLocatesResult:
+        """W11.18: ListLocates (stable)."""
+        params = ops.ListLocatesParams(
             account_id=account_id,
             since=since,
             page_size=page_size,
             cursor=cursor,
         )
-        return await self._operate(self._operations().ListAccountAttributes, params)
+        return await self._operate(self._operations().ListLocates, params)
+
+    async def list_measure_definitions(
+        self: _Acting,
+    ) -> ops.ListMeasureDefinitionsResult:
+        """W12.1: ListMeasureDefinitions (preview)."""
+        params = ops.ListMeasureDefinitionsParams(
+        )
+        return await self._operate(self._operations().ListMeasureDefinitions, params)
+
+    async def list_orders(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+        execution_state: ops.ExecutionState | str | None = None,
+    ) -> ops.ListOrdersResult:
+        """W11.17: The orders in the reader's scope, as of now or changed since a watermark; (stable)."""
+        params = ops.ListOrdersParams(
+            account_id=account_id,
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+            execution_state=_enum(ops.ExecutionState, execution_state, "execution_state"),
+        )
+        return await self._operate(self._operations().ListOrders, params)
+
+    async def list_outcomes(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        after_watermark: ops.Watermark | None = None,
+        as_of_ns: int = 0,
+    ) -> ops.ListOutcomesResult:
+        """W10.6: Outcomes for event contracts' instruments (contract v23): the version in (preview)."""
+        params = ops.ListOutcomesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            after_watermark=after_watermark,
+            as_of_ns=as_of_ns,
+        )
+        return await self._operate(self._operations().ListOutcomes, params)
+
+    async def list_positions(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        since: ops.Watermark | None = None,
+        business_date: date | str = "",
+        at: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListPositionsResult:
+        """W9.10: ListPositions (stable)."""
+        params = ops.ListPositionsParams(
+            account_id=account_id,
+            since=since,
+            business_date=_date(business_date, "business_date"),
+            at=at,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListPositions, params)
+
+    async def list_price_batches(
+        self: _Acting,
+        *,
+        after_sequence: int = 0,
+    ) -> ops.ListPriceBatchesResult:
+        """W12.3: The batches waiting for the asking instance after a sequence (W12.3) (preview)."""
+        params = ops.ListPriceBatchesParams(
+            after_sequence=after_sequence,
+        )
+        return await self._operate(self._operations().ListPriceBatches, params)
+
+    async def list_prices(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        kinds: Sequence[ops.PriceKind | str] = (),
+        sources: ops.SourceChoice | None = None,
+        at_ns: int = 0,
+        business_date: date | str = "",
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListPricesResult:
+        """W10.6: Prices for subjects, at one of: the latest in force at a valid time (preview)."""
+        params = ops.ListPricesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            kinds=[_enum(ops.PriceKind, value, "kinds") for value in kinds],
+            sources=sources,
+            at_ns=at_ns,
+            business_date=_date(business_date, "business_date"),
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListPrices, params)
+
+    async def list_quotes(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        sources: ops.SourceChoice | None = None,
+        at_ns: int = 0,
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        series_keys: Sequence[ops.Identifier] = (),
+        all_series: bool = False,
+        expiration_from: date | str = "",
+        expiration_to: date | str = "",
+        fields: Sequence[str] = (),
+    ) -> ops.ListQuotesResult:
+        """W10.6: Quotes for subjects (contract v19), at one of: the latest in force at a (preview)."""
+        params = ops.ListQuotesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            sources=sources,
+            at_ns=at_ns,
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            series_keys=list(series_keys),
+            all_series=all_series,
+            expiration_from=_date(expiration_from, "expiration_from"),
+            expiration_to=_date(expiration_to, "expiration_to"),
+            fields=list(fields),
+        )
+        return await self._operate(self._operations().ListQuotes, params)
+
+    async def list_rates(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        kinds: Sequence[ops.RateKind | str] = (),
+        tenors: Sequence[Tenor] = (),
+        sources: ops.SourceChoice | None = None,
+        at_ns: int = 0,
+        business_date: date | str = "",
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        as_of_ns: int = 0,
+        published_as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListRatesResult:
+        """W10.6: Rates for subjects (W10.6), at one of: the latest in force at a valid (preview)."""
+        params = ops.ListRatesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            kinds=[_enum(ops.RateKind, value, "kinds") for value in kinds],
+            tenors=[_tenor(each, f"tenors[{i}]") for i, each in enumerate(tenors)],
+            sources=sources,
+            at_ns=at_ns,
+            business_date=_date(business_date, "business_date"),
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            as_of_ns=as_of_ns,
+            published_as_of_ns=published_as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListRates, params)
+
+    async def list_rating_actions(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        kinds: Sequence[ops.RatingActionKind | str] = (),
+        published_as_of_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListRatingActionsResult:
+        """W10.6: Contract v28 (W10.6): ListRatingActions's request (preview)."""
+        params = ops.ListRatingActionsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            kinds=[_enum(ops.RatingActionKind, value, "kinds") for value in kinds],
+            published_as_of_ns=published_as_of_ns,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListRatingActions, params)
+
+    async def list_replacements(
+        self: _Acting,
+        *,
+        after_sequence: int = 0,
+    ) -> ops.ListReplacementsResult:
+        """W3.22: W3.22: the replacements the instrument store recorded after a sequence, (preview)."""
+        params = ops.ListReplacementsParams(
+            after_sequence=after_sequence,
+        )
+        return await self._operate(self._operations().ListReplacements, params)
+
+    async def list_reported_facts(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        from_date: date | str = "",
+        to_date: date | str = "",
+        published_as_of_ns: int = 0,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        concepts: Sequence[str] = (),
+    ) -> ops.ListReportedFactsResult:
+        """W10.6: Contract v28 (W10.6): ListReportedFacts's request (preview)."""
+        params = ops.ListReportedFactsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            published_as_of_ns=published_as_of_ns,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            concepts=list(concepts),
+        )
+        return await self._operate(self._operations().ListReportedFacts, params)
+
+    async def list_scenarios(
+        self: _Acting,
+        *,
+        row_keys: Sequence[str] = (),
+        version: int = 0,
+    ) -> ops.ListScenariosResult:
+        """W12.8: Contract v28 (W12.8): ListScenarios's request (preview)."""
+        params = ops.ListScenariosParams(
+            row_keys=list(row_keys),
+            version=version,
+        )
+        return await self._operate(self._operations().ListScenarios, params)
+
+    async def list_series(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        instrument_type: ops.InstrumentType | str | None = None,
+        expiration_from: date | str = "",
+        expiration_to: date | str = "",
+        series_keys: Sequence[ops.Identifier] = (),
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        paths: Sequence[str] = (),
+    ) -> ops.ListSeriesResult:
+        """W10.6: Contract v28 (W10.6): ListSeries's request (preview)."""
+        params = ops.ListSeriesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            instrument_type=_enum(ops.InstrumentType, instrument_type, "instrument_type"),
+            expiration_from=_date(expiration_from, "expiration_from"),
+            expiration_to=_date(expiration_to, "expiration_to"),
+            series_keys=list(series_keys),
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            paths=list(paths),
+        )
+        return await self._operate(self._operations().ListSeries, params)
+
+    async def list_source_priorities(
+        self: _Acting,
+    ) -> ops.ListSourcePrioritiesResult:
+        """W10.2: Read by a deployment admin, and from contract v30 by the eight roles that (preview)."""
+        params = ops.ListSourcePrioritiesParams(
+        )
+        return await self._operate(self._operations().ListSourcePriorities, params)
+
+    async def list_statements(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        as_of_date: date | str = "",
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListStatementsResult:
+        """W2.9: Read completed statements and their figures (W2.9) (stable)."""
+        params = ops.ListStatementsParams(
+            account_id=account_id,
+            as_of_date=_date(as_of_date, "as_of_date"),
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListStatements, params)
+
+    async def list_statistics(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        kinds: Sequence[ops.StatisticKind | str] = (),
+        business_date: date | str = "",
+        from_date: date | str = "",
+        to_date: date | str = "",
+        series_keys: Sequence[ops.Identifier] = (),
+        all_series: bool = False,
+        sources: ops.SourceChoice | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        expiration_from: date | str = "",
+        expiration_to: date | str = "",
+        fields: Sequence[str] = (),
+    ) -> ops.ListStatisticsResult:
+        """W10.6: Contract v28 (W10.6): ListStatistics's request (preview)."""
+        params = ops.ListStatisticsParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            kinds=[_enum(ops.StatisticKind, value, "kinds") for value in kinds],
+            business_date=_date(business_date, "business_date"),
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            series_keys=list(series_keys),
+            all_series=all_series,
+            sources=sources,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            expiration_from=_date(expiration_from, "expiration_from"),
+            expiration_to=_date(expiration_to, "expiration_to"),
+            fields=list(fields),
+        )
+        return await self._operate(self._operations().ListStatistics, params)
+
+    async def list_sync_statuses(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListSyncStatusesResult:
+        """W2.14: Read the latest sync status of each account in scope, or those recorded (preview)."""
+        params = ops.ListSyncStatusesParams(
+            account_id=account_id,
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListSyncStatuses, params)
+
+    async def list_templates(
+        self: _Acting,
+        *,
+        asset_class: ops.AssetClass | str | None = None,
+    ) -> ops.ListTemplatesResult:
+        """W3.24: W3.24: the templates the store holds, unscoped reference data (preview)."""
+        params = ops.ListTemplatesParams(
+            asset_class=_enum(ops.AssetClass, asset_class, "asset_class"),
+        )
+        return await self._operate(self._operations().ListTemplates, params)
+
+    async def list_trades(
+        self: _Acting,
+        *,
+        subjects: Sequence[SubjectRef] = (),
+        sources: ops.SourceChoice | None = None,
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        after_watermark: ops.Watermark | None = None,
+        as_of_ns: int = 0,
+        page_size: int = 0,
+        cursor: str = "",
+        latest_recorded: bool = False,
+        series_keys: Sequence[ops.Identifier] = (),
+        all_series: bool = False,
+        expiration_from: date | str = "",
+        expiration_to: date | str = "",
+        fields: Sequence[str] = (),
+    ) -> ops.ListTradesResult:
+        """W10.6: Trades for subjects (contract v19): a valid-time range, from inclusive to (preview)."""
+        params = ops.ListTradesParams(
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            sources=sources,
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            after_watermark=after_watermark,
+            as_of_ns=as_of_ns,
+            page_size=page_size,
+            cursor=cursor,
+            latest_recorded=latest_recorded,
+            series_keys=list(series_keys),
+            all_series=all_series,
+            expiration_from=_date(expiration_from, "expiration_from"),
+            expiration_to=_date(expiration_to, "expiration_to"),
+            fields=list(fields),
+        )
+        return await self._operate(self._operations().ListTrades, params)
+
+    async def list_trading_instructions(
+        self: _Acting,
+        *,
+        since: ops.Watermark | None = None,
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ListTradingInstructionsResult:
+        """W11.16: Those in force, never a history; read on start, whatever the scope (stable)."""
+        params = ops.ListTradingInstructionsParams(
+            since=since,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ListTradingInstructions, params)
+
+    async def map_venue_account(
+        self: _Acting,
+        *,
+        connectivity_instance_id: str = "",
+        venue_account_code: str = "",
+        account_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.MapVenueAccountResult:
+        """W11.22: W11.22. Sent by the `ems` acting for the admin viewing its page (W4.9): (stable)."""
+        params = ops.MapVenueAccountParams(
+            connectivity_instance_id=connectivity_instance_id,
+            venue_account_code=venue_account_code,
+            account_id=account_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().MapVenueAccount, params)
+
+    async def offer_template_fields(
+        self: _Acting,
+        *,
+        instrument_id: str = "",
+        template_id: str = "",
+        template_version: str = "",
+        fields: Sequence[TemplateFieldValue] = (),
+        acting_for: str | None = None,
+    ) -> ops.OfferTemplateFieldsResult:
+        """W3.23: W3.23: a `reference` plugin's offer of a record's template fields (preview)."""
+        params = ops.OfferTemplateFieldsParams(
+            instrument_id=instrument_id,
+            template_id=template_id,
+            template_version=template_version,
+            fields=[_template_field_value(each, f"fields[{i}]") for i, each in enumerate(fields)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().OfferTemplateFields, params)
+
+    async def pick_placement_quote(
+        self: _Acting,
+        *,
+        placement_id: str = "",
+        quote_id: str = "",
+        reason: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.PickPlacementQuoteResult:
+        """W11.41: W11.41 (contract v27): the `ems` picks one open quote on an RFQ placement (preview)."""
+        params = ops.PickPlacementQuoteParams(
+            placement_id=placement_id,
+            quote_id=quote_id,
+            reason=reason,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().PickPlacementQuote, params)
+
+    async def propose_lifecycle_events(
+        self: _Acting,
+        *,
+        events: Sequence[LifecycleEvent] = (),
+        acting_for: str | None = None,
+    ) -> ops.ProposeLifecycleEventsResult:
+        """W9.17: Contract v28 (W9.17): ProposeLifecycleEvents's request (preview)."""
+        params = ops.ProposeLifecycleEventsParams(
+            events=[_lifecycle_event(each, f"events[{i}]") for i, each in enumerate(events)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ProposeLifecycleEvents, params)
 
     async def propose_order(
         self: _Acting,
@@ -3976,6 +4593,609 @@ class Operations:
         )
         return await self._operate(self._operations().ProposeOrder, params)
 
+    async def query_lake(
+        self: _Acting,
+        *,
+        kind: str = "",
+        subjects: Sequence[SubjectRef] = (),
+        sources: ops.SourceChoice | None = None,
+        valid_from_ns: int = 0,
+        valid_until_ns: int = 0,
+        from_date: date | str = "",
+        to_date: date | str = "",
+        as_of_ns: int = 0,
+        fields: Sequence[str] = (),
+        row_limit: int = 0,
+    ) -> ops.QueryLakeResult:
+        """W10.10: One read-only query over one of the lake's kinds, within the asking (preview)."""
+        params = ops.QueryLakeParams(
+            kind=kind,
+            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
+            sources=sources,
+            valid_from_ns=valid_from_ns,
+            valid_until_ns=valid_until_ns,
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            as_of_ns=as_of_ns,
+            fields=list(fields),
+            row_limit=row_limit,
+        )
+        return await self._operate(self._operations().QueryLake, params)
+
+    async def raise_alert(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        kind: ops.AlertKind | str | None = None,
+        reason: str = "",
+        subject: AlertSubject | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RaiseAlertResult:
+        """W11.34: W11.34: `compliance`'s own alert (preview)."""
+        params = ops.RaiseAlertParams(
+            account_id=account_id,
+            kind=_enum(ops.AlertKind, kind, "kind"),
+            reason=reason,
+            subject=None if subject is None else _alert_subject(subject, "subject"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RaiseAlert, params)
+
+    async def re_resolve_activity(
+        self: _Acting,
+        *,
+        external_account_id: str = "",
+        source: str = "",
+        external_activity_id: str = "",
+        instrument_id: str = "",
+        provenance: Provenance | None = None,
+        resolved_at_ns: int = 0,
+        acting_for: str | None = None,
+    ) -> ops.ReResolveActivityResult:
+        """W2.15: Re-resolve a recorded activity (W2.15): its instrument resolved later, or (preview)."""
+        params = ops.ReResolveActivityParams(
+            external_account_id=external_account_id,
+            source=source,
+            external_activity_id=external_activity_id,
+            instrument_id=instrument_id,
+            provenance=None if provenance is None else _provenance(provenance, "provenance"),
+            resolved_at_ns=resolved_at_ns,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ReResolveActivity, params)
+
+    async def read_accounts_for_linking(
+        self: _Acting,
+        *,
+        acting_for: str | None = None,
+    ) -> ops.ReadAccountsForLinkingResult:
+        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
+        params = ops.ReadAccountsForLinkingParams(
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ReadAccountsForLinking, params)
+
+    async def read_agent_orders_demo_only(
+        self: _Acting,
+    ) -> ops.ReadAgentOrdersDemoOnlyResult:
+        """W11.39: W11.39: the guard read (preview)."""
+        params = ops.ReadAgentOrdersDemoOnlyParams(
+        )
+        return await self._operate(self._operations().ReadAgentOrdersDemoOnly, params)
+
+    async def read_calendar(
+        self: _Acting,
+        *,
+        calendar_id: str = "",
+        from_date: date | str = "",
+        to_date: date | str = "",
+        as_of_ns: int = 0,
+    ) -> ops.ReadCalendarResult:
+        """W3.19: W3.19: a calendar's days over a range, as of a recorded time or its latest (preview)."""
+        params = ops.ReadCalendarParams(
+            calendar_id=calendar_id,
+            from_date=_date(from_date, "from_date"),
+            to_date=_date(to_date, "to_date"),
+            as_of_ns=as_of_ns,
+        )
+        return await self._operate(self._operations().ReadCalendar, params)
+
+    async def read_job_answer(
+        self: _Acting,
+        *,
+        job_id: str = "",
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ReadJobAnswerResult:
+        """W12.4: A finished job's answer, read one page at a time (W12.4) (preview)."""
+        params = ops.ReadJobAnswerParams(
+            job_id=job_id,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ReadJobAnswer, params)
+
+    async def read_local_record_orders(
+        self: _Acting,
+    ) -> ops.ReadLocalRecordOrdersResult:
+        """W11.37: W11.37: the setting read (preview)."""
+        params = ops.ReadLocalRecordOrdersParams(
+        )
+        return await self._operate(self._operations().ReadLocalRecordOrders, params)
+
+    async def read_order_history(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        order_id: str = "",
+        page_size: int = 0,
+        cursor: str = "",
+    ) -> ops.ReadOrderHistoryResult:
+        """W11.17: One order's journal from its first entry; the history never changes (stable)."""
+        params = ops.ReadOrderHistoryParams(
+            account_id=account_id,
+            order_id=order_id,
+            page_size=page_size,
+            cursor=cursor,
+        )
+        return await self._operate(self._operations().ReadOrderHistory, params)
+
+    async def read_stale_reference_actions_permitted(
+        self: _Acting,
+    ) -> ops.ReadStaleReferenceActionsPermittedResult:
+        """W6.38: W6.38: the setting read, by an ems plugin before it places on a stale (preview)."""
+        params = ops.ReadStaleReferenceActionsPermittedParams(
+        )
+        return await self._operate(self._operations().ReadStaleReferenceActionsPermitted, params)
+
+    async def read_template(
+        self: _Acting,
+        *,
+        template_id: str = "",
+        template_version: str = "",
+    ) -> ops.ReadTemplateResult:
+        """W3.24: W3.24: one template, at a version (preview)."""
+        params = ops.ReadTemplateParams(
+            template_id=template_id,
+            template_version=template_version,
+        )
+        return await self._operate(self._operations().ReadTemplate, params)
+
+    async def read_venue_catalogue(
+        self: _Acting,
+        *,
+        connectivity_instance_id: str = "",
+        venue_account_code: str = "",
+        acting_for: str | None = None,
+    ) -> ops.ReadVenueCatalogueResult:
+        """W11.20: W11.20. The latest per venue account code; a code the plugin has not (stable)."""
+        params = ops.ReadVenueCatalogueParams(
+            connectivity_instance_id=connectivity_instance_id,
+            venue_account_code=venue_account_code,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ReadVenueCatalogue, params)
+
+    async def record_account_figures(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        business_date: date | str = "",
+        source: ops.StreetRecordRef | None = None,
+        agreements: Sequence[AgreementFigures] = (),
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordAccountFiguresResult:
+        """W9.5: RecordAccountFigures (stable)."""
+        params = ops.RecordAccountFiguresParams(
+            account_id=account_id,
+            business_date=_date(business_date, "business_date"),
+            source=source,
+            agreements=[_agreement_figures(each, f"agreements[{i}]") for i, each in enumerate(agreements)],
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordAccountFigures, params)
+
+    async def record_activity(
+        self: _Acting,
+        *,
+        external_account_id: str = "",
+        source: str = "",
+        activity: CustodialActivity | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordActivityResult:
+        """W2.10: Record one activity (W2.10), as a holding row is recorded (preview)."""
+        params = ops.RecordActivityParams(
+            external_account_id=external_account_id,
+            source=source,
+            activity=None if activity is None else _custodial_activity(activity, "activity"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordActivity, params)
+
+    async def record_bars(
+        self: _Acting,
+        *,
+        bars: Sequence[Bar] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordBarsResult:
+        """W10.4: A batch of bars, recorded whole or refused naming the item and field: (preview)."""
+        _batch(bars, RECORD_BARS_REQUEST_BARS_COUNT, "bars")
+        params = ops.RecordBarsParams(
+            bars=[_bar(each, f"bars[{i}]") for i, each in enumerate(bars)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordBars, params)
+
+    async def record_break(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        break_id: str = "",
+        position: PositionKey | None = None,
+        figure: ops.FigureKey | None = None,
+        category: ops.BreakCategory | str | None = None,
+        differences: Sequence[BreakDifference] = (),
+        book_watermark: ops.Watermark | None = None,
+        street: ops.StreetRecordRef | None = None,
+        business_date: date | str = "",
+        candidate_causes: Sequence[BreakCause] = (),
+        idempotency_key: str = "",
+        unresolved_identifiers: Sequence[ops.Identifier] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordBreakResult:
+        """W9.4: W9.4. A new break, or an open one brought up to date (stable)."""
+        params = ops.RecordBreakParams(
+            account_id=account_id,
+            break_id=break_id,
+            **_arm("subject", position=None if position is None else _position_key(position, "position"), figure=figure),
+            category=_enum(ops.BreakCategory, category, "category"),
+            differences=[_break_difference(each, f"differences[{i}]") for i, each in enumerate(differences)],
+            book_watermark=book_watermark,
+            street=street,
+            business_date=_date(business_date, "business_date"),
+            candidate_causes=[_break_cause(each, f"candidate_causes[{i}]") for i, each in enumerate(candidate_causes)],
+            idempotency_key=idempotency_key,
+            unresolved_identifiers=list(unresolved_identifiers),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordBreak, params)
+
+    async def record_check(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        order_version: int = 0,
+        placement_id: str = "",
+        verdict: ops.CheckVerdict | str | None = None,
+        rule: str = "",
+        note: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordCheckResult:
+        """W11.4: W11.4. By `compliance`; on an order version, or on a placement before it (stable)."""
+        params = ops.RecordCheckParams(
+            order_id=order_id,
+            order_version=order_version,
+            placement_id=placement_id,
+            verdict=_enum(ops.CheckVerdict, verdict, "verdict"),
+            rule=rule,
+            note=note,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordCheck, params)
+
+    async def record_corporate_actions(
+        self: _Acting,
+        *,
+        actions: Sequence[CorporateActionAnnounced] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordCorporateActionsResult:
+        """W10.4: Contract v28 (W10.4): RecordCorporateActions's request (preview)."""
+        _batch(actions, RECORD_CORPORATE_ACTIONS_REQUEST_ACTIONS_COUNT, "actions")
+        params = ops.RecordCorporateActionsParams(
+            actions=[_corporate_action_announced(each, f"actions[{i}]") for i, each in enumerate(actions)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordCorporateActions, params)
+
+    async def record_derived_series(
+        self: _Acting,
+        *,
+        values: Sequence[DerivedSeries] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordDerivedSeriesResult:
+        """W10.4: Contract v28 (W10.4): RecordDerivedSeries's request (preview)."""
+        _batch(values, RECORD_DERIVED_SERIES_REQUEST_VALUES_COUNT, "values")
+        params = ops.RecordDerivedSeriesParams(
+            values=[_derived_series(each, f"values[{i}]") for i, each in enumerate(values)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordDerivedSeries, params)
+
+    async def record_encumbrances(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        business_date: date | str = "",
+        source: ops.StreetRecordRef | None = None,
+        positions: Sequence[PositionEncumbrances] = (),
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordEncumbrancesResult:
+        """W9.15: W9.15. A finding, so the plugin may send it as itself (stable)."""
+        params = ops.RecordEncumbrancesParams(
+            account_id=account_id,
+            business_date=_date(business_date, "business_date"),
+            source=source,
+            positions=[_position_encumbrances(each, f"positions[{i}]") for i, each in enumerate(positions)],
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordEncumbrances, params)
+
+    async def record_factors(
+        self: _Acting,
+        *,
+        factors: Sequence[Factor] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordFactorsResult:
+        """W10.4: Contract v29 (W10.4): RecordFactors's command, batched, recorded whole or (preview)."""
+        _batch(factors, RECORD_FACTORS_REQUEST_FACTORS_COUNT, "factors")
+        params = ops.RecordFactorsParams(
+            factors=[_factor(each, f"factors[{i}]") for i, each in enumerate(factors)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordFactors, params)
+
+    async def record_filings(
+        self: _Acting,
+        *,
+        filings: Sequence[Filing] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordFilingsResult:
+        """W10.4: Contract v28 (W10.4): RecordFilings's request (preview)."""
+        _batch(filings, RECORD_FILINGS_REQUEST_FILINGS_COUNT, "filings")
+        params = ops.RecordFilingsParams(
+            filings=[_filing(each, f"filings[{i}]") for i, each in enumerate(filings)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordFilings, params)
+
+    async def record_holding(
+        self: _Acting,
+        *,
+        statement_id: str = "",
+        instrument_id: str = "",
+        unresolved_identifiers: Sequence[ops.Identifier] = (),
+        quantity: Decimal | int,
+        market_value: Money | None = None,
+        external_account_id: str = "",
+        side: ops.HoldingSide | str | None = None,
+        settle_date_quantity: Decimal | int | None = None,
+        currency_assumed: bool = False,
+        also_counted_in_cash: bool = False,
+        cost_basis: Money | None = None,
+        lots: Sequence[ReportedLot] = (),
+        margin_requirement: Money | None = None,
+        average_cost: Money | None = None,
+        available_quantity: Decimal | int | None = None,
+        not_available_quantity: Decimal | int | None = None,
+        available_basis: ops.AvailableBasis | str | None = None,
+        encumbrances: Sequence[ReportedEncumbrance] = (),
+        raw_record: ops.RawRecordRef | None = None,
+        provenance: Sequence[Provenance] = (),
+        pending: Sequence[ReportedPending] = (),
+        backfill: ops.Backfill | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordHoldingResult:
+        """W2.3: One holding, for one account, at one instrument, on one side (stable)."""
+        params = ops.RecordHoldingParams(
+            statement_id=statement_id,
+            instrument_id=instrument_id,
+            unresolved_identifiers=list(unresolved_identifiers),
+            quantity=_decimal(quantity, "quantity"),
+            market_value=None if market_value is None else _money(market_value, "market_value"),
+            external_account_id=external_account_id,
+            side=_enum(ops.HoldingSide, side, "side"),
+            settle_date_quantity=None if settle_date_quantity is None else _decimal(settle_date_quantity, "settle_date_quantity"),
+            currency_assumed=currency_assumed,
+            also_counted_in_cash=also_counted_in_cash,
+            cost_basis=None if cost_basis is None else _money(cost_basis, "cost_basis"),
+            lots=[_reported_lot(each, f"lots[{i}]") for i, each in enumerate(lots)],
+            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
+            average_cost=None if average_cost is None else _money(average_cost, "average_cost"),
+            available_quantity=None if available_quantity is None else _decimal(available_quantity, "available_quantity"),
+            not_available_quantity=None if not_available_quantity is None else _decimal(not_available_quantity, "not_available_quantity"),
+            available_basis=_enum(ops.AvailableBasis, available_basis, "available_basis"),
+            encumbrances=[_reported_encumbrance(each, f"encumbrances[{i}]") for i, each in enumerate(encumbrances)],
+            raw_record=raw_record,
+            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
+            pending=[_reported_pending(each, f"pending[{i}]") for i, each in enumerate(pending)],
+            backfill=backfill,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordHolding, params)
+
+    async def record_holdings(
+        self: _Acting,
+        *,
+        holdings: Sequence[Holding] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordHoldingsResult:
+        """W10.4: Contract v28 (W10.4): RecordHoldings's request (preview)."""
+        _batch(holdings, RECORD_HOLDINGS_REQUEST_HOLDINGS_COUNT, "holdings")
+        params = ops.RecordHoldingsParams(
+            holdings=[_holding(each, f"holdings[{i}]") for i, each in enumerate(holdings)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordHoldings, params)
+
+    async def record_holdings_reports(
+        self: _Acting,
+        *,
+        reports: Sequence[HoldingsReport] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordHoldingsReportsResult:
+        """W10.4: Contract v28 (W10.4): RecordHoldingsReports's request (preview)."""
+        _batch(reports, RECORD_HOLDINGS_REPORTS_REQUEST_REPORTS_COUNT, "reports")
+        params = ops.RecordHoldingsReportsParams(
+            reports=[_holdings_report(each, f"reports[{i}]") for i, each in enumerate(reports)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordHoldingsReports, params)
+
+    async def record_holdings_statement(
+        self: _Acting,
+        *,
+        source: str = "",
+        external_statement_id: str = "",
+        as_of_date: date | str = "",
+        read_at_ns: int = 0,
+        expected_rows: int = 0,
+        buying_power: Money | None = None,
+        margin_requirement: Money | None = None,
+        maintenance_excess: Money | None = None,
+        currency_assumed: bool = False,
+        external_account_id: str = "",
+        figures: Sequence[StatementFigures] = (),
+        institution: str = "",
+        security_interest: bool | None = None,
+        raw_record: ops.RawRecordRef | None = None,
+        provenance: Sequence[Provenance] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordHoldingsStatementResult:
+        """W2.2: Open one statement: the connector's snapshot of one account, at one moment (stable)."""
+        params = ops.RecordHoldingsStatementParams(
+            source=source,
+            external_statement_id=external_statement_id,
+            as_of_date=_date(as_of_date, "as_of_date"),
+            read_at_ns=read_at_ns,
+            expected_rows=expected_rows,
+            buying_power=None if buying_power is None else _money(buying_power, "buying_power"),
+            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
+            maintenance_excess=None if maintenance_excess is None else _money(maintenance_excess, "maintenance_excess"),
+            currency_assumed=currency_assumed,
+            external_account_id=external_account_id,
+            figures=[_statement_figures(each, f"figures[{i}]") for i, each in enumerate(figures)],
+            institution=institution,
+            **_stated(security_interest=security_interest),
+            raw_record=raw_record,
+            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordHoldingsStatement, params)
+
+    async def record_lifecycle_event(
+        self: _Acting,
+        *,
+        event: LifecycleEvent | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordLifecycleEventResult:
+        """W9.16: Contract v28 (W9.16): RecordLifecycleEvent's request (preview)."""
+        params = ops.RecordLifecycleEventParams(
+            event=None if event is None else _lifecycle_event(event, "event"),
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordLifecycleEvent, params)
+
+    async def record_liveness(
+        self: _Acting,
+        *,
+        liveness: Sequence[ops.DatasetLiveness] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordLivenessResult:
+        """W10.4: 1 to 500 liveness items (preview)."""
+        _batch(liveness, RECORD_LIVENESS_REQUEST_LIVENESS_COUNT, "liveness")
+        params = ops.RecordLivenessParams(
+            liveness=list(liveness),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordLiveness, params)
+
+    async def record_locate(
+        self: _Acting,
+        *,
+        venue_account_code: str = "",
+        instrument_id: str = "",
+        quantity_requested: Decimal | int | None = None,
+        answer: LocateAnswer | None = None,
+        locate_record_id: str = "",
+        raw_record: ops.RawRecordRef | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordLocateResult:
+        """W11.18: W11.18. By the fund's connectivity plugin; the answer later on the same (stable)."""
+        params = ops.RecordLocateParams(
+            venue_account_code=venue_account_code,
+            instrument_id=instrument_id,
+            quantity_requested=None if quantity_requested is None else _decimal(quantity_requested, "quantity_requested"),
+            answer=None if answer is None else _locate_answer(answer, "answer"),
+            locate_record_id=locate_record_id,
+            raw_record=raw_record,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordLocate, params)
+
+    async def record_locate_use(
+        self: _Acting,
+        *,
+        locate_record_id: str = "",
+        use: LocateUse | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordLocateUseResult:
+        """W11.19: W11.19. By `compliance` or the `oms`; on an expired locate, (stable)."""
+        params = ops.RecordLocateUseParams(
+            locate_record_id=locate_record_id,
+            use=None if use is None else _locate_use(use, "use"),
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordLocateUse, params)
+
+    async def record_opening_balance(
+        self: _Acting,
+        *,
+        account_id: str = "",
+        as_of_date: date | str = "",
+        sources: Sequence[OpeningSource] = (),
+        positions: Sequence[OpeningPosition] = (),
+        reason: str = "",
+        replaces_entry_id: str = "",
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordOpeningBalanceResult:
+        """W9.1: RecordOpeningBalance (stable)."""
+        params = ops.RecordOpeningBalanceParams(
+            account_id=account_id,
+            as_of_date=_date(as_of_date, "as_of_date"),
+            sources=[_opening_source(each, f"sources[{i}]") for i, each in enumerate(sources)],
+            positions=[_opening_position(each, f"positions[{i}]") for i, each in enumerate(positions)],
+            reason=reason,
+            replaces_entry_id=replaces_entry_id,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordOpeningBalance, params)
+
     async def record_order(
         self: _Acting,
         *,
@@ -4009,68 +5229,202 @@ class Operations:
         )
         return await self._operate(self._operations().RecordOrder, params)
 
-    async def request_order_change(
+    async def record_outcomes(
         self: _Acting,
         *,
-        order_id: str = "",
-        change: OrderChange | None = None,
-        reason: str = "",
-        idempotency_key: str = "",
+        outcomes: Sequence[Outcome] = (),
         acting_for: str | None = None,
-    ) -> ops.RequestOrderChangeResult:
-        """W11.3: W11.3 (stable)."""
-        params = ops.RequestOrderChangeParams(
-            order_id=order_id,
-            change=None if change is None else _order_change(change, "change"),
-            reason=reason,
-            idempotency_key=idempotency_key,
+    ) -> ops.RecordOutcomesResult:
+        """W10.4: A batch of outcomes, recorded whole or refused naming the item and field: (preview)."""
+        _batch(outcomes, RECORD_OUTCOMES_REQUEST_OUTCOMES_COUNT, "outcomes")
+        params = ops.RecordOutcomesParams(
+            outcomes=[_outcome(each, f"outcomes[{i}]") for i, each in enumerate(outcomes)],
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RequestOrderChange, params)
+        return await self._operate(self._operations().RecordOutcomes, params)
 
-    async def record_check(
+    async def record_prices(
         self: _Acting,
         *,
-        order_id: str = "",
-        order_version: int = 0,
-        placement_id: str = "",
-        verdict: ops.CheckVerdict | str | None = None,
-        rule: str = "",
+        prices: Sequence[Price] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordPricesResult:
+        """W10.4: A batch of prices, recorded whole or refused naming the item and field: (preview)."""
+        _batch(prices, RECORD_PRICES_REQUEST_PRICES_COUNT, "prices")
+        params = ops.RecordPricesParams(
+            prices=[_price(each, f"prices[{i}]") for i, each in enumerate(prices)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordPrices, params)
+
+    async def record_quality_assessments(
+        self: _Acting,
+        *,
+        assessments: Sequence[QualityAssessment] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordQualityAssessmentsResult:
+        """W10.12: Contract v28 (W10.12): RecordQualityAssessments's request (preview)."""
+        _batch(assessments, RECORD_QUALITY_ASSESSMENTS_REQUEST_ASSESSMENTS_COUNT, "assessments")
+        params = ops.RecordQualityAssessmentsParams(
+            assessments=[_quality_assessment(each, f"assessments[{i}]") for i, each in enumerate(assessments)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordQualityAssessments, params)
+
+    async def record_quotes(
+        self: _Acting,
+        *,
+        quotes: Sequence[Quote] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordQuotesResult:
+        """W10.4: A batch of quotes, recorded whole or refused naming the item and field: (preview)."""
+        _batch(quotes, RECORD_QUOTES_REQUEST_QUOTES_COUNT, "quotes")
+        params = ops.RecordQuotesParams(
+            quotes=[_quote(each, f"quotes[{i}]") for i, each in enumerate(quotes)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordQuotes, params)
+
+    async def record_rates(
+        self: _Acting,
+        *,
+        rates: Sequence[Rate] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordRatesResult:
+        """W10.4: A batch of rates, recorded whole or refused naming the item and field: (preview)."""
+        _batch(rates, RECORD_RATES_REQUEST_RATES_COUNT, "rates")
+        params = ops.RecordRatesParams(
+            rates=[_rate(each, f"rates[{i}]") for i, each in enumerate(rates)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordRates, params)
+
+    async def record_rating_actions(
+        self: _Acting,
+        *,
+        actions: Sequence[RatingAction] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordRatingActionsResult:
+        """W10.4: Contract v28 (W10.4): RecordRatingActions's request (preview)."""
+        _batch(actions, RECORD_RATING_ACTIONS_REQUEST_ACTIONS_COUNT, "actions")
+        params = ops.RecordRatingActionsParams(
+            actions=[_rating_action(each, f"actions[{i}]") for i, each in enumerate(actions)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordRatingActions, params)
+
+    async def record_reported_facts(
+        self: _Acting,
+        *,
+        facts: Sequence[ReportedFact] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordReportedFactsResult:
+        """W10.4: Contract v28 (W10.4): RecordReportedFacts's request (preview)."""
+        _batch(facts, RECORD_REPORTED_FACTS_REQUEST_FACTS_COUNT, "facts")
+        params = ops.RecordReportedFactsParams(
+            facts=[_reported_fact(each, f"facts[{i}]") for i, each in enumerate(facts)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordReportedFacts, params)
+
+    async def record_scenarios(
+        self: _Acting,
+        *,
+        scenarios: Sequence[SavedScenario] = (),
+        acting_for: str | None = None,
+    ) -> ops.RecordScenariosResult:
+        """W12.8: Contract v28 (W12.8): RecordScenarios's request (preview)."""
+        params = ops.RecordScenariosParams(
+            scenarios=[_saved_scenario(each, f"scenarios[{i}]") for i, each in enumerate(scenarios)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordScenarios, params)
+
+    async def record_series(
+        self: _Acting,
+        *,
+        series: Sequence[ListedSeries] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordSeriesResult:
+        """W10.4: Contract v28 (W10.4): RecordSeries's request (preview)."""
+        _batch(series, RECORD_SERIES_REQUEST_SERIES_COUNT, "series")
+        params = ops.RecordSeriesParams(
+            series=[_listed_series(each, f"series[{i}]") for i, each in enumerate(series)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordSeries, params)
+
+    async def record_sleeve_cross(
+        self: _Acting,
+        *,
+        sleeve_cross: SleeveCross | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordSleeveCrossResult:
+        """W11.33: W11.33: a cross between two sleeves of one account, the `oms`'s (preview)."""
+        params = ops.RecordSleeveCrossParams(
+            sleeve_cross=None if sleeve_cross is None else _sleeve_cross(sleeve_cross, "sleeve_cross"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordSleeveCross, params)
+
+    async def record_statistics(
+        self: _Acting,
+        *,
+        statistics: Sequence[Statistic] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordStatisticsResult:
+        """W10.4: Contract v28 (W10.4): RecordStatistics's request (preview)."""
+        _batch(statistics, RECORD_STATISTICS_REQUEST_STATISTICS_COUNT, "statistics")
+        params = ops.RecordStatisticsParams(
+            statistics=[_statistic(each, f"statistics[{i}]") for i, each in enumerate(statistics)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordStatistics, params)
+
+    async def record_trades(
+        self: _Acting,
+        *,
+        trades: Sequence[Trade] = (),
+        want_id: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RecordTradesResult:
+        """W10.4: A batch of trades, recorded whole or refused naming the item and field: (preview)."""
+        _batch(trades, RECORD_TRADES_REQUEST_TRADES_COUNT, "trades")
+        params = ops.RecordTradesParams(
+            trades=[_trade(each, f"trades[{i}]") for i, each in enumerate(trades)],
+            want_id=want_id,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordTrades, params)
+
+    async def release_lifecycle_event(
+        self: _Acting,
+        *,
+        event_id: str = "",
         note: str = "",
-        idempotency_key: str = "",
         acting_for: str | None = None,
-    ) -> ops.RecordCheckResult:
-        """W11.4: W11.4. By `compliance`; on an order version, or on a placement before it (stable)."""
-        params = ops.RecordCheckParams(
-            order_id=order_id,
-            order_version=order_version,
-            placement_id=placement_id,
-            verdict=_enum(ops.CheckVerdict, verdict, "verdict"),
-            rule=rule,
+    ) -> ops.ReleaseLifecycleEventResult:
+        """W9.18: Contract v28 (W9.18): ReleaseLifecycleEvent's request (preview)."""
+        params = ops.ReleaseLifecycleEventParams(
+            event_id=event_id,
             note=note,
-            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordCheck, params)
-
-    async def decide_approval(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        decision: ops.ApprovalDecision | str | None = None,
-        reason: str = "",
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.DecideApprovalResult:
-        """W11.5: W11.5 (stable)."""
-        params = ops.DecideApprovalParams(
-            order_id=order_id,
-            decision=_enum(ops.ApprovalDecision, decision, "decision"),
-            reason=reason,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().DecideApproval, params)
+        return await self._operate(self._operations().ReleaseLifecycleEvent, params)
 
     async def release_order(
         self: _Acting,
@@ -4087,135 +5441,59 @@ class Operations:
         )
         return await self._operate(self._operations().ReleaseOrder, params)
 
-    async def set_working_condition(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        condition: ops.OrderCondition | str | None = None,
-        set: bool = False,
-        reason: str = "",
-        idempotency_key: str = "",
-        hold_cause: ops.HoldCause | str | None = None,
-        stale_reference: ops.StaleReference | None = None,
-        acting_for: str | None = None,
-    ) -> ops.SetWorkingConditionResult:
-        """W11.7: W11.7. Claimed, held or paused, set or cleared (stable)."""
-        params = ops.SetWorkingConditionParams(
-            order_id=order_id,
-            condition=_enum(ops.OrderCondition, condition, "condition"),
-            set=set,
-            reason=reason,
-            idempotency_key=idempotency_key,
-            hold_cause=_enum(ops.HoldCause, hold_cause, "hold_cause"),
-            stale_reference=stale_reference,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().SetWorkingCondition, params)
-
-    async def create_placement(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        connectivity_instance_id: str = "",
-        venue_account_code: str = "",
-        quantity: Decimal | int,
-        limit_price: Money | None = None,
-        time_in_force: ops.TimeInForce | str | None = None,
-        strategy: StrategyInstruction | None = None,
-        destination: str = "",
-        route_type: ops.RouteType | str | None = None,
-        handling_instructions: Sequence[str] = (),
-        rfq_id: str = "",
-        axe_id: str = "",
-        idempotency_key: str = "",
-        placement_type: ops.PlacementType | str | None = None,
-        counterparty_contact: str = "",
-        agreed_at_ns: int = 0,
-        agreed_precision: ops.TimePrecision | str | None = None,
-        stale_reference: ops.StaleReference | None = None,
-        acting_for: str | None = None,
-    ) -> ops.CreatePlacementResult:
-        """W11.8: W11.8. By the `ems` alone (ruled 2026-10-13) (stable)."""
-        params = ops.CreatePlacementParams(
-            order_id=order_id,
-            connectivity_instance_id=connectivity_instance_id,
-            venue_account_code=venue_account_code,
-            quantity=_decimal(quantity, "quantity"),
-            limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
-            time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
-            strategy=None if strategy is None else _strategy_instruction(strategy, "strategy"),
-            destination=destination,
-            route_type=_enum(ops.RouteType, route_type, "route_type"),
-            handling_instructions=list(handling_instructions),
-            rfq_id=rfq_id,
-            axe_id=axe_id,
-            idempotency_key=idempotency_key,
-            placement_type=_enum(ops.PlacementType, placement_type, "placement_type"),
-            counterparty_contact=counterparty_contact,
-            agreed_at_ns=agreed_at_ns,
-            agreed_precision=_enum(ops.TimePrecision, agreed_precision, "agreed_precision"),
-            stale_reference=stale_reference,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().CreatePlacement, params)
-
-    async def request_placement_change(
+    async def report_charge(
         self: _Acting,
         *,
         placement_id: str = "",
-        change: PlacementChange | None = None,
-        reason: str = "",
-        cause: ops.EntryMeta | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RequestPlacementChangeResult:
-        """W11.9: W11.9. By the `ems` or the `oms`; by a connectivity plugin only to report (stable)."""
-        params = ops.RequestPlacementChangeParams(
-            placement_id=placement_id,
-            change=None if change is None else _placement_change(change, "change"),
-            reason=reason,
-            cause=cause,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RequestPlacementChange, params)
-
-    async def report_placement(
-        self: _Acting,
-        *,
-        placement_id: str = "",
-        event: ops.PlacementEvent | str | None = None,
-        venue_order_id: str = "",
-        routed_at_ns: int = 0,
-        routed_precision: ops.TimePrecision | str | None = None,
-        rejection_reason: ops.RejectionReason | str | None = None,
-        rejection_as_reported: ops.AsReported | None = None,
-        unknown_reason: ops.UnknownReason | str | None = None,
-        status_as_reported: ops.AsReported | None = None,
-        restatement_reason: ops.RestatementReason | str | None = None,
-        quantity: Decimal | int | None = None,
-        limit_price: Money | None = None,
+        fee: Fee | None = None,
+        trade_date: date | str = "",
+        settlement_date: date | str = "",
         raw_record: ops.RawRecordRef | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
-    ) -> ops.ReportPlacementResult:
-        """W11.10: W11.10. A fact, each with the raw record it was converted from (stable)."""
-        params = ops.ReportPlacementParams(
+    ) -> ops.ReportChargeResult:
+        """W11.12: W11.12 (stable)."""
+        params = ops.ReportChargeParams(
             placement_id=placement_id,
-            event=_enum(ops.PlacementEvent, event, "event"),
-            venue_order_id=venue_order_id,
-            routed_at_ns=routed_at_ns,
-            routed_precision=_enum(ops.TimePrecision, routed_precision, "routed_precision"),
-            rejection_reason=_enum(ops.RejectionReason, rejection_reason, "rejection_reason"),
-            rejection_as_reported=rejection_as_reported,
-            unknown_reason=_enum(ops.UnknownReason, unknown_reason, "unknown_reason"),
-            status_as_reported=status_as_reported,
-            restatement_reason=_enum(ops.RestatementReason, restatement_reason, "restatement_reason"),
-            quantity=None if quantity is None else _decimal(quantity, "quantity"),
-            limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
+            fee=None if fee is None else _fee(fee, "fee"),
+            trade_date=_date(trade_date, "trade_date"),
+            settlement_date=_date(settlement_date, "settlement_date"),
             raw_record=raw_record,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().ReportPlacement, params)
+        return await self._operate(self._operations().ReportCharge, params)
+
+    async def report_event_group(
+        self: _Acting,
+        *,
+        venue_id: str = "",
+        venue_event_ref: str = "",
+        title: str = "",
+        member_instrument_ids: Sequence[str] = (),
+        mutually_exclusive: ops.EventGroupFlag | str | None = None,
+        exhaustive: ops.EventGroupFlag | str | None = None,
+        series_id: str = "",
+        valid_from_ns: int = 0,
+        raw_record: ops.RawRecordRef | None = None,
+        member_bounds: Sequence[EventGroupMemberBound] = (),
+        acting_for: str | None = None,
+    ) -> ops.ReportEventGroupResult:
+        """W3.29: W3.29: a venue's data plugin reports the grouping its venue states (preview)."""
+        params = ops.ReportEventGroupParams(
+            venue_id=venue_id,
+            venue_event_ref=venue_event_ref,
+            title=title,
+            member_instrument_ids=list(member_instrument_ids),
+            mutually_exclusive=_enum(ops.EventGroupFlag, mutually_exclusive, "mutually_exclusive"),
+            exhaustive=_enum(ops.EventGroupFlag, exhaustive, "exhaustive"),
+            series_id=series_id,
+            valid_from_ns=valid_from_ns,
+            raw_record=raw_record,
+            member_bounds=[_event_group_member_bound(each, f"member_bounds[{i}]") for i, each in enumerate(member_bounds)],
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ReportEventGroup, params)
 
     async def report_execution(
         self: _Acting,
@@ -4340,355 +5618,16 @@ class Operations:
         )
         return await self._operate(self._operations().ReportExecution, params)
 
-    async def report_charge(
+    async def report_external_accounts(
         self: _Acting,
         *,
-        placement_id: str = "",
-        fee: Fee | None = None,
-        trade_date: date | str = "",
-        settlement_date: date | str = "",
-        raw_record: ops.RawRecordRef | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.ReportChargeResult:
-        """W11.12: W11.12 (stable)."""
-        params = ops.ReportChargeParams(
-            placement_id=placement_id,
-            fee=None if fee is None else _fee(fee, "fee"),
-            trade_date=_date(trade_date, "trade_date"),
-            settlement_date=_date(settlement_date, "settlement_date"),
-            raw_record=raw_record,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReportCharge, params)
-
-    async def acknowledge_flag(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        condition: ops.OrderCondition | str | None = None,
-        reason: str = "",
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.AcknowledgeFlagResult:
-        """W11.14: W11.14. Late fact only; does not tie out is never acknowledged (stable)."""
-        params = ops.AcknowledgeFlagParams(
-            order_id=order_id,
-            condition=_enum(ops.OrderCondition, condition, "condition"),
-            reason=reason,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().AcknowledgeFlag, params)
-
-    async def list_trading_instructions(
-        self: _Acting,
-        *,
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListTradingInstructionsResult:
-        """W11.16: Those in force, never a history; read on start, whatever the scope (stable)."""
-        params = ops.ListTradingInstructionsParams(
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListTradingInstructions, params)
-
-    async def list_orders(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-        execution_state: ops.ExecutionState | str | None = None,
-    ) -> ops.ListOrdersResult:
-        """W11.17: The orders in the reader's scope, as of now or changed since a watermark; (stable)."""
-        params = ops.ListOrdersParams(
-            account_id=account_id,
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-            execution_state=_enum(ops.ExecutionState, execution_state, "execution_state"),
-        )
-        return await self._operate(self._operations().ListOrders, params)
-
-    async def read_order_history(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        order_id: str = "",
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ReadOrderHistoryResult:
-        """W11.17: One order's journal from its first entry; the history never changes (stable)."""
-        params = ops.ReadOrderHistoryParams(
-            account_id=account_id,
-            order_id=order_id,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ReadOrderHistory, params)
-
-    async def record_locate(
-        self: _Acting,
-        *,
-        venue_account_code: str = "",
-        instrument_id: str = "",
-        quantity_requested: Decimal | int | None = None,
-        answer: LocateAnswer | None = None,
-        locate_record_id: str = "",
-        raw_record: ops.RawRecordRef | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordLocateResult:
-        """W11.18: W11.18. By the fund's connectivity plugin; the answer later on the same (stable)."""
-        params = ops.RecordLocateParams(
-            venue_account_code=venue_account_code,
-            instrument_id=instrument_id,
-            quantity_requested=None if quantity_requested is None else _decimal(quantity_requested, "quantity_requested"),
-            answer=None if answer is None else _locate_answer(answer, "answer"),
-            locate_record_id=locate_record_id,
-            raw_record=raw_record,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordLocate, params)
-
-    async def list_locates(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListLocatesResult:
-        """W11.18: ListLocates (stable)."""
-        params = ops.ListLocatesParams(
-            account_id=account_id,
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListLocates, params)
-
-    async def record_locate_use(
-        self: _Acting,
-        *,
-        locate_record_id: str = "",
-        use: LocateUse | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordLocateUseResult:
-        """W11.19: W11.19. By `compliance` or the `oms`; on an expired locate, (stable)."""
-        params = ops.RecordLocateUseParams(
-            locate_record_id=locate_record_id,
-            use=None if use is None else _locate_use(use, "use"),
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordLocateUse, params)
-
-    async def report_venue_catalogue(
-        self: _Acting,
-        *,
-        catalogue: VenueCatalogue | None = None,
+        accounts: Sequence[ExternalAccount] = (),
     ) -> ops.Published:
-        """W11.20: W11.20. Published by a connectivity plugin, per venue account code its (stable)."""
-        params = ops.ReportVenueCatalogueParams(
-            catalogue=None if catalogue is None else _venue_catalogue(catalogue, "catalogue"),
+        """W2.8: Every external account a connection reaches, as the connector sees it now (stable)."""
+        params = ops.ReportExternalAccountsParams(
+            accounts=[_external_account(each, f"accounts[{i}]") for i, each in enumerate(accounts)],
         )
-        return await self._operate(self._operations().ReportVenueCatalogue, params)
-
-    async def read_venue_catalogue(
-        self: _Acting,
-        *,
-        connectivity_instance_id: str = "",
-        venue_account_code: str = "",
-        acting_for: str | None = None,
-    ) -> ops.ReadVenueCatalogueResult:
-        """W11.20: W11.20. The latest per venue account code; a code the plugin has not (stable)."""
-        params = ops.ReadVenueCatalogueParams(
-            connectivity_instance_id=connectivity_instance_id,
-            venue_account_code=venue_account_code,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReadVenueCatalogue, params)
-
-    async def map_venue_account(
-        self: _Acting,
-        *,
-        connectivity_instance_id: str = "",
-        venue_account_code: str = "",
-        account_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.MapVenueAccountResult:
-        """W11.22: W11.22. Sent by the `ems` acting for the admin viewing its page (W4.9): (stable)."""
-        params = ops.MapVenueAccountParams(
-            connectivity_instance_id=connectivity_instance_id,
-            venue_account_code=venue_account_code,
-            account_id=account_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().MapVenueAccount, params)
-
-    async def accept_execution(
-        self: _Acting,
-        *,
-        execution_ids: Sequence[str] = (),
-        order_id: str | None = None,
-        new_order: ops.NewOrderFromExecutions | None = None,
-        note: str = "",
-        acting_for: str | None = None,
-    ) -> ops.AcceptExecutionResult:
-        """W11.23: W11.23 (contract v23). By the `ems`, for a person or its service account: (stable)."""
-        params = ops.AcceptExecutionParams(
-            execution_ids=list(execution_ids),
-            **_arm("matched_order", order_id=order_id, new_order=new_order),
-            note=note,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().AcceptExecution, params)
-
-    async def dont_know_execution(
-        self: _Acting,
-        *,
-        execution_ids: Sequence[str] = (),
-        reason: ops.DkReason | str | None = None,
-        text: str = "",
-        acting_for: str | None = None,
-    ) -> ops.DontKnowExecutionResult:
-        """W11.24: W11.24 (contract v23). By the `ems`, for a person or its service account: (stable)."""
-        params = ops.DontKnowExecutionParams(
-            execution_ids=list(execution_ids),
-            reason=_enum(ops.DkReason, reason, "reason"),
-            text=text,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().DontKnowExecution, params)
-
-    async def report_value_date_roll(
-        self: _Acting,
-        *,
-        venue_account_code: str = "",
-        pair: Sequence[str] = (),
-        from_value_date: date | str = "",
-        to_value_date: date | str = "",
-        value_date_basis: DateBasis | None = None,
-        rolled_at_ns: int = 0,
-        charge_ids: Sequence[str] = (),
-        raw_record: ops.RawRecordRef | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.ReportValueDateRollResult:
-        """W11.25: W11.25 (contract v23). By a connectivity plugin whose venue rolls a spot (preview)."""
-        params = ops.ReportValueDateRollParams(
-            venue_account_code=venue_account_code,
-            pair=list(pair),
-            from_value_date=_date(from_value_date, "from_value_date"),
-            to_value_date=_date(to_value_date, "to_value_date"),
-            value_date_basis=None if value_date_basis is None else _date_basis(value_date_basis, "value_date_basis"),
-            rolled_at_ns=rolled_at_ns,
-            charge_ids=list(charge_ids),
-            raw_record=raw_record,
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReportValueDateRoll, params)
-
-    async def set_allocation_instruction(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        allocation_instruction: AllocationInstruction | None = None,
-        reason: str = "",
-        acting_for: str | None = None,
-    ) -> ops.SetAllocationInstructionResult:
-        """W11.26: W11.26: an order's allocation instruction amended, with a reason; (preview)."""
-        params = ops.SetAllocationInstructionParams(
-            order_id=order_id,
-            allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
-            reason=reason,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().SetAllocationInstruction, params)
-
-    async def book_order(
-        self: _Acting,
-        *,
-        order_id: str = "",
-        execution_ids: Sequence[str] = (),
-        allocations: Sequence[Allocation] = (),
-        hand_off: bool = False,
-        acting_for: str | None = None,
-    ) -> ops.BookOrderResult:
-        """W11.27: W11.27: book an explicit list of executions on one order (preview)."""
-        params = ops.BookOrderParams(
-            order_id=order_id,
-            execution_ids=list(execution_ids),
-            allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
-            hand_off=hand_off,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().BookOrder, params)
-
-    async def hand_off_booking(
-        self: _Acting,
-        *,
-        booking_id: str = "",
-        close: bool = False,
-        acting_for: str | None = None,
-    ) -> ops.HandOffBookingResult:
-        """W11.28: W11.28: hand a booked or held booking off to `operations`, or close a (preview)."""
-        params = ops.HandOffBookingParams(
-            booking_id=booking_id,
-            close=close,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().HandOffBooking, params)
-
-    async def correct_booking(
-        self: _Acting,
-        *,
-        booking_id: str = "",
-        kind: ops.BookingCorrectionKind | str | None = None,
-        allocations: Sequence[Allocation] = (),
-        effective_date: date | str = "",
-        reason: str = "",
-        acting_for: str | None = None,
-    ) -> ops.CorrectBookingResult:
-        """W11.29: W11.29: cancel a booking before its hand-off, or replace its allocations (preview)."""
-        params = ops.CorrectBookingParams(
-            booking_id=booking_id,
-            kind=_enum(ops.BookingCorrectionKind, kind, "kind"),
-            allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
-            effective_date=_date(effective_date, "effective_date"),
-            reason=reason,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().CorrectBooking, params)
-
-    async def list_bookings(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        since: ops.Watermark | None = None,
-        state: ops.BookingState | str | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListBookingsResult:
-        """W11.31: W11.31: the bookings in the reader's scope, as of now or changed since a (preview)."""
-        params = ops.ListBookingsParams(
-            account_id=account_id,
-            since=since,
-            state=_enum(ops.BookingState, state, "state"),
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListBookings, params)
+        return await self._operate(self._operations().ReportExternalAccounts, params)
 
     async def report_give_up(
         self: _Acting,
@@ -4713,96 +5652,42 @@ class Operations:
         )
         return await self._operate(self._operations().ReportGiveUp, params)
 
-    async def record_sleeve_cross(
+    async def report_latency(
         self: _Acting,
         *,
-        sleeve_cross: SleeveCross | None = None,
+        snapshots: Sequence[LatencySnapshot] = (),
         acting_for: str | None = None,
-    ) -> ops.RecordSleeveCrossResult:
-        """W11.33: W11.33: a cross between two sleeves of one account, the `oms`'s (preview)."""
-        params = ops.RecordSleeveCrossParams(
-            sleeve_cross=None if sleeve_cross is None else _sleeve_cross(sleeve_cross, "sleeve_cross"),
+    ) -> ops.ReportLatencyResult:
+        """W4.16: 1 to 500 snapshots, every 10 seconds, to core's monitor (preview)."""
+        _batch(snapshots, REPORT_LATENCY_REQUEST_SNAPSHOTS_COUNT, "snapshots")
+        params = ops.ReportLatencyParams(
+            snapshots=[_latency_snapshot(each, f"snapshots[{i}]") for i, each in enumerate(snapshots)],
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordSleeveCross, params)
+        return await self._operate(self._operations().ReportLatency, params)
 
-    async def raise_alert(
+    async def report_missing_instrument(
         self: _Acting,
         *,
-        account_id: str = "",
-        kind: ops.AlertKind | str | None = None,
-        reason: str = "",
-        subject: AlertSubject | None = None,
-        acting_for: str | None = None,
-    ) -> ops.RaiseAlertResult:
-        """W11.34: W11.34: `compliance`'s own alert (preview)."""
-        params = ops.RaiseAlertParams(
-            account_id=account_id,
-            kind=_enum(ops.AlertKind, kind, "kind"),
-            reason=reason,
-            subject=None if subject is None else _alert_subject(subject, "subject"),
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RaiseAlert, params)
-
-    async def acknowledge_alert(
-        self: _Acting,
-        *,
-        alert_id: str = "",
-        reason: str = "",
-        acting_for: str | None = None,
-    ) -> ops.AcknowledgeAlertResult:
-        """W11.34: W11.34: an alert acknowledged, for a person, with a reason (preview)."""
-        params = ops.AcknowledgeAlertParams(
-            alert_id=alert_id,
-            reason=reason,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().AcknowledgeAlert, params)
-
-    async def list_alerts(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        state: ops.AlertState | str | None = None,
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-        kind: ops.AlertKind | str | None = None,
-    ) -> ops.ListAlertsResult:
-        """W11.35: W11.35: the alerts in the reader's scope, as of now or changed since a (preview)."""
-        params = ops.ListAlertsParams(
-            account_id=account_id,
-            state=_enum(ops.AlertState, state, "state"),
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-            kind=_enum(ops.AlertKind, kind, "kind"),
-        )
-        return await self._operate(self._operations().ListAlerts, params)
-
-    async def read_local_record_orders(
-        self: _Acting,
-    ) -> ops.ReadLocalRecordOrdersResult:
-        """W11.37: W11.37: the setting read (preview)."""
-        params = ops.ReadLocalRecordOrdersParams(
-        )
-        return await self._operate(self._operations().ReadLocalRecordOrders, params)
-
-    async def resolve_venue(
-        self: _Acting,
-        *,
+        source: str = "",
+        asset_class: ops.AssetClass | str | None = None,
         identifiers: Sequence[ops.Identifier] = (),
         as_of_ns: int = 0,
-        venue_id: str = "",
-    ) -> ops.ResolveVenueResult:
-        """W3.14: W3.14: which venue a set of identifiers names on a date, in the venues the (preview)."""
-        params = ops.ResolveVenueParams(
+        reason: ops.MissReason | str | None = None,
+        observed_at_ns: int = 0,
+        asset_class_as_reported: ops.AsReported | None = None,
+    ) -> ops.Published:
+        """W3.2: A resolution missed. A fact, not a request (stable)."""
+        params = ops.ReportMissingInstrumentParams(
+            source=source,
+            asset_class=_enum(ops.AssetClass, asset_class, "asset_class"),
             identifiers=list(identifiers),
             as_of_ns=as_of_ns,
-            venue_id=venue_id,
+            reason=_enum(ops.MissReason, reason, "reason"),
+            observed_at_ns=observed_at_ns,
+            asset_class_as_reported=asset_class_as_reported,
         )
-        return await self._operate(self._operations().ResolveVenue, params)
+        return await self._operate(self._operations().ReportMissingInstrument, params)
 
     async def report_missing_venue(
         self: _Acting,
@@ -4823,613 +5708,42 @@ class Operations:
         )
         return await self._operate(self._operations().ReportMissingVenue, params)
 
-    async def read_calendar(
+    async def report_placement(
         self: _Acting,
         *,
-        calendar_id: str = "",
-        from_date: date | str = "",
-        to_date: date | str = "",
-        as_of_ns: int = 0,
-    ) -> ops.ReadCalendarResult:
-        """W3.19: W3.19: a calendar's days over a range, as of a recorded time or its latest (preview)."""
-        params = ops.ReadCalendarParams(
-            calendar_id=calendar_id,
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            as_of_ns=as_of_ns,
-        )
-        return await self._operate(self._operations().ReadCalendar, params)
-
-    async def compute_date(
-        self: _Acting,
-        *,
-        settlement: ops.SettlementDateInputs | None = None,
-        spot: ops.SpotDateInputs | None = None,
-        tenor: TenorDateInputs | None = None,
-        roll: RollInputs | None = None,
-        business_day: ops.BusinessDayInputs | None = None,
-        as_of_ns: int = 0,
-    ) -> ops.ComputeDateResult:
-        """W3.20: W3.20: one way to work out a date, in core. The same inputs and versions (preview)."""
-        params = ops.ComputeDateParams(
-            **_arm("inputs", settlement=settlement, spot=spot, tenor=None if tenor is None else _tenor_date_inputs(tenor, "tenor"), roll=None if roll is None else _roll_inputs(roll, "roll"), business_day=business_day),
-            as_of_ns=as_of_ns,
-        )
-        return await self._operate(self._operations().ComputeDate, params)
-
-    async def list_replacements(
-        self: _Acting,
-        *,
-        after_sequence: int = 0,
-    ) -> ops.ListReplacementsResult:
-        """W3.22: W3.22: the replacements the instrument store recorded after a sequence, (preview)."""
-        params = ops.ListReplacementsParams(
-            after_sequence=after_sequence,
-        )
-        return await self._operate(self._operations().ListReplacements, params)
-
-    async def offer_template_fields(
-        self: _Acting,
-        *,
-        instrument_id: str = "",
-        template_id: str = "",
-        template_version: str = "",
-        fields: Sequence[TemplateFieldValue] = (),
-        acting_for: str | None = None,
-    ) -> ops.OfferTemplateFieldsResult:
-        """W3.23: W3.23: a `reference` plugin's offer of a record's template fields (preview)."""
-        params = ops.OfferTemplateFieldsParams(
-            instrument_id=instrument_id,
-            template_id=template_id,
-            template_version=template_version,
-            fields=[_template_field_value(each, f"fields[{i}]") for i, each in enumerate(fields)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().OfferTemplateFields, params)
-
-    async def list_templates(
-        self: _Acting,
-        *,
-        asset_class: ops.AssetClass | str | None = None,
-    ) -> ops.ListTemplatesResult:
-        """W3.24: W3.24: the templates the store holds, unscoped reference data (preview)."""
-        params = ops.ListTemplatesParams(
-            asset_class=_enum(ops.AssetClass, asset_class, "asset_class"),
-        )
-        return await self._operate(self._operations().ListTemplates, params)
-
-    async def read_template(
-        self: _Acting,
-        *,
-        template_id: str = "",
-        template_version: str = "",
-    ) -> ops.ReadTemplateResult:
-        """W3.24: W3.24: one template, at a version (preview)."""
-        params = ops.ReadTemplateParams(
-            template_id=template_id,
-            template_version=template_version,
-        )
-        return await self._operate(self._operations().ReadTemplate, params)
-
-    async def list_source_priorities(
-        self: _Acting,
-    ) -> ops.ListSourcePrioritiesResult:
-        """W10.2: Read by a deployment admin, and from contract v30 by the eight roles that (preview)."""
-        params = ops.ListSourcePrioritiesParams(
-        )
-        return await self._operate(self._operations().ListSourcePriorities, params)
-
-    async def record_prices(
-        self: _Acting,
-        *,
-        prices: Sequence[Price] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordPricesResult:
-        """W10.4: A batch of prices, recorded whole or refused naming the item and field: (preview)."""
-        _batch(prices, RECORD_PRICES_REQUEST_PRICES_COUNT, "prices")
-        params = ops.RecordPricesParams(
-            prices=[_price(each, f"prices[{i}]") for i, each in enumerate(prices)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordPrices, params)
-
-    async def record_bars(
-        self: _Acting,
-        *,
-        bars: Sequence[Bar] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordBarsResult:
-        """W10.4: A batch of bars, recorded whole or refused naming the item and field: (preview)."""
-        _batch(bars, RECORD_BARS_REQUEST_BARS_COUNT, "bars")
-        params = ops.RecordBarsParams(
-            bars=[_bar(each, f"bars[{i}]") for i, each in enumerate(bars)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordBars, params)
-
-    async def record_trades(
-        self: _Acting,
-        *,
-        trades: Sequence[Trade] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordTradesResult:
-        """W10.4: A batch of trades, recorded whole or refused naming the item and field: (preview)."""
-        _batch(trades, RECORD_TRADES_REQUEST_TRADES_COUNT, "trades")
-        params = ops.RecordTradesParams(
-            trades=[_trade(each, f"trades[{i}]") for i, each in enumerate(trades)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordTrades, params)
-
-    async def record_quotes(
-        self: _Acting,
-        *,
-        quotes: Sequence[Quote] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordQuotesResult:
-        """W10.4: A batch of quotes, recorded whole or refused naming the item and field: (preview)."""
-        _batch(quotes, RECORD_QUOTES_REQUEST_QUOTES_COUNT, "quotes")
-        params = ops.RecordQuotesParams(
-            quotes=[_quote(each, f"quotes[{i}]") for i, each in enumerate(quotes)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordQuotes, params)
-
-    async def record_outcomes(
-        self: _Acting,
-        *,
-        outcomes: Sequence[Outcome] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordOutcomesResult:
-        """W10.4: A batch of outcomes, recorded whole or refused naming the item and field: (preview)."""
-        _batch(outcomes, RECORD_OUTCOMES_REQUEST_OUTCOMES_COUNT, "outcomes")
-        params = ops.RecordOutcomesParams(
-            outcomes=[_outcome(each, f"outcomes[{i}]") for i, each in enumerate(outcomes)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordOutcomes, params)
-
-    async def list_prices(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        kinds: Sequence[ops.PriceKind | str] = (),
-        sources: ops.SourceChoice | None = None,
-        at_ns: int = 0,
-        business_date: date | str = "",
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListPricesResult:
-        """W10.6: Prices for subjects, at one of: the latest in force at a valid time (preview)."""
-        params = ops.ListPricesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            kinds=[_enum(ops.PriceKind, value, "kinds") for value in kinds],
-            sources=sources,
-            at_ns=at_ns,
-            business_date=_date(business_date, "business_date"),
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListPrices, params)
-
-    async def list_bars(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        interval_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
-        at_ns: int = 0,
-        business_date: date | str = "",
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListBarsResult:
-        """W10.6: Bars for subjects, at a valid time, a business date or a range, as a (preview)."""
-        params = ops.ListBarsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            interval_ns=interval_ns,
-            sources=sources,
-            at_ns=at_ns,
-            business_date=_date(business_date, "business_date"),
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListBars, params)
-
-    async def list_trades(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        sources: ops.SourceChoice | None = None,
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        after_watermark: ops.Watermark | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        latest_recorded: bool = False,
-        series_keys: Sequence[ops.Identifier] = (),
-        all_series: bool = False,
-        expiration_from: date | str = "",
-        expiration_to: date | str = "",
-        fields: Sequence[str] = (),
-    ) -> ops.ListTradesResult:
-        """W10.6: Trades for subjects (contract v19): a valid-time range, from inclusive to (preview)."""
-        params = ops.ListTradesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            sources=sources,
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            after_watermark=after_watermark,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            latest_recorded=latest_recorded,
-            series_keys=list(series_keys),
-            all_series=all_series,
-            expiration_from=_date(expiration_from, "expiration_from"),
-            expiration_to=_date(expiration_to, "expiration_to"),
-            fields=list(fields),
-        )
-        return await self._operate(self._operations().ListTrades, params)
-
-    async def list_quotes(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        sources: ops.SourceChoice | None = None,
-        at_ns: int = 0,
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        series_keys: Sequence[ops.Identifier] = (),
-        all_series: bool = False,
-        expiration_from: date | str = "",
-        expiration_to: date | str = "",
-        fields: Sequence[str] = (),
-    ) -> ops.ListQuotesResult:
-        """W10.6: Quotes for subjects (contract v19), at one of: the latest in force at a (preview)."""
-        params = ops.ListQuotesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            sources=sources,
-            at_ns=at_ns,
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            series_keys=list(series_keys),
-            all_series=all_series,
-            expiration_from=_date(expiration_from, "expiration_from"),
-            expiration_to=_date(expiration_to, "expiration_to"),
-            fields=list(fields),
-        )
-        return await self._operate(self._operations().ListQuotes, params)
-
-    async def list_outcomes(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        after_watermark: ops.Watermark | None = None,
-        as_of_ns: int = 0,
-    ) -> ops.ListOutcomesResult:
-        """W10.6: Outcomes for event contracts' instruments (contract v23): the version in (preview)."""
-        params = ops.ListOutcomesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            after_watermark=after_watermark,
-            as_of_ns=as_of_ns,
-        )
-        return await self._operate(self._operations().ListOutcomes, params)
-
-    async def decline_want(
-        self: _Acting,
-        *,
-        want_id: str = "",
-        subjects: Sequence[SubjectRef] = (),
-        reason: ops.UnansweredReason | str | None = None,
-        acting_for: str | None = None,
-    ) -> ops.DeclineWantResult:
-        """W10.7: What a data plugin cannot serve of a want, per subject, with its reason. It (preview)."""
-        params = ops.DeclineWantParams(
-            want_id=want_id,
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            reason=_enum(ops.UnansweredReason, reason, "reason"),
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().DeclineWant, params)
-
-    async def list_datasets(
-        self: _Acting,
-    ) -> ops.ListDatasetsResult:
-        """W10.9: The datasets a reader may read, with their catalogue entries; and, to the (preview)."""
-        params = ops.ListDatasetsParams(
-        )
-        return await self._operate(self._operations().ListDatasets, params)
-
-    async def run_job(
-        self: _Acting,
-        *,
-        job: Job | None = None,
-    ) -> ops.RunJobResult:
-        """W12.1: RunJob (preview)."""
-        params = ops.RunJobParams(
-            job=None if job is None else _job(job, "job"),
-        )
-        return await self._operate(self._operations().RunJob, params)
-
-    async def list_measure_definitions(
-        self: _Acting,
-    ) -> ops.ListMeasureDefinitionsResult:
-        """W12.1: ListMeasureDefinitions (preview)."""
-        params = ops.ListMeasureDefinitionsParams(
-        )
-        return await self._operate(self._operations().ListMeasureDefinitions, params)
-
-    async def list_price_batches(
-        self: _Acting,
-        *,
-        after_sequence: int = 0,
-    ) -> ops.ListPriceBatchesResult:
-        """W12.3: The batches waiting for the asking instance after a sequence (W12.3) (preview)."""
-        params = ops.ListPriceBatchesParams(
-            after_sequence=after_sequence,
-        )
-        return await self._operate(self._operations().ListPriceBatches, params)
-
-    async def answer_price_batch(
-        self: _Acting,
-        *,
-        batch_id: str = "",
-        values: Sequence[PricedUnit] = (),
-        sensitivities: Sequence[Sensitivity] = (),
-        acting_for: str | None = None,
-    ) -> ops.AnswerPriceBatchResult:
-        """W12.3: A `pricing` plugin's answer to a batch (W12.3) (preview)."""
-        params = ops.AnswerPriceBatchParams(
-            batch_id=batch_id,
-            values=[_priced_unit(each, f"values[{i}]") for i, each in enumerate(values)],
-            sensitivities=[_sensitivity(each, f"sensitivities[{i}]") for i, each in enumerate(sensitivities)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().AnswerPriceBatch, params)
-
-    async def list_finished_jobs(
-        self: _Acting,
-        *,
-        after_sequence: int = 0,
-    ) -> ops.ListFinishedJobsResult:
-        """W12.4: ListFinishedJobs (preview)."""
-        params = ops.ListFinishedJobsParams(
-            after_sequence=after_sequence,
-        )
-        return await self._operate(self._operations().ListFinishedJobs, params)
-
-    async def read_job_answer(
-        self: _Acting,
-        *,
-        job_id: str = "",
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ReadJobAnswerResult:
-        """W12.4: A finished job's answer, read one page at a time (W12.4) (preview)."""
-        params = ops.ReadJobAnswerParams(
-            job_id=job_id,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ReadJobAnswer, params)
-
-    async def report_event_group(
-        self: _Acting,
-        *,
-        venue_id: str = "",
-        venue_event_ref: str = "",
-        title: str = "",
-        member_instrument_ids: Sequence[str] = (),
-        mutually_exclusive: ops.EventGroupFlag | str | None = None,
-        exhaustive: ops.EventGroupFlag | str | None = None,
-        series_id: str = "",
-        valid_from_ns: int = 0,
+        placement_id: str = "",
+        event: ops.PlacementEvent | str | None = None,
+        venue_order_id: str = "",
+        routed_at_ns: int = 0,
+        routed_precision: ops.TimePrecision | str | None = None,
+        rejection_reason: ops.RejectionReason | str | None = None,
+        rejection_as_reported: ops.AsReported | None = None,
+        unknown_reason: ops.UnknownReason | str | None = None,
+        status_as_reported: ops.AsReported | None = None,
+        restatement_reason: ops.RestatementReason | str | None = None,
+        quantity: Decimal | int | None = None,
+        limit_price: Money | None = None,
         raw_record: ops.RawRecordRef | None = None,
-        member_bounds: Sequence[EventGroupMemberBound] = (),
         acting_for: str | None = None,
-    ) -> ops.ReportEventGroupResult:
-        """W3.29: W3.29: a venue's data plugin reports the grouping its venue states (preview)."""
-        params = ops.ReportEventGroupParams(
-            venue_id=venue_id,
-            venue_event_ref=venue_event_ref,
-            title=title,
-            member_instrument_ids=list(member_instrument_ids),
-            mutually_exclusive=_enum(ops.EventGroupFlag, mutually_exclusive, "mutually_exclusive"),
-            exhaustive=_enum(ops.EventGroupFlag, exhaustive, "exhaustive"),
-            series_id=series_id,
-            valid_from_ns=valid_from_ns,
+    ) -> ops.ReportPlacementResult:
+        """W11.10: W11.10. A fact, each with the raw record it was converted from (stable)."""
+        params = ops.ReportPlacementParams(
+            placement_id=placement_id,
+            event=_enum(ops.PlacementEvent, event, "event"),
+            venue_order_id=venue_order_id,
+            routed_at_ns=routed_at_ns,
+            routed_precision=_enum(ops.TimePrecision, routed_precision, "routed_precision"),
+            rejection_reason=_enum(ops.RejectionReason, rejection_reason, "rejection_reason"),
+            rejection_as_reported=rejection_as_reported,
+            unknown_reason=_enum(ops.UnknownReason, unknown_reason, "unknown_reason"),
+            status_as_reported=status_as_reported,
+            restatement_reason=_enum(ops.RestatementReason, restatement_reason, "restatement_reason"),
+            quantity=None if quantity is None else _decimal(quantity, "quantity"),
+            limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
             raw_record=raw_record,
-            member_bounds=[_event_group_member_bound(each, f"member_bounds[{i}]") for i, each in enumerate(member_bounds)],
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().ReportEventGroup, params)
-
-    async def list_event_groups(
-        self: _Acting,
-        *,
-        instrument_ids: Sequence[str] = (),
-        event_group_ids: Sequence[str] = (),
-        as_of_ns: int = 0,
-        after_sequence: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListEventGroupsResult:
-        """W3.30: W3.30: the groups holding given instruments or given groups, as of a (preview)."""
-        params = ops.ListEventGroupsParams(
-            instrument_ids=list(instrument_ids),
-            event_group_ids=list(event_group_ids),
-            as_of_ns=as_of_ns,
-            after_sequence=after_sequence,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListEventGroups, params)
-
-    async def read_agent_orders_demo_only(
-        self: _Acting,
-    ) -> ops.ReadAgentOrdersDemoOnlyResult:
-        """W11.39: W11.39: the guard read (preview)."""
-        params = ops.ReadAgentOrdersDemoOnlyParams(
-        )
-        return await self._operate(self._operations().ReadAgentOrdersDemoOnly, params)
-
-    async def query_lake(
-        self: _Acting,
-        *,
-        kind: str = "",
-        subjects: Sequence[SubjectRef] = (),
-        sources: ops.SourceChoice | None = None,
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        from_date: date | str = "",
-        to_date: date | str = "",
-        as_of_ns: int = 0,
-        fields: Sequence[str] = (),
-        row_limit: int = 0,
-    ) -> ops.QueryLakeResult:
-        """W10.10: One read-only query over one of the lake's kinds, within the asking (preview)."""
-        params = ops.QueryLakeParams(
-            kind=kind,
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            sources=sources,
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            as_of_ns=as_of_ns,
-            fields=list(fields),
-            row_limit=row_limit,
-        )
-        return await self._operate(self._operations().QueryLake, params)
-
-    async def report_latency(
-        self: _Acting,
-        *,
-        snapshots: Sequence[LatencySnapshot] = (),
-        acting_for: str | None = None,
-    ) -> ops.ReportLatencyResult:
-        """W4.16: 1 to 500 snapshots, every 10 seconds, to core's monitor (preview)."""
-        _batch(snapshots, REPORT_LATENCY_REQUEST_SNAPSHOTS_COUNT, "snapshots")
-        params = ops.ReportLatencyParams(
-            snapshots=[_latency_snapshot(each, f"snapshots[{i}]") for i, each in enumerate(snapshots)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReportLatency, params)
-
-    async def record_rates(
-        self: _Acting,
-        *,
-        rates: Sequence[Rate] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordRatesResult:
-        """W10.4: A batch of rates, recorded whole or refused naming the item and field: (preview)."""
-        _batch(rates, RECORD_RATES_REQUEST_RATES_COUNT, "rates")
-        params = ops.RecordRatesParams(
-            rates=[_rate(each, f"rates[{i}]") for i, each in enumerate(rates)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordRates, params)
-
-    async def list_rates(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        kinds: Sequence[ops.RateKind | str] = (),
-        tenors: Sequence[Tenor] = (),
-        sources: ops.SourceChoice | None = None,
-        at_ns: int = 0,
-        business_date: date | str = "",
-        valid_from_ns: int = 0,
-        valid_until_ns: int = 0,
-        as_of_ns: int = 0,
-        published_as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListRatesResult:
-        """W10.6: Rates for subjects (W10.6), at one of: the latest in force at a valid (preview)."""
-        params = ops.ListRatesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            kinds=[_enum(ops.RateKind, value, "kinds") for value in kinds],
-            tenors=[_tenor(each, f"tenors[{i}]") for i, each in enumerate(tenors)],
-            sources=sources,
-            at_ns=at_ns,
-            business_date=_date(business_date, "business_date"),
-            valid_from_ns=valid_from_ns,
-            valid_until_ns=valid_until_ns,
-            as_of_ns=as_of_ns,
-            published_as_of_ns=published_as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListRates, params)
-
-    async def record_liveness(
-        self: _Acting,
-        *,
-        liveness: Sequence[ops.DatasetLiveness] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordLivenessResult:
-        """W10.4: 1 to 500 liveness items (preview)."""
-        _batch(liveness, RECORD_LIVENESS_REQUEST_LIVENESS_COUNT, "liveness")
-        params = ops.RecordLivenessParams(
-            liveness=list(liveness),
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordLiveness, params)
-
-    async def list_execution_costs(
-        self: _Acting,
-        *,
-        account_id: str = "",
-        execution_ids: Sequence[str] = (),
-        order_id: str = "",
-        trade_date: date | str = "",
-        benchmarks: Sequence[ops.TcaBenchmark | str] = (),
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListExecutionCostsResult:
-        """W10.11: One account's execution costs (W10.11): by execution, by order or by trade (preview)."""
-        params = ops.ListExecutionCostsParams(
-            account_id=account_id,
-            execution_ids=list(execution_ids),
-            order_id=order_id,
-            trade_date=_date(trade_date, "trade_date"),
-            benchmarks=[_enum(ops.TcaBenchmark, value, "benchmarks") for value in benchmarks],
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListExecutionCosts, params)
+        return await self._operate(self._operations().ReportPlacement, params)
 
     async def report_placement_quote(
         self: _Acting,
@@ -5466,24 +5780,114 @@ class Operations:
         )
         return await self._operate(self._operations().ReportPlacementQuote, params)
 
-    async def pick_placement_quote(
+    async def report_sync_status(
         self: _Acting,
         *,
-        placement_id: str = "",
-        quote_id: str = "",
+        source: str = "",
+        last_synced_at_ns: int = 0,
+        connection_healthy: bool = False,
+        status_detail: str = "",
+        observed_at_ns: int = 0,
+        external_account_id: str = "",
+        state: ops.SyncState | str | None = None,
+        holdings_as_of_ns: int = 0,
+        history_as_of_ns: int = 0,
+        history_from: date | str = "",
+    ) -> ops.Published:
+        """W2.1: How fresh a connected account's data is, as reported by the rail (stable)."""
+        params = ops.ReportSyncStatusParams(
+            source=source,
+            last_synced_at_ns=last_synced_at_ns,
+            connection_healthy=connection_healthy,
+            status_detail=status_detail,
+            observed_at_ns=observed_at_ns,
+            external_account_id=external_account_id,
+            state=_enum(ops.SyncState, state, "state"),
+            holdings_as_of_ns=holdings_as_of_ns,
+            history_as_of_ns=history_as_of_ns,
+            history_from=_date(history_from, "history_from"),
+        )
+        return await self._operate(self._operations().ReportSyncStatus, params)
+
+    async def report_value_date_roll(
+        self: _Acting,
+        *,
+        venue_account_code: str = "",
+        pair: Sequence[str] = (),
+        from_value_date: date | str = "",
+        to_value_date: date | str = "",
+        value_date_basis: DateBasis | None = None,
+        rolled_at_ns: int = 0,
+        charge_ids: Sequence[str] = (),
+        raw_record: ops.RawRecordRef | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.ReportValueDateRollResult:
+        """W11.25: W11.25 (contract v23). By a connectivity plugin whose venue rolls a spot (preview)."""
+        params = ops.ReportValueDateRollParams(
+            venue_account_code=venue_account_code,
+            pair=list(pair),
+            from_value_date=_date(from_value_date, "from_value_date"),
+            to_value_date=_date(to_value_date, "to_value_date"),
+            value_date_basis=None if value_date_basis is None else _date_basis(value_date_basis, "value_date_basis"),
+            rolled_at_ns=rolled_at_ns,
+            charge_ids=list(charge_ids),
+            raw_record=raw_record,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ReportValueDateRoll, params)
+
+    async def report_venue_catalogue(
+        self: _Acting,
+        *,
+        catalogue: VenueCatalogue | None = None,
+    ) -> ops.Published:
+        """W11.20: W11.20. Published by a connectivity plugin, per venue account code its (stable)."""
+        params = ops.ReportVenueCatalogueParams(
+            catalogue=None if catalogue is None else _venue_catalogue(catalogue, "catalogue"),
+        )
+        return await self._operate(self._operations().ReportVenueCatalogue, params)
+
+    async def request_order_change(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        change: OrderChange | None = None,
         reason: str = "",
         idempotency_key: str = "",
         acting_for: str | None = None,
-    ) -> ops.PickPlacementQuoteResult:
-        """W11.41: W11.41 (contract v27): the `ems` picks one open quote on an RFQ placement (preview)."""
-        params = ops.PickPlacementQuoteParams(
-            placement_id=placement_id,
-            quote_id=quote_id,
+    ) -> ops.RequestOrderChangeResult:
+        """W11.3: W11.3 (stable)."""
+        params = ops.RequestOrderChangeParams(
+            order_id=order_id,
+            change=None if change is None else _order_change(change, "change"),
             reason=reason,
             idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().PickPlacementQuote, params)
+        return await self._operate(self._operations().RequestOrderChange, params)
+
+    async def request_placement_change(
+        self: _Acting,
+        *,
+        placement_id: str = "",
+        change: PlacementChange | None = None,
+        reason: str = "",
+        cause: ops.EntryMeta | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.RequestPlacementChangeResult:
+        """W11.9: W11.9. By the `ems` or the `oms`; by a connectivity plugin only to report (stable)."""
+        params = ops.RequestPlacementChangeParams(
+            placement_id=placement_id,
+            change=None if change is None else _placement_change(change, "change"),
+            reason=reason,
+            cause=cause,
+            idempotency_key=idempotency_key,
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RequestPlacementChange, params)
 
     async def request_series_records(
         self: _Acting,
@@ -5500,228 +5904,29 @@ class Operations:
         )
         return await self._operate(self._operations().RequestSeriesRecords, params)
 
-    async def record_series(
-        self: _Acting,
-        *,
-        series: Sequence[ListedSeries] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordSeriesResult:
-        """W10.4: Contract v28 (W10.4): RecordSeries's request (preview)."""
-        _batch(series, RECORD_SERIES_REQUEST_SERIES_COUNT, "series")
-        params = ops.RecordSeriesParams(
-            series=[_listed_series(each, f"series[{i}]") for i, each in enumerate(series)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordSeries, params)
-
-    async def list_series(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        instrument_type: ops.InstrumentType | str | None = None,
-        expiration_from: date | str = "",
-        expiration_to: date | str = "",
-        series_keys: Sequence[ops.Identifier] = (),
-        sources: ops.SourceChoice | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        paths: Sequence[str] = (),
-    ) -> ops.ListSeriesResult:
-        """W10.6: Contract v28 (W10.6): ListSeries's request (preview)."""
-        params = ops.ListSeriesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            instrument_type=_enum(ops.InstrumentType, instrument_type, "instrument_type"),
-            expiration_from=_date(expiration_from, "expiration_from"),
-            expiration_to=_date(expiration_to, "expiration_to"),
-            series_keys=list(series_keys),
-            sources=sources,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            paths=list(paths),
-        )
-        return await self._operate(self._operations().ListSeries, params)
-
-    async def record_statistics(
-        self: _Acting,
-        *,
-        statistics: Sequence[Statistic] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordStatisticsResult:
-        """W10.4: Contract v28 (W10.4): RecordStatistics's request (preview)."""
-        _batch(statistics, RECORD_STATISTICS_REQUEST_STATISTICS_COUNT, "statistics")
-        params = ops.RecordStatisticsParams(
-            statistics=[_statistic(each, f"statistics[{i}]") for i, each in enumerate(statistics)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordStatistics, params)
-
-    async def list_statistics(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        kinds: Sequence[ops.StatisticKind | str] = (),
-        business_date: date | str = "",
-        from_date: date | str = "",
-        to_date: date | str = "",
-        series_keys: Sequence[ops.Identifier] = (),
-        all_series: bool = False,
-        sources: ops.SourceChoice | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        expiration_from: date | str = "",
-        expiration_to: date | str = "",
-        fields: Sequence[str] = (),
-    ) -> ops.ListStatisticsResult:
-        """W10.6: Contract v28 (W10.6): ListStatistics's request (preview)."""
-        params = ops.ListStatisticsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            kinds=[_enum(ops.StatisticKind, value, "kinds") for value in kinds],
-            business_date=_date(business_date, "business_date"),
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            series_keys=list(series_keys),
-            all_series=all_series,
-            sources=sources,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            expiration_from=_date(expiration_from, "expiration_from"),
-            expiration_to=_date(expiration_to, "expiration_to"),
-            fields=list(fields),
-        )
-        return await self._operate(self._operations().ListStatistics, params)
-
-    async def record_lifecycle_event(
-        self: _Acting,
-        *,
-        event: LifecycleEvent | None = None,
-        idempotency_key: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordLifecycleEventResult:
-        """W9.16: Contract v28 (W9.16): RecordLifecycleEvent's request (preview)."""
-        params = ops.RecordLifecycleEventParams(
-            event=None if event is None else _lifecycle_event(event, "event"),
-            idempotency_key=idempotency_key,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordLifecycleEvent, params)
-
-    async def propose_lifecycle_events(
-        self: _Acting,
-        *,
-        events: Sequence[LifecycleEvent] = (),
-        acting_for: str | None = None,
-    ) -> ops.ProposeLifecycleEventsResult:
-        """W9.17: Contract v28 (W9.17): ProposeLifecycleEvents's request (preview)."""
-        params = ops.ProposeLifecycleEventsParams(
-            events=[_lifecycle_event(each, f"events[{i}]") for i, each in enumerate(events)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ProposeLifecycleEvents, params)
-
-    async def release_lifecycle_event(
-        self: _Acting,
-        *,
-        event_id: str = "",
-        note: str = "",
-        acting_for: str | None = None,
-    ) -> ops.ReleaseLifecycleEventResult:
-        """W9.18: Contract v28 (W9.18): ReleaseLifecycleEvent's request (preview)."""
-        params = ops.ReleaseLifecycleEventParams(
-            event_id=event_id,
-            note=note,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReleaseLifecycleEvent, params)
-
-    async def list_lifecycle_events(
+    async def resolve_break(
         self: _Acting,
         *,
         account_id: str = "",
-        instrument_id: str = "",
-        kinds: Sequence[ops.LifecycleEventKind | str] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        since: ops.Watermark | None = None,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListLifecycleEventsResult:
-        """W9.19: Contract v28 (W9.19): ListLifecycleEvents's request (preview)."""
-        params = ops.ListLifecycleEventsParams(
+        break_ids: Sequence[str] = (),
+        reason: str = "",
+        adjustment: Adjustment | None = None,
+        reversal: ops.Reversal | None = None,
+        entries: ops.ResolvedByEntries | None = None,
+        explanation: str | None = None,
+        idempotency_key: str = "",
+        acting_for: str | None = None,
+    ) -> ops.ResolveBreakResult:
+        """W9.7: W9.7. For a person (stable)."""
+        params = ops.ResolveBreakParams(
             account_id=account_id,
-            instrument_id=instrument_id,
-            kinds=[_enum(ops.LifecycleEventKind, value, "kinds") for value in kinds],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            since=since,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListLifecycleEvents, params)
-
-    async def record_derived_series(
-        self: _Acting,
-        *,
-        values: Sequence[DerivedSeries] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordDerivedSeriesResult:
-        """W10.4: Contract v28 (W10.4): RecordDerivedSeries's request (preview)."""
-        _batch(values, RECORD_DERIVED_SERIES_REQUEST_VALUES_COUNT, "values")
-        params = ops.RecordDerivedSeriesParams(
-            values=[_derived_series(each, f"values[{i}]") for i, each in enumerate(values)],
+            break_ids=list(break_ids),
+            reason=reason,
+            **_arm("resolution", adjustment=None if adjustment is None else _adjustment(adjustment, "adjustment"), reversal=reversal, entries=entries, explanation=explanation),
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordDerivedSeries, params)
-
-    async def list_derived_series(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        series: Sequence[str] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-    ) -> ops.ListDerivedSeriesResult:
-        """W10.6: Contract v28 (W10.6): ListDerivedSeries's request (preview)."""
-        params = ops.ListDerivedSeriesParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            series=list(series),
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-        )
-        return await self._operate(self._operations().ListDerivedSeries, params)
-
-    async def record_scenarios(
-        self: _Acting,
-        *,
-        scenarios: Sequence[SavedScenario] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordScenariosResult:
-        """W12.8: Contract v28 (W12.8): RecordScenarios's request (preview)."""
-        params = ops.RecordScenariosParams(
-            scenarios=[_saved_scenario(each, f"scenarios[{i}]") for i, each in enumerate(scenarios)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordScenarios, params)
-
-    async def list_scenarios(
-        self: _Acting,
-        *,
-        row_keys: Sequence[str] = (),
-        version: int = 0,
-    ) -> ops.ListScenariosResult:
-        """W12.8: Contract v28 (W12.8): ListScenarios's request (preview)."""
-        params = ops.ListScenariosParams(
-            row_keys=list(row_keys),
-            version=version,
-        )
-        return await self._operate(self._operations().ListScenarios, params)
+        return await self._operate(self._operations().ResolveBreak, params)
 
     async def resolve_company(
         self: _Acting,
@@ -5738,320 +5943,115 @@ class Operations:
         )
         return await self._operate(self._operations().ResolveCompany, params)
 
-    async def record_filings(
+    async def resolve_identifier(
         self: _Acting,
         *,
-        filings: Sequence[Filing] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordFilingsResult:
-        """W10.4: Contract v28 (W10.4): RecordFilings's request (preview)."""
-        _batch(filings, RECORD_FILINGS_REQUEST_FILINGS_COUNT, "filings")
-        params = ops.RecordFilingsParams(
-            filings=[_filing(each, f"filings[{i}]") for i, each in enumerate(filings)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordFilings, params)
-
-    async def list_filings(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        kinds: Sequence[ops.FilingKind | str] = (),
-        published_as_of_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
+        identifiers: Sequence[ops.Identifier] = (),
         as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        after_watermark: ops.Watermark | None = None,
-    ) -> ops.ListFilingsResult:
-        """W10.6: Contract v28 (W10.6): ListFilings's request (preview)."""
-        params = ops.ListFilingsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            kinds=[_enum(ops.FilingKind, value, "kinds") for value in kinds],
-            published_as_of_ns=published_as_of_ns,
-            sources=sources,
+        exchange_mic: str = "",
+        currency: str = "",
+        stated_asset_class: ops.AssetClass | str | None = None,
+        stated_currency: str = "",
+        stated_description: str = "",
+        stated_instrument_type: ops.InstrumentType | str | None = None,
+        provenance: Sequence[Provenance] = (),
+        stated_binary_event_contract: BinaryEventContract | None = None,
+    ) -> ops.ResolveIdentifierResult:
+        """W3.1: Reverse resolution: identifiers to an instrument, as of a date. Answered (stable)."""
+        params = ops.ResolveIdentifierParams(
+            identifiers=list(identifiers),
             as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            after_watermark=after_watermark,
+            exchange_mic=exchange_mic,
+            currency=currency,
+            stated_asset_class=_enum(ops.AssetClass, stated_asset_class, "stated_asset_class"),
+            stated_currency=stated_currency,
+            stated_description=stated_description,
+            stated_instrument_type=_enum(ops.InstrumentType, stated_instrument_type, "stated_instrument_type"),
+            provenance=[_provenance(each, f"provenance[{i}]") for i, each in enumerate(provenance)],
+            stated_binary_event_contract=None if stated_binary_event_contract is None else _binary_event_contract(stated_binary_event_contract, "stated_binary_event_contract"),
         )
-        return await self._operate(self._operations().ListFilings, params)
+        return await self._operate(self._operations().ResolveIdentifier, params)
 
-    async def record_reported_facts(
+    async def resolve_instrument(
         self: _Acting,
         *,
-        facts: Sequence[ReportedFact] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordReportedFactsResult:
-        """W10.4: Contract v28 (W10.4): RecordReportedFacts's request (preview)."""
-        _batch(facts, RECORD_REPORTED_FACTS_REQUEST_FACTS_COUNT, "facts")
-        params = ops.RecordReportedFactsParams(
-            facts=[_reported_fact(each, f"facts[{i}]") for i, each in enumerate(facts)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordReportedFacts, params)
-
-    async def list_reported_facts(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        published_as_of_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
+        instrument_id: str = "",
         as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        concepts: Sequence[str] = (),
-    ) -> ops.ListReportedFactsResult:
-        """W10.6: Contract v28 (W10.6): ListReportedFacts's request (preview)."""
-        params = ops.ListReportedFactsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            published_as_of_ns=published_as_of_ns,
-            sources=sources,
+    ) -> ops.ResolveInstrumentResult:
+        """W3.6: Forward resolution: an instrument identifier to its record (stable)."""
+        params = ops.ResolveInstrumentParams(
+            instrument_id=instrument_id,
             as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            concepts=list(concepts),
         )
-        return await self._operate(self._operations().ListReportedFacts, params)
+        return await self._operate(self._operations().ResolveInstrument, params)
 
-    async def record_holdings_reports(
+    async def resolve_venue(
         self: _Acting,
         *,
-        reports: Sequence[HoldingsReport] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordHoldingsReportsResult:
-        """W10.4: Contract v28 (W10.4): RecordHoldingsReports's request (preview)."""
-        _batch(reports, RECORD_HOLDINGS_REPORTS_REQUEST_REPORTS_COUNT, "reports")
-        params = ops.RecordHoldingsReportsParams(
-            reports=[_holdings_report(each, f"reports[{i}]") for i, each in enumerate(reports)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordHoldingsReports, params)
-
-    async def record_holdings(
-        self: _Acting,
-        *,
-        holdings: Sequence[Holding] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordHoldingsResult:
-        """W10.4: Contract v28 (W10.4): RecordHoldings's request (preview)."""
-        _batch(holdings, RECORD_HOLDINGS_REQUEST_HOLDINGS_COUNT, "holdings")
-        params = ops.RecordHoldingsParams(
-            holdings=[_holding(each, f"holdings[{i}]") for i, each in enumerate(holdings)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordHoldings, params)
-
-    async def list_holdings(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        kinds: Sequence[ops.HoldingsReportKind | str] = (),
-        published_as_of_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
+        identifiers: Sequence[ops.Identifier] = (),
         as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListHoldingsResult:
-        """W10.6: Contract v28 (W10.6): ListHoldings's request (preview)."""
-        params = ops.ListHoldingsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            kinds=[_enum(ops.HoldingsReportKind, value, "kinds") for value in kinds],
-            published_as_of_ns=published_as_of_ns,
-            sources=sources,
+        venue_id: str = "",
+    ) -> ops.ResolveVenueResult:
+        """W3.14: W3.14: which venue a set of identifiers names on a date, in the venues the (preview)."""
+        params = ops.ResolveVenueParams(
+            identifiers=list(identifiers),
             as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
+            venue_id=venue_id,
         )
-        return await self._operate(self._operations().ListHoldings, params)
+        return await self._operate(self._operations().ResolveVenue, params)
 
-    async def record_corporate_actions(
+    async def run_job(
         self: _Acting,
         *,
-        actions: Sequence[CorporateActionAnnounced] = (),
-        want_id: str = "",
+        job: Job | None = None,
+    ) -> ops.RunJobResult:
+        """W12.1: RunJob (preview)."""
+        params = ops.RunJobParams(
+            job=None if job is None else _job(job, "job"),
+        )
+        return await self._operate(self._operations().RunJob, params)
+
+    async def set_allocation_instruction(
+        self: _Acting,
+        *,
+        order_id: str = "",
+        allocation_instruction: AllocationInstruction | None = None,
+        reason: str = "",
         acting_for: str | None = None,
-    ) -> ops.RecordCorporateActionsResult:
-        """W10.4: Contract v28 (W10.4): RecordCorporateActions's request (preview)."""
-        _batch(actions, RECORD_CORPORATE_ACTIONS_REQUEST_ACTIONS_COUNT, "actions")
-        params = ops.RecordCorporateActionsParams(
-            actions=[_corporate_action_announced(each, f"actions[{i}]") for i, each in enumerate(actions)],
-            want_id=want_id,
+    ) -> ops.SetAllocationInstructionResult:
+        """W11.26: W11.26: an order's allocation instruction amended, with a reason; (preview)."""
+        params = ops.SetAllocationInstructionParams(
+            order_id=order_id,
+            allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
+            reason=reason,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordCorporateActions, params)
+        return await self._operate(self._operations().SetAllocationInstruction, params)
 
-    async def list_corporate_actions(
+    async def set_working_condition(
         self: _Acting,
         *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        kinds: Sequence[ops.CorporateActionKind | str] = (),
-        published_as_of_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        after_watermark: ops.Watermark | None = None,
-    ) -> ops.ListCorporateActionsResult:
-        """W10.6: Contract v28 (W10.6): ListCorporateActions's request (preview)."""
-        params = ops.ListCorporateActionsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            kinds=[_enum(ops.CorporateActionKind, value, "kinds") for value in kinds],
-            published_as_of_ns=published_as_of_ns,
-            sources=sources,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            after_watermark=after_watermark,
-        )
-        return await self._operate(self._operations().ListCorporateActions, params)
-
-    async def record_rating_actions(
-        self: _Acting,
-        *,
-        actions: Sequence[RatingAction] = (),
-        want_id: str = "",
+        order_id: str = "",
+        condition: ops.OrderCondition | str | None = None,
+        set: bool = False,
+        reason: str = "",
+        idempotency_key: str = "",
+        hold_cause: ops.HoldCause | str | None = None,
+        stale_reference: ops.StaleReference | None = None,
         acting_for: str | None = None,
-    ) -> ops.RecordRatingActionsResult:
-        """W10.4: Contract v28 (W10.4): RecordRatingActions's request (preview)."""
-        _batch(actions, RECORD_RATING_ACTIONS_REQUEST_ACTIONS_COUNT, "actions")
-        params = ops.RecordRatingActionsParams(
-            actions=[_rating_action(each, f"actions[{i}]") for i, each in enumerate(actions)],
-            want_id=want_id,
+    ) -> ops.SetWorkingConditionResult:
+        """W11.7: W11.7. Claimed, held or paused, set or cleared (stable)."""
+        params = ops.SetWorkingConditionParams(
+            order_id=order_id,
+            condition=_enum(ops.OrderCondition, condition, "condition"),
+            set=set,
+            reason=reason,
+            idempotency_key=idempotency_key,
+            hold_cause=_enum(ops.HoldCause, hold_cause, "hold_cause"),
+            stale_reference=stale_reference,
             acting_for=_assertion(acting_for),
         )
-        return await self._operate(self._operations().RecordRatingActions, params)
-
-    async def list_rating_actions(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        kinds: Sequence[ops.RatingActionKind | str] = (),
-        published_as_of_ns: int = 0,
-        sources: ops.SourceChoice | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-    ) -> ops.ListRatingActionsResult:
-        """W10.6: Contract v28 (W10.6): ListRatingActions's request (preview)."""
-        params = ops.ListRatingActionsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            kinds=[_enum(ops.RatingActionKind, value, "kinds") for value in kinds],
-            published_as_of_ns=published_as_of_ns,
-            sources=sources,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-        )
-        return await self._operate(self._operations().ListRatingActions, params)
-
-    async def record_quality_assessments(
-        self: _Acting,
-        *,
-        assessments: Sequence[QualityAssessment] = (),
-        acting_for: str | None = None,
-    ) -> ops.RecordQualityAssessmentsResult:
-        """W10.12: Contract v28 (W10.12): RecordQualityAssessments's request (preview)."""
-        _batch(assessments, RECORD_QUALITY_ASSESSMENTS_REQUEST_ASSESSMENTS_COUNT, "assessments")
-        params = ops.RecordQualityAssessmentsParams(
-            assessments=[_quality_assessment(each, f"assessments[{i}]") for i, each in enumerate(assessments)],
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordQualityAssessments, params)
-
-    async def read_stale_reference_actions_permitted(
-        self: _Acting,
-    ) -> ops.ReadStaleReferenceActionsPermittedResult:
-        """W6.38: W6.38: the setting read, by an ems plugin before it places on a stale (preview)."""
-        params = ops.ReadStaleReferenceActionsPermittedParams(
-        )
-        return await self._operate(self._operations().ReadStaleReferenceActionsPermitted, params)
-
-    async def record_factors(
-        self: _Acting,
-        *,
-        factors: Sequence[Factor] = (),
-        want_id: str = "",
-        acting_for: str | None = None,
-    ) -> ops.RecordFactorsResult:
-        """W10.4: Contract v29 (W10.4): RecordFactors's command, batched, recorded whole or (preview)."""
-        _batch(factors, RECORD_FACTORS_REQUEST_FACTORS_COUNT, "factors")
-        params = ops.RecordFactorsParams(
-            factors=[_factor(each, f"factors[{i}]") for i, each in enumerate(factors)],
-            want_id=want_id,
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().RecordFactors, params)
-
-    async def list_factors(
-        self: _Acting,
-        *,
-        subjects: Sequence[SubjectRef] = (),
-        from_date: date | str = "",
-        to_date: date | str = "",
-        sources: ops.SourceChoice | None = None,
-        as_of_ns: int = 0,
-        page_size: int = 0,
-        cursor: str = "",
-        after_watermark: ops.Watermark | None = None,
-    ) -> ops.ListFactorsResult:
-        """W10.6: Contract v29 (W10.6): ListFactors's request, point in time as every read is (preview)."""
-        params = ops.ListFactorsParams(
-            subjects=[_subject_ref(each, f"subjects[{i}]") for i, each in enumerate(subjects)],
-            from_date=_date(from_date, "from_date"),
-            to_date=_date(to_date, "to_date"),
-            sources=sources,
-            as_of_ns=as_of_ns,
-            page_size=page_size,
-            cursor=cursor,
-            after_watermark=after_watermark,
-        )
-        return await self._operate(self._operations().ListFactors, params)
-
-    async def list_expirations(
-        self: _Acting,
-        *,
-        underlying_id: str = "",
-        instrument_type: ops.InstrumentType | str | None = None,
-        expiration_from: date | str = "",
-        expiration_to: date | str = "",
-    ) -> ops.ListExpirationsResult:
-        """W10.6: Contract v28, amended 2026-10-28 (W10.6): ListExpirations's request (preview)."""
-        params = ops.ListExpirationsParams(
-            underlying_id=underlying_id,
-            instrument_type=_enum(ops.InstrumentType, instrument_type, "instrument_type"),
-            expiration_from=_date(expiration_from, "expiration_from"),
-            expiration_to=_date(expiration_to, "expiration_to"),
-        )
-        return await self._operate(self._operations().ListExpirations, params)
+        return await self._operate(self._operations().SetWorkingCondition, params)
 
 
 @dataclass(frozen=True)

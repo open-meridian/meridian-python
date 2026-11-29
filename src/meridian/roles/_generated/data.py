@@ -23,18 +23,17 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The data role (external data ingress): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """External data ingress, an edge. The data role: its acts on `self`, its events as
+    methods. Required events are abstract, so a class missing one is refused when it is
+    made, naming it; an optional event is heard only where a class overrides it."""
 
     role: ClassVar[str] = "data"
     #: Each event the role hears, by its row: the method it is handed to.
     EVENTS: ClassVar[Mapping[str, str]] = {
-        "ReplaceMergedInstrument": "on_replace_merged_instrument",
-        "ObservationsWanted": "on_observations_wanted",
-        "WantWithdrawn": "on_want_withdrawn",
         "EventGroupChanged": "on_event_group_changed",
+        "ObservationsWanted": "on_observations_wanted",
+        "ReplaceMergedInstrument": "on_replace_merged_instrument",
+        "WantWithdrawn": "on_want_withdrawn",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
@@ -42,93 +41,93 @@ class Role(RoleBase):
     })
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "resolve_identifier",
-        "report_missing_instrument",
-        "resolve_instrument",
-        "resolve_venue",
-        "report_missing_venue",
-        "read_calendar",
         "compute_date",
-        "list_replacements",
-        "list_templates",
-        "read_template",
-        "record_prices",
-        "record_bars",
-        "record_trades",
-        "record_quotes",
-        "record_outcomes",
-        "list_trades",
         "decline_want",
         "list_datasets",
-        "report_event_group",
         "list_event_groups",
+        "list_replacements",
+        "list_templates",
+        "list_trades",
         "query_lake",
-        "report_latency",
-        "record_rates",
+        "read_calendar",
+        "read_template",
+        "record_bars",
+        "record_corporate_actions",
+        "record_derived_series",
+        "record_factors",
+        "record_filings",
+        "record_holdings",
+        "record_holdings_reports",
         "record_liveness",
+        "record_outcomes",
+        "record_prices",
+        "record_quotes",
+        "record_rates",
+        "record_rating_actions",
+        "record_reported_facts",
         "record_series",
         "record_statistics",
-        "record_derived_series",
+        "record_trades",
+        "report_event_group",
+        "report_latency",
+        "report_missing_instrument",
+        "report_missing_venue",
         "resolve_company",
-        "record_filings",
-        "record_reported_facts",
-        "record_holdings_reports",
-        "record_holdings",
-        "record_corporate_actions",
-        "record_rating_actions",
-        "record_factors",
+        "resolve_identifier",
+        "resolve_instrument",
+        "resolve_venue",
     )
 
-    resolve_identifier = _Acts.resolve_identifier
-    report_missing_instrument = _Acts.report_missing_instrument
-    resolve_instrument = _Acts.resolve_instrument
-    resolve_venue = _Acts.resolve_venue
-    report_missing_venue = _Acts.report_missing_venue
-    read_calendar = _Acts.read_calendar
     compute_date = _Acts.compute_date
-    list_replacements = _Acts.list_replacements
-    list_templates = _Acts.list_templates
-    read_template = _Acts.read_template
-    record_prices = _Acts.record_prices
-    record_bars = _Acts.record_bars
-    record_trades = _Acts.record_trades
-    record_quotes = _Acts.record_quotes
-    record_outcomes = _Acts.record_outcomes
-    list_trades = _Acts.list_trades
     decline_want = _Acts.decline_want
     list_datasets = _Acts.list_datasets
-    report_event_group = _Acts.report_event_group
     list_event_groups = _Acts.list_event_groups
+    list_replacements = _Acts.list_replacements
+    list_templates = _Acts.list_templates
+    list_trades = _Acts.list_trades
     query_lake = _Acts.query_lake
-    report_latency = _Acts.report_latency
-    record_rates = _Acts.record_rates
+    read_calendar = _Acts.read_calendar
+    read_template = _Acts.read_template
+    record_bars = _Acts.record_bars
+    record_corporate_actions = _Acts.record_corporate_actions
+    record_derived_series = _Acts.record_derived_series
+    record_factors = _Acts.record_factors
+    record_filings = _Acts.record_filings
+    record_holdings = _Acts.record_holdings
+    record_holdings_reports = _Acts.record_holdings_reports
     record_liveness = _Acts.record_liveness
+    record_outcomes = _Acts.record_outcomes
+    record_prices = _Acts.record_prices
+    record_quotes = _Acts.record_quotes
+    record_rates = _Acts.record_rates
+    record_rating_actions = _Acts.record_rating_actions
+    record_reported_facts = _Acts.record_reported_facts
     record_series = _Acts.record_series
     record_statistics = _Acts.record_statistics
-    record_derived_series = _Acts.record_derived_series
+    record_trades = _Acts.record_trades
+    report_event_group = _Acts.report_event_group
+    report_latency = _Acts.report_latency
+    report_missing_instrument = _Acts.report_missing_instrument
+    report_missing_venue = _Acts.report_missing_venue
     resolve_company = _Acts.resolve_company
-    record_filings = _Acts.record_filings
-    record_reported_facts = _Acts.record_reported_facts
-    record_holdings_reports = _Acts.record_holdings_reports
-    record_holdings = _Acts.record_holdings
-    record_corporate_actions = _Acts.record_corporate_actions
-    record_rating_actions = _Acts.record_rating_actions
-    record_factors = _Acts.record_factors
+    resolve_identifier = _Acts.resolve_identifier
+    resolve_instrument = _Acts.resolve_instrument
+    resolve_venue = _Acts.resolve_venue
 
-    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
-        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
-        record a person merged into the one that stays (W3.13); before it, a placeholder by its
-        INS- ID. Optional: heard only where a class overrides it."""
+    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
+        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
+        class overrides it."""
 
     @abstractmethod
     async def on_observations_wanted(self, heard: Heard[ops.ObservationsWantedEvent]) -> None:
         """W10.7: What the lake asks of the instance serving a dataset. Required: the data
         suite's `a-subject-declined` expects it heard."""
 
+    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
+        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
+        record a person merged into the one that stays (W3.13); before it, a placeholder by its
+        INS- ID. Optional: heard only where a class overrides it."""
+
     async def on_want_withdrawn(self, heard: Heard[ops.WantWithdrawnEvent]) -> None:
         """W10.7: A standing want no reader has asked within the dataset's cadence. Optional:
         heard only where a class overrides it."""
-
-    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
-        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
-        class overrides it."""

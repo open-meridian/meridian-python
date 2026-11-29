@@ -23,33 +23,32 @@ if TYPE_CHECKING:
 
 
 class Role(RoleBase):
-    """The operations role (the post-trade pipeline: matching, servicing, reconciliation, settlement): its acts on `self`, its events
-    as methods. Required events are abstract, so a class missing one is
-    refused when it is made, naming it; an optional event is heard only
-    where a class overrides it."""
+    """The post-trade pipeline. The operations role: its acts on `self`, its events as
+    methods. Required events are abstract, so a class missing one is refused when it is
+    made, naming it; an optional event is heard only where a class overrides it."""
 
     role: ClassVar[str] = "operations"
     #: Each event the role hears, by its row: the method it is handed to.
     EVENTS: ClassVar[Mapping[str, str]] = {
-        "StatementRecorded": "on_statement_recorded",
-        "CustodialPositionUpdated": "on_custodial_position_updated",
-        "ActivityRecorded": "on_activity_recorded",
-        "ActivityReResolved": "on_activity_re_resolved",
-        "SyncStatusRecorded": "on_sync_status_recorded",
-        "ReplaceMergedInstrument": "on_replace_merged_instrument",
-        "PositionChanged": "on_position_changed",
-        "BreakChanged": "on_break_changed",
-        "AccountFiguresRecorded": "on_account_figures_recorded",
         "AccountAttributeChanged": "on_account_attribute_changed",
-        "OrderUpdated": "on_order_updated",
-        "ExecutionRecorded": "on_execution_recorded",
-        "UnplacedFactRecorded": "on_unplaced_fact_recorded",
-        "BookingUpdated": "on_booking_updated",
+        "AccountFiguresRecorded": "on_account_figures_recorded",
+        "ActivityReResolved": "on_activity_re_resolved",
+        "ActivityRecorded": "on_activity_recorded",
         "AlertChanged": "on_alert_changed",
-        "OutcomesRecorded": "on_outcomes_recorded",
+        "BookingUpdated": "on_booking_updated",
+        "BreakChanged": "on_break_changed",
+        "CustodialPositionUpdated": "on_custodial_position_updated",
         "EventGroupChanged": "on_event_group_changed",
-        "LifecycleEventRecorded": "on_lifecycle_event_recorded",
+        "ExecutionRecorded": "on_execution_recorded",
         "FactorsRecorded": "on_factors_recorded",
+        "LifecycleEventRecorded": "on_lifecycle_event_recorded",
+        "OrderUpdated": "on_order_updated",
+        "OutcomesRecorded": "on_outcomes_recorded",
+        "PositionChanged": "on_position_changed",
+        "ReplaceMergedInstrument": "on_replace_merged_instrument",
+        "StatementRecorded": "on_statement_recorded",
+        "SyncStatusRecorded": "on_sync_status_recorded",
+        "UnplacedFactRecorded": "on_unplaced_fact_recorded",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
@@ -57,89 +56,93 @@ class Role(RoleBase):
     })
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
-        "list_custodial_positions",
-        "list_statements",
-        "list_activities",
-        "list_sync_statuses",
-        "resolve_instrument",
-        "record_opening_balance",
-        "record_break",
-        "record_account_figures",
-        "record_encumbrances",
-        "handle_break",
-        "resolve_break",
-        "close_breaks_as_cleared",
-        "list_positions",
-        "list_breaks",
-        "list_account_figures",
-        "list_account_attributes",
         "acknowledge_flag",
-        "list_orders",
-        "read_order_history",
-        "set_allocation_instruction",
-        "correct_booking",
-        "list_bookings",
-        "list_alerts",
-        "read_calendar",
+        "close_breaks_as_cleared",
         "compute_date",
-        "list_replacements",
-        "list_templates",
-        "read_template",
-        "list_source_priorities",
-        "list_prices",
-        "list_outcomes",
+        "correct_booking",
+        "handle_break",
+        "list_account_attributes",
+        "list_account_figures",
+        "list_activities",
+        "list_alerts",
+        "list_bookings",
+        "list_breaks",
+        "list_custodial_positions",
         "list_event_groups",
-        "query_lake",
         "list_execution_costs",
-        "release_lifecycle_event",
-        "list_lifecycle_events",
         "list_factors",
+        "list_lifecycle_events",
+        "list_orders",
+        "list_outcomes",
+        "list_positions",
+        "list_prices",
+        "list_replacements",
+        "list_source_priorities",
+        "list_statements",
+        "list_sync_statuses",
+        "list_templates",
+        "query_lake",
+        "read_calendar",
+        "read_order_history",
+        "read_template",
+        "record_account_figures",
+        "record_break",
+        "record_encumbrances",
+        "record_opening_balance",
+        "release_lifecycle_event",
+        "resolve_break",
+        "resolve_instrument",
+        "set_allocation_instruction",
     )
 
-    list_custodial_positions = _Acts.list_custodial_positions
-    list_statements = _Acts.list_statements
-    list_activities = _Acts.list_activities
-    list_sync_statuses = _Acts.list_sync_statuses
-    resolve_instrument = _Acts.resolve_instrument
-    record_opening_balance = _Acts.record_opening_balance
-    record_break = _Acts.record_break
-    record_account_figures = _Acts.record_account_figures
-    record_encumbrances = _Acts.record_encumbrances
-    handle_break = _Acts.handle_break
-    resolve_break = _Acts.resolve_break
-    close_breaks_as_cleared = _Acts.close_breaks_as_cleared
-    list_positions = _Acts.list_positions
-    list_breaks = _Acts.list_breaks
-    list_account_figures = _Acts.list_account_figures
-    list_account_attributes = _Acts.list_account_attributes
     acknowledge_flag = _Acts.acknowledge_flag
-    list_orders = _Acts.list_orders
-    read_order_history = _Acts.read_order_history
-    set_allocation_instruction = _Acts.set_allocation_instruction
-    correct_booking = _Acts.correct_booking
-    list_bookings = _Acts.list_bookings
-    list_alerts = _Acts.list_alerts
-    read_calendar = _Acts.read_calendar
+    close_breaks_as_cleared = _Acts.close_breaks_as_cleared
     compute_date = _Acts.compute_date
-    list_replacements = _Acts.list_replacements
-    list_templates = _Acts.list_templates
-    read_template = _Acts.read_template
-    list_source_priorities = _Acts.list_source_priorities
-    list_prices = _Acts.list_prices
-    list_outcomes = _Acts.list_outcomes
+    correct_booking = _Acts.correct_booking
+    handle_break = _Acts.handle_break
+    list_account_attributes = _Acts.list_account_attributes
+    list_account_figures = _Acts.list_account_figures
+    list_activities = _Acts.list_activities
+    list_alerts = _Acts.list_alerts
+    list_bookings = _Acts.list_bookings
+    list_breaks = _Acts.list_breaks
+    list_custodial_positions = _Acts.list_custodial_positions
     list_event_groups = _Acts.list_event_groups
-    query_lake = _Acts.query_lake
     list_execution_costs = _Acts.list_execution_costs
-    release_lifecycle_event = _Acts.release_lifecycle_event
-    list_lifecycle_events = _Acts.list_lifecycle_events
     list_factors = _Acts.list_factors
+    list_lifecycle_events = _Acts.list_lifecycle_events
+    list_orders = _Acts.list_orders
+    list_outcomes = _Acts.list_outcomes
+    list_positions = _Acts.list_positions
+    list_prices = _Acts.list_prices
+    list_replacements = _Acts.list_replacements
+    list_source_priorities = _Acts.list_source_priorities
+    list_statements = _Acts.list_statements
+    list_sync_statuses = _Acts.list_sync_statuses
+    list_templates = _Acts.list_templates
+    query_lake = _Acts.query_lake
+    read_calendar = _Acts.read_calendar
+    read_order_history = _Acts.read_order_history
+    read_template = _Acts.read_template
+    record_account_figures = _Acts.record_account_figures
+    record_break = _Acts.record_break
+    record_encumbrances = _Acts.record_encumbrances
+    record_opening_balance = _Acts.record_opening_balance
+    release_lifecycle_event = _Acts.release_lifecycle_event
+    resolve_break = _Acts.resolve_break
+    resolve_instrument = _Acts.resolve_instrument
+    set_allocation_instruction = _Acts.set_allocation_instruction
 
-    async def on_statement_recorded(self, heard: Heard[ops.StatementRecordedEvent]) -> None:
-        """W2.5: A statement is complete. Optional: heard only where a class overrides it."""
+    async def on_account_attribute_changed(self, heard: Heard[ops.AccountAttributeChangedEvent]) -> None:
+        """W9.8: AccountAttributeChanged. Optional: heard only where a class overrides it."""
 
-    async def on_custodial_position_updated(self, heard: Heard[ops.CustodialPositionUpdatedEvent]) -> None:
-        """W2.6: A custodial position that changed, and the statement that changed it. Optional:
-        heard only where a class overrides it."""
+    async def on_account_figures_recorded(self, heard: Heard[ops.AccountFiguresRecordedEvent]) -> None:
+        """W9.8: AccountFiguresRecorded. Optional: heard only where a class overrides it."""
+
+    async def on_activity_re_resolved(self, heard: Heard[ops.ActivityReResolvedEvent]) -> None:
+        """W2.16: An activity was re-resolved (W2.16): the re-resolution whole, so a
+        reconciliation whose break waited on an unresolved code re-runs its candidate causes
+        without a second read. Optional: heard only where a class overrides it."""
 
     @abstractmethod
     async def on_activity_recorded(self, heard: Heard[ops.ActivityRecordedEvent]) -> None:
@@ -147,10 +150,55 @@ class Role(RoleBase):
         waiting on a cause re-runs its candidates without a second read. Required: the
         operations suite's `activity-heard-after-the-break` expects it heard."""
 
-    async def on_activity_re_resolved(self, heard: Heard[ops.ActivityReResolvedEvent]) -> None:
-        """W2.16: An activity was re-resolved (W2.16): the re-resolution whole, so a
-        reconciliation whose break waited on an unresolved code re-runs its candidate causes
-        without a second read. Optional: heard only where a class overrides it."""
+    async def on_alert_changed(self, heard: Heard[ops.AlertChangedEvent]) -> None:
+        """W11.35: W11.35: to `compliance`, `reporting`, `oms` and `operations` within scope.
+        Optional: heard only where a class overrides it."""
+
+    async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
+        """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
+        within scope, by the account the booking is in. Optional: heard only where a class
+        overrides it."""
+
+    async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
+        """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
+
+    async def on_custodial_position_updated(self, heard: Heard[ops.CustodialPositionUpdatedEvent]) -> None:
+        """W2.6: A custodial position that changed, and the statement that changed it. Optional:
+        heard only where a class overrides it."""
+
+    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
+        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
+        class overrides it."""
+
+    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
+        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
+        where a class overrides it."""
+
+    async def on_factors_recorded(self, heard: Heard[ops.FactorsRecordedEvent]) -> None:
+        """W10.5: Contract v29 (W10.5): FactorsRecorded's event, unconflated. Optional: heard
+        only where a class overrides it."""
+
+    async def on_lifecycle_event_recorded(self, heard: Heard[ops.LifecycleEventRecordedEvent]) -> None:
+        """W9.19: Contract v28 (W9.19): LifecycleEventRecorded's event. Optional: heard only
+        where a class overrides it."""
+
+    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
+        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
+
+    async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
+        """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).
+        Optional: heard only where a class overrides it."""
+
+    async def on_position_changed(self, heard: Heard[ops.PositionChangedEvent]) -> None:
+        """W9.8: PositionChanged. Optional: heard only where a class overrides it."""
+
+    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
+        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
+        record a person merged into the one that stays (W3.13); before it, a placeholder by its
+        INS- ID. Optional: heard only where a class overrides it."""
+
+    async def on_statement_recorded(self, heard: Heard[ops.StatementRecordedEvent]) -> None:
+        """W2.5: A statement is complete. Optional: heard only where a class overrides it."""
 
     async def on_sync_status_recorded(self, heard: Heard[ops.SyncStatusRecordedEvent]) -> None:
         """W2.13: A sync status was recorded (W2.13): the street heard a custody plugin's sync
@@ -158,54 +206,5 @@ class Role(RoleBase):
         in again apart from data that is merely old. Optional: heard only where a class
         overrides it."""
 
-    async def on_replace_merged_instrument(self, heard: Heard[ops.InstrumentReplacedEvent]) -> None:
-        """W3.8: A deployment's record was replaced by another (W3.8): from contract v10, a
-        record a person merged into the one that stays (W3.13); before it, a placeholder by its
-        INS- ID. Optional: heard only where a class overrides it."""
-
-    async def on_position_changed(self, heard: Heard[ops.PositionChangedEvent]) -> None:
-        """W9.8: PositionChanged. Optional: heard only where a class overrides it."""
-
-    async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
-        """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
-
-    async def on_account_figures_recorded(self, heard: Heard[ops.AccountFiguresRecordedEvent]) -> None:
-        """W9.8: AccountFiguresRecorded. Optional: heard only where a class overrides it."""
-
-    async def on_account_attribute_changed(self, heard: Heard[ops.AccountAttributeChangedEvent]) -> None:
-        """W9.8: AccountAttributeChanged. Optional: heard only where a class overrides it."""
-
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
-
-    async def on_execution_recorded(self, heard: Heard[ops.ExecutionRecordedEvent]) -> None:
-        """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
-        where a class overrides it."""
-
     async def on_unplaced_fact_recorded(self, heard: Heard[ops.UnplacedFactRecordedEvent]) -> None:
         """W11.13: UnplacedFactRecorded. Optional: heard only where a class overrides it."""
-
-    async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
-        """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
-        within scope, by the account the booking is in. Optional: heard only where a class
-        overrides it."""
-
-    async def on_alert_changed(self, heard: Heard[ops.AlertChangedEvent]) -> None:
-        """W11.35: W11.35: to `compliance`, `reporting`, `oms` and `operations` within scope.
-        Optional: heard only where a class overrides it."""
-
-    async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
-        """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).
-        Optional: heard only where a class overrides it."""
-
-    async def on_event_group_changed(self, heard: Heard[ops.EventGroup]) -> None:
-        """W3.30: An event's group of contracts, at a version. Optional: heard only where a
-        class overrides it."""
-
-    async def on_lifecycle_event_recorded(self, heard: Heard[ops.LifecycleEventRecordedEvent]) -> None:
-        """W9.19: Contract v28 (W9.19): LifecycleEventRecorded's event. Optional: heard only
-        where a class overrides it."""
-
-    async def on_factors_recorded(self, heard: Heard[ops.FactorsRecordedEvent]) -> None:
-        """W10.5: Contract v29 (W10.5): FactorsRecorded's event, unconflated. Optional: heard
-        only where a class overrides it."""
