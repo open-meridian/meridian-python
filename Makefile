@@ -182,7 +182,7 @@ contract-diff:
 # ReportChargeRequest.idempotency_key, and the boundaries' rows for items 82
 # and 91; its PR open, before it lands), its gen/ and boundaries/ vendored here
 # byte for byte.
-SCHEMA_REV := 9f396f9f043fcf69d41685de9b3aaf23df14b5f9
+SCHEMA_REV := 1768e4269667b76a8809f0768ab7f0db65741f80
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
