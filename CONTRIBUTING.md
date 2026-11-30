@@ -47,8 +47,9 @@ reduction lowers it.
 - **Generated files are generated.** A file written by a generator carries
   its header and is regenerated and compared in the gate, so a hand edit
   fails. Here that is the wire bindings, bounds and the contract's JSON,
-  copied from meridian-schema at one revision (`make check-vendored`), and
-  the interims register (`make check-interims`).
+  copied from meridian-schema at one revision, with the typed operations
+  generated from its contract bundle there (`make check-contract`); and the
+  interims register (`make check-interims`).
 - **Interims name their end.** A stop-gap carries a marker,
   `INTERIM(vNN): reason`, naming the version it ends in and why it exists.
   The register `tools/interims.tsv` is generated from the markers. The

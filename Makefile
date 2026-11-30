@@ -10,7 +10,7 @@ unexport GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
          GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 
 .PHONY: help check-structure check-structure-selftest check-interims check-pins check-licences check-size check-baselines ci-local ci-remote ci-local-deep ci-stage pre-push pre-push-run install-hooks ci-mirror-check contract-diff \
-        build package test lint conformance fmt vendor-schema check-vendored \
+        build package test lint conformance fmt vendor-schema check-vendored check-contract \
         base-image check-scaffold check-migrations oracle-live oracle-regenerate
 
 help:
@@ -23,7 +23,8 @@ help:
 	@echo "  make base-image     the plugin base image, plugin-python, from that wheel"
 	@echo "  make check-scaffold the template and each role's, built on that base, holding only themselves"
 	@echo "  make check-migrations each recorded migration's plugin, migrated, passes plugin check"
-	@echo "  make vendor-schema  move the bundled wire bindings to SCHEMA_REV"
+	@echo "  make vendor-schema  move the bundled wire bindings to SCHEMA_REV and regenerate the typed operations there"
+	@echo "  make check-contract fail if those differ from SCHEMA_REV, or SCHEMA_VERSION from its contract number"
 	@echo "  make test           run the unit tests"
 	@echo "  make conformance    check this SDK against the contract's pinned bytes"
 	@echo "  make lint           ruff and mypy, warnings denied"
@@ -51,7 +52,7 @@ ci-local: ci-remote conformance
 # pre-push hook runs conformance whenever the package or the suite changed
 # (PRE_PUSH_MAP), so it passes before any such push from a workspace. The uncovered case is a commit made through GitHub's web interface,
 # which nothing in this repo can check and design's next run will.
-ci-remote: contract-diff ci-mirror-check check-structure check-vendored build package check-scaffold test \
+ci-remote: contract-diff ci-mirror-check check-structure check-contract build package check-scaffold test \
            check-migrations lint
 	@echo
 	@echo "ci-remote: GREEN (conformance not included; see this target's comment)"
@@ -75,7 +76,8 @@ ci-stage:
 #
 #   python       build and test: the package imports, and its unit tests and
 #                the templates' pass
-#   vendored     check-vendored: the wire bindings are the schema's
+#   vendored     check-contract: the wire bindings and typed operations are
+#                the schema's at its pin, and its contract number ours
 #   package      package: the wheel installs alone
 #   scaffold     check-scaffold: the base image and each role's template
 #   migrations   check-migrations: each recorded migration passes plugin check
@@ -101,6 +103,10 @@ PRE_PUSH_MAP := \
 	src/meridian/fields.json=vendored \
 	src/meridian/transitions.json=vendored \
 	src/meridian/behaviours.json=vendored \
+	src/meridian/operations.py=vendored \
+	src/meridian/roles/_generated/*=vendored \
+	src/meridian/client.py=vendored \
+	tools/check_contract.py=vendored \
 	pyproject.toml=python,package,scaffold,conformance \
 	Dockerfile.python=python,package,scaffold,migrations,conformance \
 	README.md=package LICENSE=package NOTICE=package \
@@ -121,7 +127,7 @@ pre-push-run: $(addprefix pre-push-,$(PRE_PUSH_STAGES))
 
 pre-push-checks: contract-diff ci-mirror-check check-structure lint
 pre-push-python: build test
-pre-push-vendored: check-vendored
+pre-push-vendored: check-contract
 pre-push-package: package
 pre-push-scaffold: check-scaffold
 pre-push-migrations: check-migrations
@@ -132,9 +138,9 @@ ci-mirror-check:
 
 # The code-structure rules (CONTRIBUTING.md, "Code structure"; adopted
 # 2026-11-20), each red on a planted violation (`make check-structure-selftest`):
-#   S3  generated is generated: check-vendored (the wire bindings, bounds and
-#       the contract's JSON are meridian-schema's at SCHEMA_REV) and
-#       check-interims (the register is the markers').
+#   S3  generated is generated: check-contract (the wire bindings, bounds,
+#       the contract's JSON and the typed operations are meridian-schema's at
+#       SCHEMA_REV) and check-interims (the register is the markers').
 #   S4  check-interims: INTERIM(vNN): reason, none due at roadmap_version.
 #   S5  check-pins: pyproject and the workflows pin other repositories by a
 #       release or a full SHA; exceptions listed with their marker.
@@ -174,8 +180,17 @@ contract-diff:
 # The wire bindings this package ships as `meridian.v1`: the schema's generated
 # Python at one revision, copied into src/ and committed, so the package on
 # PyPI depends on nothing by URL (PyPI refuses that) and a plugin installs one
-# thing. `make vendor-schema` moves the copy to SCHEMA_REV; `check-vendored`
-# fails when the two disagree, as core's check-codegen does for its bindings.
+# thing. With them, the typed operations (src/meridian/operations.py and the
+# role bases in src/meridian/roles/_generated/), which meridian-schema's
+# codegen/typed_operations.py generates from the contract bundle (contract/)
+# and boundaries/ at the same revision, in the pinned image Dockerfile.python's
+# typed-operations stage builds with that fetch as its context. No copy of
+# contract/ is kept here: the fetch at the full-SHA pin stands in for one.
+# `make vendor-schema` moves both to SCHEMA_REV; `check-vendored` fails when
+# either differs, naming the file, as core's check-codegen does for its
+# bindings, and when SCHEMA_VERSION is not the bundle's contract number
+# (tools/check_contract.py); `check-contract` runs that script's self-test
+# first.
 # meridian-schema c30d at 89b61ef (contract 30, step 3d checkpoint 5: items
 # 32 and 30 -- MessageMeta.shard and .shard_epoch, REFUSAL_REASON_SHARD_FENCED,
 # RegisterReply.shard and .shards and the shared storage's rows -- PO 74,
@@ -190,13 +205,22 @@ define fetch_schema
 	rm -rf $(SCRATCH) && git init -q $(SCRATCH) \
 	&& git -C $(SCRATCH) fetch -q --depth 1 $(SCHEMA_REPO) $(SCHEMA_REV) \
 	&& git -C $(SCRATCH) checkout -q FETCH_HEAD -- gen/python/meridian/v1 gen/python/meridian/plugin \
-		gen/python/meridian/bounds.py boundaries/suites.json boundaries/fields.json \
-		boundaries/transitions.json boundaries/behaviours.json
+		gen/python/meridian/bounds.py boundaries contract codegen/typed_operations.py
+endef
+
+# The generator's SDK output, written into the fetch under src/meridian/: it
+# runs in the image, and its files come back as a tar on stdout.
+define generate_typed
+	set -o pipefail; \
+	image=$$($(DOCKER) build -q -f Dockerfile.python --target typed-operations $(SCRATCH)) \
+	&& docker run --rm "$$image" sh -c 'python codegen/typed_operations.py --sdk /tmp/out >/dev/null \
+		&& tar -C /tmp/out -cf - src' | tar -C $(SCRATCH) -xf -
 endef
 
 vendor-schema:
 	@$(fetch_schema)
-	@rm -rf src/meridian/v1 src/meridian/plugin \
+	@$(generate_typed) || { echo "vendor-schema: the typed operations did not generate" >&2; exit 1; }
+	@rm -rf src/meridian/v1 src/meridian/plugin src/meridian/roles/_generated \
 		&& cp -R $(SCRATCH)/gen/python/meridian/v1 src/meridian/v1 \
 		&& cp -R $(SCRATCH)/gen/python/meridian/plugin src/meridian/plugin \
 		&& cp $(SCRATCH)/gen/python/meridian/bounds.py src/meridian/bounds.py \
@@ -204,22 +228,19 @@ vendor-schema:
 		&& cp $(SCRATCH)/boundaries/fields.json src/meridian/fields.json \
 		&& cp $(SCRATCH)/boundaries/transitions.json src/meridian/transitions.json \
 		&& cp $(SCRATCH)/boundaries/behaviours.json src/meridian/behaviours.json \
+		&& cp $(SCRATCH)/src/meridian/operations.py src/meridian/operations.py \
+		&& cp -R $(SCRATCH)/src/meridian/roles/_generated src/meridian/roles/_generated \
 		&& rm -rf $(SCRATCH)
-	@echo "vendor-schema: src/meridian/v1, src/meridian/plugin, src/meridian/bounds.py, the role suites, the data dictionary, the order's transitions and the behaviour cases are meridian-schema at $(SCHEMA_REV)"
+	@echo "vendor-schema: src/meridian/v1, src/meridian/plugin, src/meridian/bounds.py, the role suites, the data dictionary, the order's transitions and the behaviour cases are meridian-schema at $(SCHEMA_REV), and the typed operations are generated from its contract bundle"
 
 check-vendored:
 	@$(fetch_schema) || { echo "check-vendored: could not fetch meridian-schema at $(SCHEMA_REV)" >&2; rm -rf $(SCRATCH); exit 1; }
-	@if diff -r -x __pycache__ $(SCRATCH)/gen/python/meridian/v1 src/meridian/v1 >/dev/null \
-		&& diff -r -x __pycache__ $(SCRATCH)/gen/python/meridian/plugin src/meridian/plugin >/dev/null \
-		&& diff $(SCRATCH)/gen/python/meridian/bounds.py src/meridian/bounds.py >/dev/null \
-		&& diff $(SCRATCH)/boundaries/suites.json src/meridian/suites.json >/dev/null \
-		&& diff $(SCRATCH)/boundaries/fields.json src/meridian/fields.json >/dev/null \
-		&& diff $(SCRATCH)/boundaries/transitions.json src/meridian/transitions.json >/dev/null \
-		&& diff $(SCRATCH)/boundaries/behaviours.json src/meridian/behaviours.json >/dev/null; then \
-		rm -rf $(SCRATCH); echo "check-vendored OK: meridian.v1, meridian.plugin.v1, meridian.bounds, the role suites, the data dictionary, the order's transitions and the behaviour cases are meridian-schema at $(SCHEMA_REV)"; \
-	else \
-		rm -rf $(SCRATCH); echo "check-vendored FAILED: src/meridian/v1 is not meridian-schema at $(SCHEMA_REV). Run 'make vendor-schema'." >&2; exit 1; \
-	fi
+	@$(generate_typed) || { echo "check-vendored: the typed operations did not generate from meridian-schema at $(SCHEMA_REV)" >&2; rm -rf $(SCRATCH); exit 1; }
+	@$(PY) tools/check_contract.py --schema $(SCRATCH); status=$$?; rm -rf $(SCRATCH); exit $$status
+
+check-contract:
+	@$(PY) tools/check_contract.py --self-test
+	@$(MAKE) --no-print-directory check-vendored
 
 PY_VERSION := 3.12
 DOCKER := DOCKER_BUILDKIT=1 docker
