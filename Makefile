@@ -191,13 +191,10 @@ contract-diff:
 # bindings, and when SCHEMA_VERSION is not the bundle's contract number
 # (tools/check_contract.py); `check-contract` runs that script's self-test
 # first.
-# meridian-schema c30d at 89b61ef (contract 30, step 3d checkpoint 5: items
-# 32 and 30 -- MessageMeta.shard and .shard_epoch, REFUSAL_REASON_SHARD_FENCED,
-# RegisterReply.shard and .shards and the shared storage's rows -- PO 74,
-# ReportChargeRequest.idempotency_key, and the boundaries' rows for items 82
-# and 91; its PR open, before it lands), its gen/ and boundaries/ vendored here
-# byte for byte.
-SCHEMA_REV := eee8982a5151dcde953cbb1a7adba0092bdc7600
+# On this branch: meridian-schema's contract-31 at ead90a0 (candidate 31.0),
+# before it lands, its gen/ and boundaries/ vendored here byte for byte, the
+# bindings only; main's pin moves at G9.
+SCHEMA_REV := ead90a0fae742bcaf4a5940dec08589a2b3b3935
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
@@ -250,10 +247,9 @@ DESIGN ?= ../meridian-design
 # pinned here by commit as the schema is pinned in pyproject.toml. Core's own
 # interop gate overrides this with its working tree, so a change to both lands
 # without either waiting on the other's push.
-# Core's contract 30 protos, its c30d branch at 5aa7031 (step 3d checkpoint 5,
-# with PO 74's keyed charge; schema 89b61ef), before it lands; journal.proto
-# moved from there into meridian-schema.
-CORE_REV   := 51b2fac33681d6eb30300ef9272f9533ec8a5f84
+# On this branch: core's contract 31 protos, its contract-31 branch at
+# 9fd5e3fa (#179's merge), before it lands; main's pin moves at G9.
+CORE_REV   := 9fd5e3fa4dc4c96845ced6d0fb9490519b33cf71
 CORE_PROTO ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):proto
 # And meridian-schema's, which core's import, at the revision vendored here.
 SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):proto

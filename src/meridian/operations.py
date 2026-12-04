@@ -3282,6 +3282,7 @@ class Operations:
         order_id: str | None = None,
         new_order: ops.NewOrderFromExecutions | None = None,
         note: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.AcceptExecutionResult:
         """W11.23: W11.23 (contract v23). By the `ems`, for a person or its service account: (stable)."""
@@ -3289,6 +3290,7 @@ class Operations:
             execution_ids=list(execution_ids),
             **_arm("matched_order", order_id=order_id, new_order=new_order),
             note=note,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().AcceptExecution, params)
@@ -3298,12 +3300,14 @@ class Operations:
         *,
         alert_id: str = "",
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.AcknowledgeAlertResult:
         """W11.34: W11.34: an alert acknowledged, for a person, with a reason (preview)."""
         params = ops.AcknowledgeAlertParams(
             alert_id=alert_id,
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().AcknowledgeAlert, params)
@@ -3351,6 +3355,7 @@ class Operations:
         execution_ids: Sequence[str] = (),
         allocations: Sequence[Allocation] = (),
         hand_off: bool = False,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.BookOrderResult:
         """W11.27: W11.27: book an explicit list of executions on one order (preview)."""
@@ -3359,6 +3364,7 @@ class Operations:
             execution_ids=list(execution_ids),
             allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
             hand_off=hand_off,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().BookOrder, params)
@@ -3409,6 +3415,7 @@ class Operations:
         allocations: Sequence[Allocation] = (),
         effective_date: date | str = "",
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.CorrectBookingResult:
         """W11.29: W11.29: cancel a booking before its hand-off, or replace its allocations (preview)."""
@@ -3418,6 +3425,7 @@ class Operations:
             allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
             effective_date=_date(effective_date, "effective_date"),
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().CorrectBooking, params)
@@ -3511,6 +3519,7 @@ class Operations:
         execution_ids: Sequence[str] = (),
         reason: ops.DkReason | str | None = None,
         text: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.DontKnowExecutionResult:
         """W11.24: W11.24 (contract v23). By the `ems`, for a person or its service account: (stable)."""
@@ -3518,6 +3527,7 @@ class Operations:
             execution_ids=list(execution_ids),
             reason=_enum(ops.DkReason, reason, "reason"),
             text=text,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().DontKnowExecution, params)
@@ -3527,12 +3537,14 @@ class Operations:
         *,
         booking_id: str = "",
         close: bool = False,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.HandOffBookingResult:
         """W11.28: W11.28: hand a booked or held booking off to `operations`, or close a (preview)."""
         params = ops.HandOffBookingParams(
             booking_id=booking_id,
             close=close,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().HandOffBooking, params)
@@ -4487,11 +4499,13 @@ class Operations:
         self: _Acting,
         *,
         events: Sequence[LifecycleEvent] = (),
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ProposeLifecycleEventsResult:
         """W9.17: Contract v28 (W9.17): ProposeLifecycleEvents's request (preview)."""
         params = ops.ProposeLifecycleEventsParams(
             events=[_lifecycle_event(each, f"events[{i}]") for i, each in enumerate(events)],
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ProposeLifecycleEvents, params)
@@ -4629,6 +4643,7 @@ class Operations:
         kind: ops.AlertKind | str | None = None,
         reason: str = "",
         subject: AlertSubject | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.RaiseAlertResult:
         """W11.34: W11.34: `compliance`'s own alert (preview)."""
@@ -4637,6 +4652,7 @@ class Operations:
             kind=_enum(ops.AlertKind, kind, "kind"),
             reason=reason,
             subject=None if subject is None else _alert_subject(subject, "subject"),
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RaiseAlert, params)
@@ -5370,11 +5386,13 @@ class Operations:
         self: _Acting,
         *,
         sleeve_cross: SleeveCross | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.RecordSleeveCrossResult:
         """W11.33: W11.33: a cross between two sleeves of one account, the `oms`'s (preview)."""
         params = ops.RecordSleeveCrossParams(
             sleeve_cross=None if sleeve_cross is None else _sleeve_cross(sleeve_cross, "sleeve_cross"),
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RecordSleeveCross, params)
@@ -5416,12 +5434,14 @@ class Operations:
         *,
         event_id: str = "",
         note: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReleaseLifecycleEventResult:
         """W9.18: Contract v28 (W9.18): ReleaseLifecycleEvent's request (preview)."""
         params = ops.ReleaseLifecycleEventParams(
             event_id=event_id,
             note=note,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReleaseLifecycleEvent, params)
@@ -5554,6 +5574,8 @@ class Operations:
         portfolio_trade: bool = False,
         special_price_reason: str = "",
         treasury_trade_modifier: ops.TreasuryTradeModifier | str | None = None,
+        execution_id_source: ops.ExecutionIdSource | str | None = None,
+        package_venue_execution_id: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportExecutionResult:
         """W11.11: W11.11. A fact by a connectivity plugin; or, for a person, a manual or (stable)."""
@@ -5614,6 +5636,8 @@ class Operations:
             portfolio_trade=portfolio_trade,
             special_price_reason=special_price_reason,
             treasury_trade_modifier=_enum(ops.TreasuryTradeModifier, treasury_trade_modifier, "treasury_trade_modifier"),
+            execution_id_source=_enum(ops.ExecutionIdSource, execution_id_source, "execution_id_source"),
+            package_venue_execution_id=package_venue_execution_id,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportExecution, params)
@@ -5638,6 +5662,7 @@ class Operations:
         prime_reference: str = "",
         reason: str = "",
         raw_record: ops.RawRecordRef | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportGiveUpResult:
         """W11.32: W11.32: a prime's answer to a give-up, from `connectivity` or (preview)."""
@@ -5648,6 +5673,7 @@ class Operations:
             prime_reference=prime_reference,
             reason=reason,
             raw_record=raw_record,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportGiveUp, params)
@@ -5724,6 +5750,9 @@ class Operations:
         quantity: Decimal | int | None = None,
         limit_price: Money | None = None,
         raw_record: ops.RawRecordRef | None = None,
+        change_request_id: str = "",
+        venue_client_order_id: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportPlacementResult:
         """W11.10: W11.10. A fact, each with the raw record it was converted from (stable)."""
@@ -5741,6 +5770,9 @@ class Operations:
             quantity=None if quantity is None else _decimal(quantity, "quantity"),
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
             raw_record=raw_record,
+            change_request_id=change_request_id,
+            venue_client_order_id=venue_client_order_id,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportPlacement, params)
@@ -6017,6 +6049,7 @@ class Operations:
         order_id: str = "",
         allocation_instruction: AllocationInstruction | None = None,
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.SetAllocationInstructionResult:
         """W11.26: W11.26: an order's allocation instruction amended, with a reason; (preview)."""
@@ -6024,6 +6057,7 @@ class Operations:
             order_id=order_id,
             allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().SetAllocationInstruction, params)

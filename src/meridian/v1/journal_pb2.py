@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19meridian/v1/journal.proto\x12\x0bmeridian.v1\"L\n\nJournalRef\x12\x11\n\tpartition\x18\x01 \x01(\t\x12\x10\n\x08sequence\x18\x02 \x01(\x04\x12\x19\n\x11previous_sequence\x18\x03 \x01(\x04\"\x85\x01\n\x0b\x43hangeCause\x12\x13\n\x0binstance_id\x18\x01 \x01(\t\x12\x1a\n\x12\x61\x63ting_for_subject\x18\x02 \x01(\t\x12\x16\n\x0e\x63orrelation_id\x18\x03 \x01(\t\x12\x14\n\x0c\x63\x61usation_id\x18\x04 \x01(\t\x12\x17\n\x0f\x63ommitted_at_ns\x18\x05 \x01(\x03\"?\n\tWatermark\x12\x32\n\npartitions\x18\x01 \x03(\x0b\x32\x1e.meridian.v1.PartitionSequence\"8\n\x11PartitionSequence\x12\x11\n\tpartition\x18\x01 \x01(\t\x12\x10\n\x08sequence\x18\x02 \x01(\x04\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19meridian/v1/journal.proto\x12\x0bmeridian.v1\"L\n\nJournalRef\x12\x11\n\tpartition\x18\x01 \x01(\t\x12\x10\n\x08sequence\x18\x02 \x01(\x04\x12\x19\n\x11previous_sequence\x18\x03 \x01(\x04\"\x85\x01\n\x0b\x43hangeCause\x12\x13\n\x0binstance_id\x18\x01 \x01(\t\x12\x1a\n\x12\x61\x63ting_for_subject\x18\x02 \x01(\t\x12\x16\n\x0e\x63orrelation_id\x18\x03 \x01(\t\x12\x14\n\x0c\x63\x61usation_id\x18\x04 \x01(\t\x12\x17\n\x0f\x63ommitted_at_ns\x18\x05 \x01(\x03\"?\n\tWatermark\x12\x32\n\npartitions\x18\x01 \x03(\x0b\x32\x1e.meridian.v1.PartitionSequence\"[\n\x11PartitionSequence\x12\x11\n\tpartition\x18\x01 \x01(\t\x12\x10\n\x08sequence\x18\x02 \x01(\x04\x12\x12\n\ngeneration\x18\x03 \x01(\r\x12\r\n\x05\x65poch\x18\x04 \x01(\x04\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -38,5 +38,5 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_WATERMARK']._serialized_start=256
   _globals['_WATERMARK']._serialized_end=319
   _globals['_PARTITIONSEQUENCE']._serialized_start=321
-  _globals['_PARTITIONSEQUENCE']._serialized_end=377
+  _globals['_PARTITIONSEQUENCE']._serialized_end=412
 # @@protoc_insertion_point(module_scope)

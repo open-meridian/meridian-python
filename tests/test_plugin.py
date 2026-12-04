@@ -138,8 +138,8 @@ async def test_the_sdk_declares_the_contract_it_was_built_for(
     await plugin.leave()
 
     (sent,) = service.registered
-    assert meridian.SCHEMA_VERSION == "v30"
-    assert sent.schema_version == "v30"
+    assert meridian.SCHEMA_VERSION == "v31"
+    assert sent.schema_version == "v31"
 
 
 async def test_identity_and_grants_come_back(sidecar: tuple[FakeSidecar, str]) -> None:

@@ -137,8 +137,8 @@ if TYPE_CHECKING:
 #: recovery, a version's most shards, an event contract's stated terms and
 #: the source priorities read -- and a newer sidecar still admits it.
 #: Raised with every contract revision that adds something a plugin can
-#: depend on (CONTRACT_CURRENT 30).
-SCHEMA_VERSION = "v30"
+#: depend on (CONTRACT_CURRENT 31).
+SCHEMA_VERSION = "v31"
 
 #: The most a refusal for load is waited out in all, for an act or a read
 #: with no deadline of its own (SDK 0.36.0): past it the refusal is raised.

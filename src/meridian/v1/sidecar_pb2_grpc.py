@@ -94,6 +94,36 @@ class SidecarServiceStub(object):
                 request_serializer=meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountRequest.SerializeToString,
                 response_deserializer=meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountReply.FromString,
                 _registered_method=True)
+        self.ReadKeptState = channel.unary_unary(
+                '/meridian.v1.SidecarService/ReadKeptState',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateReply.FromString,
+                _registered_method=True)
+        self.WriteKeptState = channel.unary_unary(
+                '/meridian.v1.SidecarService/WriteKeptState',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateReply.FromString,
+                _registered_method=True)
+        self.DeleteKeptState = channel.unary_unary(
+                '/meridian.v1.SidecarService/DeleteKeptState',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateReply.FromString,
+                _registered_method=True)
+        self.ListKeptState = channel.unary_unary(
+                '/meridian.v1.SidecarService/ListKeptState',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.ListKeptStateRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.ListKeptStateReply.FromString,
+                _registered_method=True)
+        self.Now = channel.unary_unary(
+                '/meridian.v1.SidecarService/Now',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.NowRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.NowReply.FromString,
+                _registered_method=True)
+        self.IssueAgentToken = channel.unary_unary(
+                '/meridian.v1.SidecarService/IssueAgentToken',
+                request_serializer=meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenRequest.SerializeToString,
+                response_deserializer=meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenReply.FromString,
+                _registered_method=True)
 
 
 class SidecarServiceServicer(object):
@@ -204,6 +234,50 @@ class SidecarServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ReadKeptState(self, request, context):
+        """The kept-state group: a value the plugin keeps under a
+        name for its shard, in the deployment, across its restarts. Each write
+        is compared with the version the plugin last read.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def WriteKeptState(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteKeptState(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListKeptState(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Now(self, request, context):
+        """The time group: the time as the sidecar's clock reads it,
+        the recorded one in replay.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def IssueAgentToken(self, request, context):
+        """An access token for the deployment's MCP endpoint, for the
+        agent the plugin's version declares, acting for the person whose page
+        request this call carries in its `meridian-caller` metadata.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_SidecarServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -266,6 +340,36 @@ def add_SidecarServiceServicer_to_server(servicer, server):
                     servicer.CallAsServiceAccount,
                     request_deserializer=meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountRequest.FromString,
                     response_serializer=meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountReply.SerializeToString,
+            ),
+            'ReadKeptState': grpc.unary_unary_rpc_method_handler(
+                    servicer.ReadKeptState,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateReply.SerializeToString,
+            ),
+            'WriteKeptState': grpc.unary_unary_rpc_method_handler(
+                    servicer.WriteKeptState,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateReply.SerializeToString,
+            ),
+            'DeleteKeptState': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteKeptState,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateReply.SerializeToString,
+            ),
+            'ListKeptState': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListKeptState,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.ListKeptStateRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.ListKeptStateReply.SerializeToString,
+            ),
+            'Now': grpc.unary_unary_rpc_method_handler(
+                    servicer.Now,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.NowRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.NowReply.SerializeToString,
+            ),
+            'IssueAgentToken': grpc.unary_unary_rpc_method_handler(
+                    servicer.IssueAgentToken,
+                    request_deserializer=meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenRequest.FromString,
+                    response_serializer=meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenReply.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -592,6 +696,168 @@ class SidecarService(object):
             '/meridian.v1.SidecarService/CallAsServiceAccount',
             meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountRequest.SerializeToString,
             meridian_dot_v1_dot_sidecar__pb2.CallAsServiceAccountReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ReadKeptState(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/ReadKeptState',
+            meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.ReadKeptStateReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def WriteKeptState(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/WriteKeptState',
+            meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.WriteKeptStateReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteKeptState(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/DeleteKeptState',
+            meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.DeleteKeptStateReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListKeptState(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/ListKeptState',
+            meridian_dot_v1_dot_sidecar__pb2.ListKeptStateRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.ListKeptStateReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Now(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/Now',
+            meridian_dot_v1_dot_sidecar__pb2.NowRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.NowReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def IssueAgentToken(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.v1.SidecarService/IssueAgentToken',
+            meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenRequest.SerializeToString,
+            meridian_dot_v1_dot_sidecar__pb2.IssueAgentTokenReply.FromString,
             options,
             channel_credentials,
             insecure,

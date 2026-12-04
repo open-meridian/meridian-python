@@ -1173,6 +1173,12 @@ CREATE_PLUGIN_REQUEST_SHARDS_RANGE = Range(least=0, most=64, capped=False)
 """meridian.v1.CreatePluginRequest.shards: tells the launcher the shards an
 instance was launched with (W8.3; approved 2026-11-15)"""
 
+EGRESS_HOST_HOST_LENGTH = Length(least=1, most=253)
+"""meridian.v1.EgressHost.host: names one outside host"""
+
+EGRESS_HOST_PURPOSE_LENGTH = Length(least=1, most=200)
+"""meridian.v1.EgressHost.purpose: says what is sent to the host and why"""
+
 RECORD_HOLDINGS_STATEMENT_REQUEST_PROVENANCE_COUNT = Count(least=0, most=32)
 """meridian.v1.RecordHoldingsStatementRequest.provenance: says where each value
 the plugin closed rather than read came from"""
