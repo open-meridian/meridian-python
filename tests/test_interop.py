@@ -291,7 +291,7 @@ async def test_a_ticket_reaches_the_v13_sidecar_only_for_a_person_it_vouches_for
         itself.value.details() or ""
     )
     with pytest.raises(grpc.aio.AioRpcError) as reading:
-        await stub.FiledTickets(sidecar_pb2.ReadFiledTicketsRequest())
+        await stub.ListFiledTickets(sidecar_pb2.ListFiledTicketsRequest())
     assert reading.value.code() is grpc.StatusCode.PERMISSION_DENIED
 
 
@@ -1245,7 +1245,7 @@ async def test_an_operations_plugin_reads_its_scope_and_is_refused_outside_it(
     opened = await recorded(plugin, "INS-interop-read", "3")
     whole = await operations._acts.list_custodial_positions(page_size=500)
     assert {held.account_id for held in whole.positions} == {ACCOUNT}
-    assert whole.as_of.partitions[0].partition == "street"
+    assert whole.watermark.partitions[0].partition == "street"
     named = await operations._acts.list_custodial_positions(account_id=ACCOUNT, page_size=500)
     assert "INS-interop-read" in {held.instrument_id for held in named.positions}
 
@@ -1253,7 +1253,7 @@ async def test_an_operations_plugin_reads_its_scope_and_is_refused_outside_it(
     read = [each for each in statements.statements if each.statement_id == opened]
     assert len(read) == 1 and read[0].rows_received == 1
     since = await operations._acts.list_statements(
-        account_id=ACCOUNT, since=statements.as_of, page_size=500
+        account_id=ACCOUNT, since=statements.watermark, page_size=500
     )
     assert len(since.statements) == 0, "nothing completed since"
 

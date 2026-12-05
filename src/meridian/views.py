@@ -615,7 +615,7 @@ class _Views:
                 cursor = ""
                 while True:
                     page = await method(**asked, cursor=cursor)
-                    for held in page.as_of.partitions:
+                    for held in page.watermark.partitions:
                         watermark[held.partition] = max(
                             watermark.get(held.partition, 0), held.sequence
                         )

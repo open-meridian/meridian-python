@@ -361,7 +361,7 @@ class _Follower:
         while True:
             page = await method(**scoped, since=watermark, page_size=size, cursor=cursor)
             if answered is None:
-                answered = {held.partition: held.sequence for held in page.as_of.partitions}
+                answered = {held.partition: held.sequence for held in page.watermark.partitions}
             records.extend(getattr(page, row.records))
             cursor = page.next_cursor
             if not cursor:
@@ -687,7 +687,7 @@ class _Latest:
             bool(meta.own)
             if meta is not None
             else observation is not None
-            and observation.source.instance == self.plugin.identity.instance_id
+            and observation.source.instance_id == self.plugin.identity.instance_id
         )
         given = type(message)()
         given.CopyFrom(message)

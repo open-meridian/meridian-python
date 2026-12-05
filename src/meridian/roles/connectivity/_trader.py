@@ -750,8 +750,8 @@ class Trader(Role):
                     await self._resume(placement, order, listed.executions)
             for placement in listed.placements:
                 await self._resume(placement, orders.get(placement.order_id), listed.executions)
-            if listed.HasField("as_of"):
-                self.watermark = listed.as_of
+            if listed.HasField("watermark"):
+                self.watermark = listed.watermark
             if not listed.next_cursor:
                 return
             cursor = listed.next_cursor

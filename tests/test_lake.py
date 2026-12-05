@@ -245,7 +245,7 @@ async def test_a_close_is_recorded_its_money_resolved_dated_to_the_cash_instrume
         (kept,) = service.operations.lake.rows
         assert kept.price.currency_code == "USD"
         assert kept.price.instrument_id == "LCL-CASH-USD"
-        assert kept.meta.source.instance == INSTANCE  # the sidecar's, stamped
+        assert kept.meta.source.instance_id == INSTANCE  # the sidecar's, stamped
         assert kept.meta.business_date == "2026-10-08"  # a date, as its ISO text
         assert (kept.meta.version, kept.meta.sequence) == (1, 1)
         # A code that names a new instrument from a date resolves by the row's.

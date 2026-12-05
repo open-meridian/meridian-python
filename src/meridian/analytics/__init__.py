@@ -572,7 +572,7 @@ def answer_json(message: Any) -> dict[str, Any]:
                     "dataset": i.dataset,
                     "row_key": i.row_key,
                     "version": str(i.version),
-                    "source_ns": str(i.source_ns),
+                    "source_ns": str(i.source_time_ns),
                 }
                 for i in p.input_prices
             ],
@@ -677,7 +677,7 @@ def answer_message(answer: Mapping[str, Any]) -> ops.ReadJobAnswerResult:
                     dataset=i["dataset"],
                     row_key=i["row_key"],
                     version=int(i["version"]),
-                    source_ns=int(i["source_ns"]),
+                    source_time_ns=int(i["source_ns"]),
                 )
                 for i in p.get("input_prices") or ()
             ],

@@ -258,6 +258,19 @@ class DeadlineCheck(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     DEADLINE_CHECK_BEFORE_COMMIT: _ClassVar[DeadlineCheck]
     DEADLINE_CHECK_LANE_EXPIRY: _ClassVar[DeadlineCheck]
 
+class TradingInstructionValue(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    TRADING_INSTRUCTION_VALUE_UNSPECIFIED: _ClassVar[TradingInstructionValue]
+    TRADING_INSTRUCTION_VALUE_ACTIVE: _ClassVar[TradingInstructionValue]
+    TRADING_INSTRUCTION_VALUE_PAUSE: _ClassVar[TradingInstructionValue]
+    TRADING_INSTRUCTION_VALUE_STOP: _ClassVar[TradingInstructionValue]
+
+class SetterLevel(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SETTER_LEVEL_UNSPECIFIED: _ClassVar[SetterLevel]
+    SETTER_LEVEL_DEPLOYMENT_ADMIN: _ClassVar[SetterLevel]
+    SETTER_LEVEL_PLUGIN_ADMIN: _ClassVar[SetterLevel]
+
 class RefusalReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     REFUSAL_REASON_UNSPECIFIED: _ClassVar[RefusalReason]
@@ -490,6 +503,13 @@ DEADLINE_CHECK_POOL_WAIT: DeadlineCheck
 DEADLINE_CHECK_STATEMENT: DeadlineCheck
 DEADLINE_CHECK_BEFORE_COMMIT: DeadlineCheck
 DEADLINE_CHECK_LANE_EXPIRY: DeadlineCheck
+TRADING_INSTRUCTION_VALUE_UNSPECIFIED: TradingInstructionValue
+TRADING_INSTRUCTION_VALUE_ACTIVE: TradingInstructionValue
+TRADING_INSTRUCTION_VALUE_PAUSE: TradingInstructionValue
+TRADING_INSTRUCTION_VALUE_STOP: TradingInstructionValue
+SETTER_LEVEL_UNSPECIFIED: SetterLevel
+SETTER_LEVEL_DEPLOYMENT_ADMIN: SetterLevel
+SETTER_LEVEL_PLUGIN_ADMIN: SetterLevel
 REFUSAL_REASON_UNSPECIFIED: RefusalReason
 REFUSAL_REASON_EXTERNAL_ACCOUNT_NOT_LINKED: RefusalReason
 REFUSAL_REASON_ACTOR_REQUIRED: RefusalReason
@@ -1312,11 +1332,11 @@ class RoleAccess(_message.Message):
     write_positions: _containers.RepeatedScalarFieldContainer[int]
     def __init__(self, role: _Optional[str] = ..., level: _Optional[_Union[AccessLevel, str]] = ..., read_positions: _Optional[_Iterable[int]] = ..., write_positions: _Optional[_Iterable[int]] = ...) -> None: ...
 
-class PluginAccessRequest(_message.Message):
+class ReadPluginAccessRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class PluginAccessReply(_message.Message):
+class ReadPluginAccessReply(_message.Message):
     __slots__ = ("user_groups", "people")
     USER_GROUPS_FIELD_NUMBER: _ClassVar[int]
     PEOPLE_FIELD_NUMBER: _ClassVar[int]
@@ -1473,14 +1493,14 @@ class FileTicketRequest(_message.Message):
     def __init__(self, title: _Optional[str] = ..., seen: _Optional[str] = ..., kind: _Optional[_Union[TicketKind, str]] = ..., concerns: _Optional[_Union[TicketSubject, _Mapping]] = ..., step: _Optional[str] = ..., operation: _Optional[str] = ..., reason: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., references: _Optional[_Iterable[_Union[TicketReference, _Mapping]]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class TicketSubject(_message.Message):
-    __slots__ = ("kind", "instance", "version")
+    __slots__ = ("kind", "instance_id", "version")
     KIND_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     kind: str
-    instance: str
+    instance_id: str
     version: str
-    def __init__(self, kind: _Optional[str] = ..., instance: _Optional[str] = ..., version: _Optional[str] = ...) -> None: ...
+    def __init__(self, kind: _Optional[str] = ..., instance_id: _Optional[str] = ..., version: _Optional[str] = ...) -> None: ...
 
 class TicketReference(_message.Message):
     __slots__ = ("kind", "value", "account_id")
@@ -1502,7 +1522,7 @@ class FileTicketReply(_message.Message):
     seen_count: int
     def __init__(self, ticket_id: _Optional[str] = ..., outcome: _Optional[str] = ..., seen_count: _Optional[int] = ...) -> None: ...
 
-class ReadFiledTicketsRequest(_message.Message):
+class ListFiledTicketsRequest(_message.Message):
     __slots__ = ("ticket_ids", "idempotency_keys", "cursor")
     TICKET_IDS_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEYS_FIELD_NUMBER: _ClassVar[int]
@@ -1512,7 +1532,7 @@ class ReadFiledTicketsRequest(_message.Message):
     cursor: str
     def __init__(self, ticket_ids: _Optional[_Iterable[str]] = ..., idempotency_keys: _Optional[_Iterable[str]] = ..., cursor: _Optional[str] = ...) -> None: ...
 
-class ReadFiledTicketsReply(_message.Message):
+class ListFiledTicketsReply(_message.Message):
     __slots__ = ("tickets", "next_cursor")
     TICKETS_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
@@ -1681,6 +1701,22 @@ class DeadlinePassedFacts(_message.Message):
     CHECK_FIELD_NUMBER: _ClassVar[int]
     check: DeadlineCheck
     def __init__(self, check: _Optional[_Union[DeadlineCheck, str]] = ...) -> None: ...
+
+class TradingInstructionTarget(_message.Message):
+    __slots__ = ("all_accounts", "account_id", "instance_id", "subject", "service_account_id", "user_group_id")
+    ALL_ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    SERVICE_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    USER_GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    all_accounts: bool
+    account_id: str
+    instance_id: str
+    subject: str
+    service_account_id: str
+    user_group_id: str
+    def __init__(self, all_accounts: bool = ..., account_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., subject: _Optional[str] = ..., service_account_id: _Optional[str] = ..., user_group_id: _Optional[str] = ...) -> None: ...
 
 class ReadPreparedCallRequest(_message.Message):
     __slots__ = ("prepared_call_id",)

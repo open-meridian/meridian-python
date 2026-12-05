@@ -134,8 +134,8 @@ executions answered DK (W11.24)"""
 LIST_ORDERS_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListOrdersRequest.page_size: bounds a page"""
 
-ORDER_HISTORY_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
-"""meridian.v1.OrderHistoryRequest.page_size: bounds a page"""
+READ_ORDER_HISTORY_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
+"""meridian.v1.ReadOrderHistoryRequest.page_size: bounds a page"""
 
 LIST_TRADING_INSTRUCTIONS_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListTradingInstructionsRequest.page_size: bounds a page"""
@@ -775,9 +775,11 @@ LIST_SOURCE_SWITCHES_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=T
 """meridian.v1.ListSourceSwitchesRequest.page_size: bounds a page of switches
 (W10.6; approved 2026-11-09)"""
 
-MOVE_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
-"""meridian.v1.MovePartitionRequest.reason: says why a partition is moved
-(W6.39; approved 2026-11-09)"""
+MOVE_LAKE_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
+"""meridian.v1.MoveLakePartitionRequest.reason: says why the partition is moved"""
+
+MOVE_BOOK_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
+"""meridian.v1.MoveBookPartitionRequest.reason: says why the partition is moved"""
 
 SPLIT_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
 """meridian.v1.SplitPartitionRequest.reason: says why a lake range is split
@@ -1073,8 +1075,8 @@ UNSUBSCRIBE_REQUEST_SUBSCRIPTION_ID_LENGTH = Length(least=1, most=64)
 """meridian.plugin.v1.UnsubscribeRequest.subscription_id: names the
 subscription dropped (amended 2026-10-30)"""
 
-PLUGIN_CATALOGUE_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
-"""meridian.v1.PluginCatalogueRequest.page_size: bounds a page"""
+READ_PLUGIN_CATALOGUE_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
+"""meridian.v1.ReadPluginCatalogueRequest.page_size: bounds a page"""
 
 TOOL_DECLARATION_CHECKED_BY_LENGTH = Length(least=0, most=61)
 """meridian.v1.ToolDeclaration.checked_by: names the read tool that checks an

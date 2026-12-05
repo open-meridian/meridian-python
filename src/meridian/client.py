@@ -1731,13 +1731,13 @@ class Plugin:
                 ),
             )
 
-    async def access(self) -> sidecar_pb2.PluginAccessReply:
+    async def access(self) -> sidecar_pb2.ReadPluginAccessReply:
         """Who may use this plugin: each user group naming it, and each person
         who has signed in, with their access (W4.10). For shaping an interface;
         nothing here is an access decision."""
         self._check_open()
-        reply: sidecar_pb2.PluginAccessReply = await self._stub.PluginAccess(
-            sidecar_pb2.PluginAccessRequest()
+        reply: sidecar_pb2.ReadPluginAccessReply = await self._stub.ReadPluginAccess(
+            sidecar_pb2.ReadPluginAccessRequest()
         )
         return reply
 
@@ -1813,7 +1813,7 @@ class Plugin:
         ticket_ids: Sequence[str] = (),
         idempotency_keys: Sequence[str] = (),
         cursor: str = "",
-    ) -> sidecar_pb2.ReadFiledTicketsReply:
+    ) -> sidecar_pb2.ListFiledTicketsReply:
         """What became of the tickets this plugin filed (W4.12, contract
         v13), read for a person it acts for, as filing is: the tickets named
         by `ticket_ids`, those filed under `idempotency_keys`, or, naming
@@ -1833,11 +1833,11 @@ class Plugin:
                 "those filed under the keys, or every one after the cursor"
             )
         metadata = _caller_metadata(for_caller)
-        asked = sidecar_pb2.ReadFiledTicketsRequest(
+        asked = sidecar_pb2.ListFiledTicketsRequest(
             ticket_ids=list(ticket_ids), idempotency_keys=list(idempotency_keys), cursor=cursor
         )
-        reply: sidecar_pb2.ReadFiledTicketsReply = await self._for_person(
-            "FiledTickets", self._stub.FiledTickets(asked, metadata=metadata)
+        reply: sidecar_pb2.ListFiledTicketsReply = await self._for_person(
+            "ListFiledTickets", self._stub.ListFiledTickets(asked, metadata=metadata)
         )
         return reply
 

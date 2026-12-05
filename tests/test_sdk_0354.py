@@ -66,7 +66,7 @@ class Book(operations_pb2_grpc.PluginOperationsServicer):
     async def ListOrders(self, request, context):  # noqa: N802
         return ops.ListOrdersResult(
             orders=list(self.orders),
-            as_of=ops.Watermark(
+            watermark=ops.Watermark(
                 partitions=[ops.PartitionSequence(partition=PARTITION, sequence=self.head)]
             ),
         )

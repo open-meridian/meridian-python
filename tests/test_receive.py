@@ -111,7 +111,7 @@ class Store:
             )
         ]
         result = ops.ListCustodialPositionsResult(
-            positions=answered, as_of=watermark(self.head)
+            positions=answered, watermark=watermark(self.head)
         )
         self.read += 1
         if self.read == 1:
@@ -127,7 +127,7 @@ class Store:
             if (not request.account_id or each.account_id == request.account_id)
             and each.journal.sequence > since
         ]
-        return ops.ListStatementsResult(statements=answered, as_of=watermark(self.head))
+        return ops.ListStatementsResult(statements=answered, watermark=watermark(self.head))
 
 
 @dataclass
@@ -369,7 +369,7 @@ class _Instructions:
         )
         return ops.ListTradingInstructionsResult(
             instructions=[held],
-            as_of=ops.Watermark(
+            watermark=ops.Watermark(
                 partitions=[ops.PartitionSequence(partition="control", sequence=7)]
             ),
         )

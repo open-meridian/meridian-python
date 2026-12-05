@@ -191,10 +191,10 @@ contract-diff:
 # bindings, and when SCHEMA_VERSION is not the bundle's contract number
 # (tools/check_contract.py); `check-contract` runs that script's self-test
 # first.
-# On this branch: meridian-schema's contract-31 at ead90a0 (candidate 31.0),
+# On this branch: meridian-schema's contract-31 at 365d824 (candidate 31.0),
 # before it lands, its gen/ and boundaries/ vendored here byte for byte, the
 # bindings only; main's pin moves at G9.
-SCHEMA_REV := ead90a0fae742bcaf4a5940dec08589a2b3b3935
+SCHEMA_REV := 365d8246c2ac49b16678b03e9b0e5e657e7b2cb0
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
@@ -247,9 +247,9 @@ DESIGN ?= ../meridian-design
 # pinned here by commit as the schema is pinned in pyproject.toml. Core's own
 # interop gate overrides this with its working tree, so a change to both lands
 # without either waiting on the other's push.
-# On this branch: core's contract 31 protos, its contract-31 branch at
-# 9fd5e3fa (#179's merge), before it lands; main's pin moves at G9.
-CORE_REV   := 9fd5e3fa4dc4c96845ced6d0fb9490519b33cf71
+# On this branch: core's contract 31 protos, its per-fix branch p31a-4 at
+# b925982c (the renamed rpcs), before it lands; main's pin moves at G9.
+CORE_REV   := b925982c5ba2999d9215e0db609839baf68d31cb
 CORE_PROTO ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):proto
 # And meridian-schema's, which core's import, at the revision vendored here.
 SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):proto
