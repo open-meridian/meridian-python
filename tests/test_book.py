@@ -555,7 +555,7 @@ async def test_the_book_of_record_end_to_end() -> None:
         assert [meridian.as_decimal(lot.open_quantity) for lot in held[usd].lots] == (
             [] if usd_is_base else [Decimal("1000.00")]
         )
-        day_one_mark = read.as_of
+        day_one_mark = read.watermark
         attributes = await reporting._acts.list_account_attributes(account_id=BROKERAGE)
         (standing,) = attributes.attributes
         assert standing.opening_balance.entry_id == recorded.entry.entry_id
