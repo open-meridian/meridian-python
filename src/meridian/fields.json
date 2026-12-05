@@ -60326,6 +60326,19 @@
       "store": "sidecar"
     },
     {
+      "name": "meridian.v1.RefusalFacts.trading_instruction",
+      "type": "message TradingInstructionFacts",
+      "empty": "unset unless the refusal is REFUSAL_REASON_TRADING_INSTRUCTION",
+      "intent": "carries the facts of REFUSAL_REASON_TRADING_INSTRUCTION",
+      "meaning": "the facts REFUSAL_REASON_TRADING_INSTRUCTION carries",
+      "not_meaning": "the reason itself, which Refusal.reason names",
+      "filled": "decided",
+      "filled_by": "sidecar",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
       "name": "meridian.v1.RefusalFacts.send_unresolved",
       "type": "message SendUnresolvedFacts",
       "empty": "unset unless the refusal is REFUSAL_REASON_SEND_UNRESOLVED",
@@ -60625,6 +60638,103 @@
       "intent": "says the user differed from the one first recorded under the key",
       "meaning": "true: the request was sent for another user than the one first recorded under the key",
       "not_meaning": "who the first user was, which is never carried",
+      "filled": "decided",
+      "filled_by": "bor",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
+      "name": "meridian.v1.TradingInstructionFacts.value",
+      "type": "enum TradingInstructionValue",
+      "allowed": [
+        {
+          "value": "TRADING_INSTRUCTION_VALUE_UNSPECIFIED",
+          "meaning": "not said"
+        },
+        {
+          "value": "TRADING_INSTRUCTION_VALUE_ACTIVE",
+          "meaning": "trading as usual"
+        },
+        {
+          "value": "TRADING_INSTRUCTION_VALUE_PAUSE",
+          "meaning": "no new orders"
+        },
+        {
+          "value": "TRADING_INSTRUCTION_VALUE_STOP",
+          "meaning": "no new orders, and working orders cancelled"
+        }
+      ],
+      "empty": "never unspecified",
+      "intent": "says the instruction in force that refused the act",
+      "meaning": "pause or stop; under a restore's hold, pause",
+      "not_meaning": "the act refused",
+      "filled": "decided",
+      "filled_by": "bor",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
+      "name": "meridian.v1.TradingInstructionFacts.target",
+      "type": "message TradingInstructionTarget",
+      "empty": "never unset",
+      "intent": "names what the instruction in force is on",
+      "meaning": "the target the refused act fell under; under a restore's hold, All accounts",
+      "not_meaning": "the act's own account",
+      "filled": "decided",
+      "filled_by": "bor",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
+      "name": "meridian.v1.TradingInstructionFacts.entry",
+      "type": "message JournalRef",
+      "empty": "never unset",
+      "intent": "names the book entry that set the instruction",
+      "meaning": "the entry the instruction was recorded at; under a restore's hold, the restore mark's entry",
+      "not_meaning": "the refused act's entry, which none is",
+      "filled": "decided",
+      "filled_by": "bor",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
+      "name": "meridian.v1.TradingInstructionFacts.setter_level",
+      "type": "enum SetterLevel",
+      "allowed": [
+        {
+          "value": "SETTER_LEVEL_UNSPECIFIED",
+          "meaning": "not said"
+        },
+        {
+          "value": "SETTER_LEVEL_DEPLOYMENT_ADMIN",
+          "meaning": "set by a deployment admin"
+        },
+        {
+          "value": "SETTER_LEVEL_PLUGIN_ADMIN",
+          "meaning": "set by a plugin's admin, within their plugin"
+        }
+      ],
+      "empty": "unspecified under a restore's hold, which no admin set",
+      "intent": "says the level the instruction was set at",
+      "meaning": "the level recorded with the instruction; it is lifted only at that level",
+      "not_meaning": "a person",
+      "filled": "decided",
+      "filled_by": "bor",
+      "since": "v31",
+      "stability": "preview",
+      "store": "sidecar"
+    },
+    {
+      "name": "meridian.v1.TradingInstructionFacts.restore_id",
+      "type": "text",
+      "empty": "empty unless a restore's hold refused the act",
+      "intent": "names the restore whose hold refused the act",
+      "meaning": "the restore's ID, RST- and a ULID: covered acts are refused until an admin resumes after it",
+      "not_meaning": "a backup's name",
       "filled": "decided",
       "filled_by": "bor",
       "since": "v31",

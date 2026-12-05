@@ -1573,7 +1573,7 @@ class Refusal(_message.Message):
     def __init__(self, reason: _Optional[_Union[RefusalReason, str]] = ..., fields: _Optional[_Iterable[str]] = ..., retry_after_seconds: _Optional[int] = ..., facts: _Optional[_Union[RefusalFacts, _Mapping]] = ...) -> None: ...
 
 class RefusalFacts(_message.Message):
-    __slots__ = ("ownership", "out_of_sequence", "too_wide", "database", "outcome_not_known", "before_retention", "kept_state_changed", "idempotency_conflict", "send_unresolved", "restore_not_checked", "delegation_required", "deadline_passed")
+    __slots__ = ("ownership", "out_of_sequence", "too_wide", "database", "outcome_not_known", "before_retention", "kept_state_changed", "idempotency_conflict", "trading_instruction", "send_unresolved", "restore_not_checked", "delegation_required", "deadline_passed")
     OWNERSHIP_FIELD_NUMBER: _ClassVar[int]
     OUT_OF_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     TOO_WIDE_FIELD_NUMBER: _ClassVar[int]
@@ -1582,6 +1582,7 @@ class RefusalFacts(_message.Message):
     BEFORE_RETENTION_FIELD_NUMBER: _ClassVar[int]
     KEPT_STATE_CHANGED_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_CONFLICT_FIELD_NUMBER: _ClassVar[int]
+    TRADING_INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
     SEND_UNRESOLVED_FIELD_NUMBER: _ClassVar[int]
     RESTORE_NOT_CHECKED_FIELD_NUMBER: _ClassVar[int]
     DELEGATION_REQUIRED_FIELD_NUMBER: _ClassVar[int]
@@ -1594,11 +1595,12 @@ class RefusalFacts(_message.Message):
     before_retention: BeforeRetentionFacts
     kept_state_changed: KeptStateChangedFacts
     idempotency_conflict: IdempotencyConflictFacts
+    trading_instruction: TradingInstructionFacts
     send_unresolved: SendUnresolvedFacts
     restore_not_checked: RestoreNotCheckedFacts
     delegation_required: DelegationRequiredFacts
     deadline_passed: DeadlinePassedFacts
-    def __init__(self, ownership: _Optional[_Union[OwnershipFacts, _Mapping]] = ..., out_of_sequence: _Optional[_Union[OutOfSequenceFacts, _Mapping]] = ..., too_wide: _Optional[_Union[TooWideFacts, _Mapping]] = ..., database: _Optional[_Union[DatabaseFacts, _Mapping]] = ..., outcome_not_known: _Optional[_Union[OutcomeNotKnownFacts, _Mapping]] = ..., before_retention: _Optional[_Union[BeforeRetentionFacts, _Mapping]] = ..., kept_state_changed: _Optional[_Union[KeptStateChangedFacts, _Mapping]] = ..., idempotency_conflict: _Optional[_Union[IdempotencyConflictFacts, _Mapping]] = ..., send_unresolved: _Optional[_Union[SendUnresolvedFacts, _Mapping]] = ..., restore_not_checked: _Optional[_Union[RestoreNotCheckedFacts, _Mapping]] = ..., delegation_required: _Optional[_Union[DelegationRequiredFacts, _Mapping]] = ..., deadline_passed: _Optional[_Union[DeadlinePassedFacts, _Mapping]] = ...) -> None: ...
+    def __init__(self, ownership: _Optional[_Union[OwnershipFacts, _Mapping]] = ..., out_of_sequence: _Optional[_Union[OutOfSequenceFacts, _Mapping]] = ..., too_wide: _Optional[_Union[TooWideFacts, _Mapping]] = ..., database: _Optional[_Union[DatabaseFacts, _Mapping]] = ..., outcome_not_known: _Optional[_Union[OutcomeNotKnownFacts, _Mapping]] = ..., before_retention: _Optional[_Union[BeforeRetentionFacts, _Mapping]] = ..., kept_state_changed: _Optional[_Union[KeptStateChangedFacts, _Mapping]] = ..., idempotency_conflict: _Optional[_Union[IdempotencyConflictFacts, _Mapping]] = ..., trading_instruction: _Optional[_Union[TradingInstructionFacts, _Mapping]] = ..., send_unresolved: _Optional[_Union[SendUnresolvedFacts, _Mapping]] = ..., restore_not_checked: _Optional[_Union[RestoreNotCheckedFacts, _Mapping]] = ..., delegation_required: _Optional[_Union[DelegationRequiredFacts, _Mapping]] = ..., deadline_passed: _Optional[_Union[DeadlinePassedFacts, _Mapping]] = ...) -> None: ...
 
 class OwnershipFacts(_message.Message):
     __slots__ = ("item", "held_generation", "held_epoch", "owner_segment", "owner_generation", "owner_epoch", "map_position", "shape_number")
@@ -1671,6 +1673,20 @@ class IdempotencyConflictFacts(_message.Message):
     request_differs: bool
     actor_differs: bool
     def __init__(self, request_differs: bool = ..., actor_differs: bool = ...) -> None: ...
+
+class TradingInstructionFacts(_message.Message):
+    __slots__ = ("value", "target", "entry", "setter_level", "restore_id")
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    ENTRY_FIELD_NUMBER: _ClassVar[int]
+    SETTER_LEVEL_FIELD_NUMBER: _ClassVar[int]
+    RESTORE_ID_FIELD_NUMBER: _ClassVar[int]
+    value: TradingInstructionValue
+    target: TradingInstructionTarget
+    entry: _journal_pb2.JournalRef
+    setter_level: SetterLevel
+    restore_id: str
+    def __init__(self, value: _Optional[_Union[TradingInstructionValue, str]] = ..., target: _Optional[_Union[TradingInstructionTarget, _Mapping]] = ..., entry: _Optional[_Union[_journal_pb2.JournalRef, _Mapping]] = ..., setter_level: _Optional[_Union[SetterLevel, str]] = ..., restore_id: _Optional[str] = ...) -> None: ...
 
 class SendUnresolvedFacts(_message.Message):
     __slots__ = ("generation", "epoch", "restore_id")
