@@ -191,10 +191,10 @@ contract-diff:
 # bindings, and when SCHEMA_VERSION is not the bundle's contract number
 # (tools/check_contract.py); `check-contract` runs that script's self-test
 # first.
-# On this branch: meridian-schema's contract-31 at ca659ab (candidate 31.0),
+# On this branch: meridian-schema's contract-31 at 62d3314 (candidate 31.0),
 # before it lands, its gen/ and boundaries/ vendored here byte for byte, the
 # bindings only; main's pin moves at G9.
-SCHEMA_REV := ca659abedf4b18f7c173abee1eba181aa1f29be5
+SCHEMA_REV := 62d3314e30cbd7f45c378d4a30370a1062645b19
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
