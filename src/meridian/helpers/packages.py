@@ -113,7 +113,7 @@ async def report_fill(
     Report each fill at one finality level (final unless `finality` is
     given; none stated is level 0). The key carries the level, so the same
     fill reported again at a later level is booked again, the package and
-    each leg, until v32.10. `supersedes` is refused: one value would be put
+    each leg. `supersedes` is refused: one value would be put
     on every leg."""
     if "supersedes" in more:
         raise TypeError("report_fill takes no supersedes: one value would be put on every leg")
