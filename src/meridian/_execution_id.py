@@ -14,8 +14,8 @@ fill's price and its own quantity, each a canonical decimal. Never a
 cumulative quantity.
 
 Not yet what the connectivity trader derives its fills' IDs with: moving it
-here changes the IDs of fills already in the book, and that cut-over is the
-spec's own (open point 3), not this module's.
+here changes the IDs of fills already in the book, a cut-over the posting
+rules place with the book first (section 24.1 item 3), not this module.
 """
 
 from __future__ import annotations
