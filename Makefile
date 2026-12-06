@@ -258,8 +258,12 @@ SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_R
 # models to, which the SDK's reference computations are held to as well
 # (tests/test_v29_reference.py), read at the same revision, never copied.
 CORE_ORACLE ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):crates/analytics-engine/oracle_cases
+# The contract bundle's golden vectors (contract 31; F-13): the derivations
+# every SDK answers case by case (tests/test_vectors.py), read at SCHEMA_REV
+# as the bundle carries them, never copied.
+SCHEMA_VECTORS ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):contract/vectors
 CONTEXTS   := --build-context core-proto=$(CORE_PROTO) --build-context schema-proto=$(SCHEMA_PROTO) \
-              --build-context core-oracle=$(CORE_ORACLE)
+              --build-context core-oracle=$(CORE_ORACLE) --build-context schema-vectors=$(SCHEMA_VECTORS)
 
 build:
 	@$(DOCKER) build $(CONTEXTS) -f Dockerfile.python --target check . >/dev/null 2>&1 \

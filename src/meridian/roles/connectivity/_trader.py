@@ -122,6 +122,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from ..._durable import write_whole
+from ..._execution_id import fact_key
 from ..._numbers import number
 from ...client import AccountScope
 from ...errors import MeridianError
@@ -1856,7 +1857,7 @@ class Trader(Role):
             computed_settlement_date=settles.date if computed else "",
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
-            idempotency_key=f"fill:{derived}",
+            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
         if done.HasField("execution") and done.execution.execution_id:
             held.executions[derived] = done.execution.execution_id
@@ -2188,7 +2189,7 @@ class Trader(Role):
             computed_settlement_date=settles.date if computed else "",
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
-            idempotency_key=f"fill:{derived}",
+            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
         if done.HasField("execution") and done.execution.execution_id:
             worked.executions[derived] = done.execution.execution_id

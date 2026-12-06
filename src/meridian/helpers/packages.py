@@ -27,7 +27,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from ..operations import Finality, Leg, Money
+from .._execution_id import fact_key
+from ..operations import Finality, Leg, Money, _finality
 from ..plugin.v1 import operations_pb2 as ops
 
 #: How many legs a package may have (ruling 592).
@@ -119,13 +120,16 @@ async def report_fill(
         "raw_record": raw_record,
         **more,
     }
+    # The fact's key carries the finality level the fill is sent at
+    # (M8 section 9 item 6): `fill:<level number>:<ID>`.
+    level = _finality(common["finality"], "finality").level
     answers = [
         await role.report_execution(
             venue_execution_id=venue_execution_id,
             quantity=quantity,
             price=net_price,
             multi_leg_reporting_type="package",
-            idempotency_key=f"fill:{venue_execution_id}",
+            idempotency_key=fact_key(level, venue_execution_id),
             **common,
         )
     ]
@@ -139,7 +143,7 @@ async def report_fill(
                 price=leg.price,
                 multi_leg_reporting_type="leg",
                 package_venue_execution_id=venue_execution_id,
-                idempotency_key=f"fill:{leg.venue_execution_id}",
+                idempotency_key=fact_key(level, leg.venue_execution_id),
                 **common,
             )
         )
