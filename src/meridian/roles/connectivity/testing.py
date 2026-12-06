@@ -287,10 +287,10 @@ class Rig:
     async def hear(self, *placements: ops.Placement) -> None:
         """The book delivers these placements, heard by the Trader."""
         self.recorder.answer(
-            "PlacementUpdated",
-            lambda _: [ops.PlacementUpdatedEvent(placement=each) for each in placements],
+            "PlacementChanged",
+            lambda _: [ops.PlacementChangedEvent(placement=each) for each in placements],
         )
-        await self.recorder._hear({"PlacementUpdated": self.trader.on_placement_updated})
+        await self.recorder._hear({"PlacementChanged": self.trader.on_placement_changed})
 
     async def instruct(self, value: ops.TradingInstructionValue, *, instance: str = "") -> None:
         """A trading instruction on this instance (or `instance`), heard."""

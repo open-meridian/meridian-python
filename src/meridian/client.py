@@ -1669,7 +1669,7 @@ class Plugin:
         again. Identical selectors are one subscription, shared; `close()`
         the view when a reader is done, and the subscription is dropped
         `linger` seconds after its last reader leaves. From contract v30
-        `job_ids` names a standing job's results (`DerivedSeriesUpdated`),
+        `job_ids` names a standing job's results (`DerivedSeriesChanged`),
         which `analytics.Jobs.standing` registers and subscribes to."""
         from .views import selector, views_of
 

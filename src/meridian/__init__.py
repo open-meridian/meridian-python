@@ -179,8 +179,8 @@ plugin reports what the venue said of the `ems`'s placements
 placements and a connectivity plugin fills: a connectivity plugin records no
 order and creates no placement, and a venue-originated fill is not supported
 in contract v22. They hear the order path's records
-(`receive(order_updated=..., placement_updated=..., execution_recorded=...,
-unplaced_fact_recorded=..., locate_updated=..., trading_instruction_changed=...)`),
+(`receive(order_changed=..., placement_changed=..., execution_recorded=...,
+unplaced_fact_recorded=..., locate_changed=..., trading_instruction_changed=...)`),
 a placement reaching only the connectivity plugin it names, carrying its own
 change requests (`Placement.change_requests`, each with its
 `PlacementChange`: a cancel or a replace and its new terms), and the trading
@@ -230,7 +230,7 @@ two sleeves (`record_sleeve_cross`, a `SleeveCross`); `operations` and
 (`set_allocation_instruction`) and `operations` corrects a booking handed
 off; `connectivity` and `confirmation` report a prime's answer to a give-up
 (`report_give_up`, a `GiveUpAnswer`). The readers hear and read bookings
-(`receive(booking_updated=...)`, `list_bookings`, each in its
+(`receive(booking_changed=...)`, `list_bookings`, each in its
 `BookingState`, whose transitions the table carries beside the order's) and
 alerts (`receive(alert_changed=...)`, `list_alerts`; `compliance` raises its
 own, `raise_alert`, and acknowledges one for a person,

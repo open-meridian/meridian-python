@@ -38,11 +38,11 @@ class Role(RoleBase):
     ACTS: ClassVar[tuple[str, ...]] = (
         "compute_date",
         "link_external_account",
+        "list_accounts",
         "list_event_groups",
         "list_replacements",
         "list_templates",
         "re_resolve_activity",
-        "read_accounts_for_linking",
         "read_calendar",
         "read_template",
         "record_activity",
@@ -57,11 +57,11 @@ class Role(RoleBase):
 
     compute_date = _Acts.compute_date
     link_external_account = _Acts.link_external_account
+    list_accounts = _Acts.list_accounts
     list_event_groups = _Acts.list_event_groups
     list_replacements = _Acts.list_replacements
     list_templates = _Acts.list_templates
     re_resolve_activity = _Acts.re_resolve_activity
-    read_accounts_for_linking = _Acts.read_accounts_for_linking
     read_calendar = _Acts.read_calendar
     read_template = _Acts.read_template
     record_activity = _Acts.record_activity

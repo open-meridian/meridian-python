@@ -2,7 +2,7 @@
 contract), and a stream held to its far end.
 
 - A standing job (`analytics.Jobs.standing`): registered, subscribed by its
-  job ID, its figures kept in a `LiveView` from `DerivedSeriesUpdated` in its
+  job ID, its figures kept in a `LiveView` from `DerivedSeriesChanged` in its
   sequence, read again whole after a gap, registered again when the
   component no longer holds it.
 - A stream whose far end is killed abruptly (SIGKILL, no graceful close)
@@ -116,8 +116,8 @@ class Engine(operations_pb2_grpc.PluginOperationsServicer):
         ids = [s.subscription_id for s in self.subscribed if job_id in s.job_ids]
         self.pushed.put_nowait(
             ops.Delivery(
-                meta=ops.DeliveryMeta(row="DerivedSeriesUpdated", subscription_ids=ids[-1:]),
-                derived_series_updated=ops.DerivedSeriesUpdatedEvent(
+                meta=ops.DeliveryMeta(row="DerivedSeriesChanged", subscription_ids=ids[-1:]),
+                derived_series_changed=ops.DerivedSeriesChangedEvent(
                     job_id=job_id, figures=[figure(value)], sequence=sequence
                 ),
             )

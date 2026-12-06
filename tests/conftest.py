@@ -579,8 +579,8 @@ class FakeOperations(operations_pb2_grpc.PluginOperationsServicer):
         self.reads.append(request)
         return self.store.book_breaks(request)  # type: ignore[union-attr]
 
-    async def ReadAccountsForLinking(self, request, context):  # noqa: N802
-        answer = operations_pb2.ReadAccountsForLinkingResult(
+    async def ListAccounts(self, request, context):  # noqa: N802
+        answer = operations_pb2.ListAccountsResult(
             accounts=[
                 operations_pb2.AccountRecord(
                     account_id="ACC-1",
@@ -936,8 +936,8 @@ class FakeLake:
                     for r in mine
                     if r.meta.valid_until_ns - r.meta.valid_from_ns == request.interval_ns
                 ]
-            if choice.named:
-                order = list(choice.named)
+            if choice.named_datasets:
+                order = list(choice.named_datasets)
             elif choice.side_by_side:
                 order = list(self.datasets)
             else:
@@ -997,8 +997,8 @@ class FakeLake:
         return list(latest.values())
 
     def _order(self, choice: object, kind: type) -> list[str]:
-        if choice.named:
-            return list(choice.named)
+        if choice.named_datasets:
+            return list(choice.named_datasets)
         order = self.priority.get(kind.DESCRIPTOR.full_name.replace("plugin.", ""), [])
         return [*order, *(d for d in self.datasets if d not in order)]
 

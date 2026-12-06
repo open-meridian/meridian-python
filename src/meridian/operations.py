@@ -436,7 +436,7 @@ class TenorDateInputs:
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    pair: Sequence[str] = ()
+    pair_instrument_ids: Sequence[str] = ()
     tenor: Tenor | None = None
     trade_date: date | str = ""
 
@@ -446,7 +446,7 @@ def _tenor_date_inputs(value: TenorDateInputs, name: str) -> ops.TenorDateInputs
     if not isinstance(value, TenorDateInputs):
         raise TypeError(f"{name} is a meridian.TenorDateInputs, not {type(value).__name__}")
     return ops.TenorDateInputs(
-        pair=list(value.pair),
+        pair_instrument_ids=list(value.pair_instrument_ids),
         tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
         trade_date=_date(value.trade_date, f"{name}.trade_date"),
     )
@@ -3163,7 +3163,7 @@ class Job:
     measures: Sequence[MeasureRef] = ()
     what_if: WhatIf | None = None
     business_date: date | str = ""
-    reporting_currency: str = ""
+    reporting_currency_instrument_id: str = ""
     chains: Sequence[ops.ChainRef] = ()
     scenario_set: ScenarioSet | None = None
     scenario_ref: ops.ScenarioRef | None = None
@@ -3180,7 +3180,7 @@ def _job(value: Job, name: str) -> ops.Job:
         measures=[_measure_ref(each, f"{name}.measures[{i}]") for i, each in enumerate(value.measures)],
         what_if=None if value.what_if is None else _what_if(value.what_if, f"{name}.what_if"),
         business_date=_date(value.business_date, f"{name}.business_date"),
-        reporting_currency=value.reporting_currency,
+        reporting_currency_instrument_id=value.reporting_currency_instrument_id,
         chains=list(value.chains),
         scenario_set=None if value.scenario_set is None else _scenario_set(value.scenario_set, f"{name}.scenario_set"),
         scenario_ref=value.scenario_ref,
@@ -3440,7 +3440,7 @@ class Operations:
         limit_price: Money | None = None,
         time_in_force: ops.TimeInForce | str | None = None,
         strategy: StrategyInstruction | None = None,
-        destination: str = "",
+        destination_venue_id: str = "",
         route_type: ops.RouteType | str | None = None,
         handling_instructions: Sequence[str] = (),
         rfq_id: str = "",
@@ -3462,7 +3462,7 @@ class Operations:
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
             time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
             strategy=None if strategy is None else _strategy_instruction(strategy, "strategy"),
-            destination=destination,
+            destination_venue_id=destination_venue_id,
             route_type=_enum(ops.RouteType, route_type, "route_type"),
             handling_instructions=list(handling_instructions),
             rfq_id=rfq_id,
@@ -3638,6 +3638,17 @@ class Operations:
             cursor=cursor,
         )
         return await self._operate(self._operations().ListAccountFigures, params)
+
+    async def list_accounts(
+        self: _Acting,
+        *,
+        acting_for: str | None = None,
+    ) -> ops.ListAccountsResult:
+        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
+        params = ops.ListAccountsParams(
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ListAccounts, params)
 
     async def list_activities(
         self: _Acting,
@@ -4522,7 +4533,7 @@ class Operations:
         cash_quantity: Money | None = None,
         order_type: ops.OrderType | str | None = None,
         limit_price: Money | None = None,
-        dealt_currency: str = "",
+        dealt_currency_instrument_id: str = "",
         legs: Sequence[Leg] = (),
         allocation_instruction: AllocationInstruction | None = None,
         time_in_force: ops.TimeInForce | str | None = None,
@@ -4547,7 +4558,7 @@ class Operations:
         expire_date: date | str = "",
         expire_time_ns: int = 0,
         execution_instructions: Sequence[ops.ExecutionInstruction | str] = (),
-        quote_currency: str = "",
+        quote_currency_instrument_id: str = "",
         block_member_order_ids: Sequence[str] = (),
         net_member_order_ids: Sequence[str] = (),
         value_date: date | str = "",
@@ -4569,7 +4580,7 @@ class Operations:
             cash_quantity=None if cash_quantity is None else _money(cash_quantity, "cash_quantity"),
             order_type=_enum(ops.OrderType, order_type, "order_type"),
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
-            dealt_currency=dealt_currency,
+            dealt_currency_instrument_id=dealt_currency_instrument_id,
             legs=[_leg(each, f"legs[{i}]") for i, each in enumerate(legs)],
             allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
             time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
@@ -4594,7 +4605,7 @@ class Operations:
             expire_date=_date(expire_date, "expire_date"),
             expire_time_ns=expire_time_ns,
             execution_instructions=[_enum(ops.ExecutionInstruction, value, "execution_instructions") for value in execution_instructions],
-            quote_currency=quote_currency,
+            quote_currency_instrument_id=quote_currency_instrument_id,
             block_member_order_ids=list(block_member_order_ids),
             net_member_order_ids=list(net_member_order_ids),
             value_date=_date(value_date, "value_date"),
@@ -4679,17 +4690,6 @@ class Operations:
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReResolveActivity, params)
-
-    async def read_accounts_for_linking(
-        self: _Acting,
-        *,
-        acting_for: str | None = None,
-    ) -> ops.ReadAccountsForLinkingResult:
-        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
-        params = ops.ReadAccountsForLinkingParams(
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReadAccountsForLinking, params)
 
     async def read_agent_orders_demo_only(
         self: _Acting,
@@ -5845,7 +5845,7 @@ class Operations:
         self: _Acting,
         *,
         venue_account_code: str = "",
-        pair: Sequence[str] = (),
+        pair_instrument_ids: Sequence[str] = (),
         from_value_date: date | str = "",
         to_value_date: date | str = "",
         value_date_basis: DateBasis | None = None,
@@ -5858,7 +5858,7 @@ class Operations:
         """W11.25: W11.25 (contract v23). By a connectivity plugin whose venue rolls a spot (preview)."""
         params = ops.ReportValueDateRollParams(
             venue_account_code=venue_account_code,
-            pair=list(pair),
+            pair_instrument_ids=list(pair_instrument_ids),
             from_value_date=_date(from_value_date, "from_value_date"),
             to_value_date=_date(to_value_date, "to_value_date"),
             value_date_basis=None if value_date_basis is None else _date_basis(value_date_basis, "value_date_basis"),
@@ -6129,10 +6129,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="CustodialPositionUpdated",
+        name="CustodialPositionChanged",
         step="W2.6",
-        arm="custodial_position_updated",
-        message=ops.CustodialPositionUpdatedEvent,
+        arm="custodial_position_changed",
+        message=ops.CustodialPositionChangedEvent,
         account=("position", "account_id"),
         caught_up_by="list_custodial_positions",
         account_param="account_id",
@@ -6233,10 +6233,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="OrderUpdated",
+        name="OrderChanged",
         step="W11.13",
-        arm="order_updated",
-        message=ops.OrderUpdatedEvent,
+        arm="order_changed",
+        message=ops.OrderChangedEvent,
         account=("order", "account_id"),
         caught_up_by="list_orders",
         account_param="account_id",
@@ -6246,10 +6246,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="PlacementUpdated",
+        name="PlacementChanged",
         step="W11.13",
-        arm="placement_updated",
-        message=ops.PlacementUpdatedEvent,
+        arm="placement_changed",
+        message=ops.PlacementChangedEvent,
         account=("placement", "account_id"),
         caught_up_by="list_orders",
         account_param="account_id",
@@ -6298,10 +6298,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=(),
     ),
     DeliveredRow(
-        name="LocateUpdated",
+        name="LocateChanged",
         step="W11.18",
-        arm="locate_updated",
-        message=ops.LocateUpdatedEvent,
+        arm="locate_changed",
+        message=ops.LocateChangedEvent,
         account=("locate", "account_id"),
         caught_up_by="list_locates",
         account_param="account_id",
@@ -6311,10 +6311,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="BookingUpdated",
+        name="BookingChanged",
         step="W11.30",
-        arm="booking_updated",
-        message=ops.BookingUpdatedEvent,
+        arm="booking_changed",
+        message=ops.BookingChangedEvent,
         account=("booking", "account_id"),
         caught_up_by="list_bookings",
         account_param="account_id",
@@ -6516,10 +6516,10 @@ CONFLATED: tuple[ConflatedRow, ...] = (
         within="series",
     ),
     ConflatedRow(
-        name="DerivedSeriesUpdated",
+        name="DerivedSeriesChanged",
         step="W12.4",
-        arm="derived_series_updated",
-        message=ops.DerivedSeriesUpdatedEvent,
+        arm="derived_series_changed",
+        message=ops.DerivedSeriesChangedEvent,
         caught_up_by="read_job_answer",
         records="",
         within="",

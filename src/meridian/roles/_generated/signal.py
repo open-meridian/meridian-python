@@ -31,7 +31,7 @@ class Role(RoleBase):
     EVENTS: ClassVar[Mapping[str, str]] = {
         "BarsRecorded": "on_bars_recorded",
         "CorporateActionsRecorded": "on_corporate_actions_recorded",
-        "DerivedSeriesUpdated": "on_derived_series_updated",
+        "DerivedSeriesChanged": "on_derived_series_changed",
         "EventGroupChanged": "on_event_group_changed",
         "FactorsRecorded": "on_factors_recorded",
         "FilingsRecorded": "on_filings_recorded",
@@ -131,7 +131,7 @@ class Role(RoleBase):
         """W10.5: Contract v28 (W10.5): CorporateActionsRecorded's event. Optional: heard only
         where a class overrides it."""
 
-    async def on_derived_series_updated(self, heard: Heard[ops.DerivedSeriesUpdatedEvent]) -> None:
+    async def on_derived_series_changed(self, heard: Heard[ops.DerivedSeriesChangedEvent]) -> None:
         """W12.4: A standing job's recomputed figures (W12.4; approved by 1057 and 2026-11-09),
         published to each instance holding the job, one event per holding instance, which alone
         hears it (matrix/directed.tsv), conflated per job and figure key. Optional: heard only

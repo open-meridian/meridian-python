@@ -33,17 +33,17 @@ class Role(RoleBase):
         "AccountAttributeChanged": "on_account_attribute_changed",
         "AccountFiguresRecorded": "on_account_figures_recorded",
         "BarsRecorded": "on_bars_recorded",
-        "BookingUpdated": "on_booking_updated",
+        "BookingChanged": "on_booking_changed",
         "BreakChanged": "on_break_changed",
-        "DerivedSeriesUpdated": "on_derived_series_updated",
+        "DerivedSeriesChanged": "on_derived_series_changed",
         "EventGroupChanged": "on_event_group_changed",
         "ExecutionRecorded": "on_execution_recorded",
         "FactorsRecorded": "on_factors_recorded",
         "JobFinished": "on_job_finished",
         "LifecycleEventRecorded": "on_lifecycle_event_recorded",
         "LivenessRecorded": "on_liveness_recorded",
-        "LocateUpdated": "on_locate_updated",
-        "OrderUpdated": "on_order_updated",
+        "LocateChanged": "on_locate_changed",
+        "OrderChanged": "on_order_changed",
         "OutcomesRecorded": "on_outcomes_recorded",
         "PositionChanged": "on_position_changed",
         "PricesRecorded": "on_prices_recorded",
@@ -160,7 +160,7 @@ class Role(RoleBase):
         """W10.5: A bar the lake recorded, on its dataset's subject. Optional: heard only where
         a class overrides it."""
 
-    async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
+    async def on_booking_changed(self, heard: Heard[ops.BookingChangedEvent]) -> None:
         """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
         within scope, by the account the booking is in. Optional: heard only where a class
         overrides it."""
@@ -168,7 +168,7 @@ class Role(RoleBase):
     async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
         """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
 
-    async def on_derived_series_updated(self, heard: Heard[ops.DerivedSeriesUpdatedEvent]) -> None:
+    async def on_derived_series_changed(self, heard: Heard[ops.DerivedSeriesChangedEvent]) -> None:
         """W12.4: A standing job's recomputed figures (W12.4; approved by 1057 and 2026-11-09),
         published to each instance holding the job, one event per holding instance, which alone
         hears it (matrix/directed.tsv), conflated per job and figure key. Optional: heard only
@@ -198,11 +198,11 @@ class Role(RoleBase):
         """W10.5: A dataset's liveness, on its subject: conflated per dataset and venue.
         Optional: heard only where a class overrides it."""
 
-    async def on_locate_updated(self, heard: Heard[ops.LocateUpdatedEvent]) -> None:
-        """W11.18: LocateUpdated. Optional: heard only where a class overrides it."""
+    async def on_locate_changed(self, heard: Heard[ops.LocateChangedEvent]) -> None:
+        """W11.18: LocateChanged. Optional: heard only where a class overrides it."""
 
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
+    async def on_order_changed(self, heard: Heard[ops.OrderChangedEvent]) -> None:
+        """W11.13: OrderChanged. Optional: heard only where a class overrides it."""
 
     async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
         """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).

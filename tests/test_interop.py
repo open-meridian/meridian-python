@@ -38,7 +38,7 @@ from meridian.v1 import sidecar_pb2, sidecar_pb2_grpc
 # A topic the custody role's grants hold. Named here rather than imported,
 # because the point is that two implementations agree about these strings, and
 # importing them from one side would be that side agreeing with itself.
-RECORD_STATEMENT = "platform.street.command.record-statement"
+RECORD_STATEMENT = "platform.street.command.record-holdings-statement"
 
 NOW = 1_757_376_000_000_000_000
 
@@ -1176,7 +1176,7 @@ def listening(plugin, hearing: Hearing, *, seed: bool) -> asyncio.Task[None]:
         receive(
             plugin,
             statement_recorded=hearing.statement,
-            custodial_position_updated=hearing.position,
+            custodial_position_changed=hearing.position,
             seed=seed,
         )
     )
@@ -1191,7 +1191,7 @@ async def stopped(task: asyncio.Task[None]) -> None:
 async def test_an_operations_plugin_is_launched_to_read_and_hear_the_street(operations) -> None:
     assert operations.identity.roles == ("operations",)
     assert "platform.street.query.list-statements" in operations.grants.publish
-    assert "platform.street.event.custodial-position-updated" in operations.grants.subscribe
+    assert "platform.street.event.custodial-position-changed" in operations.grants.subscribe
 
 
 async def test_an_operations_plugin_hears_the_streets_changes_with_their_cause(
@@ -1207,7 +1207,7 @@ async def test_an_operations_plugin_hears_the_streets_changes_with_their_cause(
         opened = await recorded(plugin, "INS-interop-heard", "12.5")
         position = await hearing.until(
             lambda h: (
-                h.row == "CustodialPositionUpdated"
+                h.row == "CustodialPositionChanged"
                 and h.message.position.instrument_id == "INS-interop-heard"
             )
         )
@@ -1292,7 +1292,7 @@ async def test_a_plugin_started_again_reads_what_changed_while_it_was_away(
     try:
         await first.until(
             lambda h: (
-                h.row == "CustodialPositionUpdated"
+                h.row == "CustodialPositionChanged"
                 and h.message.position.instrument_id == "INS-interop-away"
             )
         )
@@ -1307,7 +1307,7 @@ async def test_a_plugin_started_again_reads_what_changed_while_it_was_away(
     try:
         caught = await again.until(
             lambda h: (
-                h.row == "CustodialPositionUpdated"
+                h.row == "CustodialPositionChanged"
                 and h.message.position.instrument_id == "INS-interop-away"
             )
         )

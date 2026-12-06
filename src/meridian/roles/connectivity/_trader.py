@@ -869,7 +869,7 @@ class Trader(Role):
 
     # ── Hearing ─────────────────────────────────────────────────────────
 
-    async def on_placement_updated(self, heard: Any) -> None:
+    async def on_placement_changed(self, heard: Any) -> None:
         placement: ops.Placement = heard.message.placement
         if placement.connectivity_instance_id != self.me or not self.started.is_set():
             return
@@ -2495,7 +2495,7 @@ class Trader(Role):
         """Once its venue is set up, the book read where `on_start` could not,
         then the venue's orders polled every `poll_seconds`, until
         cancelled. Placements and instructions are heard meanwhile
-        (`on_placement_updated`, `on_trading_instruction_changed`,
+        (`on_placement_changed`, `on_trading_instruction_changed`,
         `on_execution_recorded`)."""
         if not self.started.is_set():
             while self._venue() is None:

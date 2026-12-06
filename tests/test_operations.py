@@ -328,7 +328,7 @@ def test_commands_and_the_deployments_accounts_are_sent_for_a_person() -> None:
     """Reads carry no person (decisions/014): a plugin reads as itself. The one
     exception is the deployment's configuration, which a plugin reads only
     acting for a deployment admin (W4.9, W6.4)."""
-    for sent_for in ("record_holding", "link_external_account", "read_accounts_for_linking"):
+    for sent_for in ("record_holding", "link_external_account", "list_accounts"):
         assert "acting_for" in inspect.signature(getattr(Operations, sent_for)).parameters
     assert "acting_for" not in inspect.signature(Operations.resolve_identifier).parameters
     assert "acting_for" not in inspect.signature(Operations.report_sync_status).parameters
@@ -404,7 +404,7 @@ async def test_the_deployments_accounts_are_read_for_the_admin(sidecar) -> None:
     service, _ = sidecar
     plugin = await connected(sidecar)
     try:
-        read = await plugin._acts.read_accounts_for_linking(acting_for=header)
+        read = await plugin._acts.list_accounts(acting_for=header)
     finally:
         await plugin.leave()
     assert [(a.account_id, a.name) for a in read.accounts] == [("ACC-1", "Growth")]

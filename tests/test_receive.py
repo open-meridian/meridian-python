@@ -51,7 +51,7 @@ def changed(held: ops.CustodialPosition, *, own: bool = False) -> ops.Delivery:
     return ops.Delivery(
         meta=ops.DeliveryMeta(
             message_id=f"msg-{held.last_change.sequence}",
-            row="CustodialPositionUpdated",
+            row="CustodialPositionChanged",
             journal=held.last_change,
             cause=ops.ChangeCause(
                 instance_id="operations-1" if own else "custody-snaptrade-1",
@@ -59,7 +59,7 @@ def changed(held: ops.CustodialPosition, *, own: bool = False) -> ops.Delivery:
             ),
             own=own,
         ),
-        custodial_position_updated=ops.CustodialPositionUpdatedEvent(
+        custodial_position_changed=ops.CustodialPositionChangedEvent(
             position=held, statement_id="STMT-1", journal=held.last_change
         ),
     )
@@ -134,12 +134,12 @@ class Store:
 class Heard_:
     """What each handler was handed, in order."""
 
-    positions: list[Heard[ops.CustodialPositionUpdatedEvent]] = field(default_factory=list)
+    positions: list[Heard[ops.CustodialPositionChangedEvent]] = field(default_factory=list)
     statements: list[Heard[ops.StatementRecordedEvent]] = field(default_factory=list)
     arrived: asyncio.Event = field(default_factory=asyncio.Event)
     wanted: int = 0
 
-    async def position(self, heard: Heard[ops.CustodialPositionUpdatedEvent]) -> None:
+    async def position(self, heard: Heard[ops.CustodialPositionChangedEvent]) -> None:
         self.positions.append(heard)
         self._count()
 
@@ -171,7 +171,7 @@ async def hearing(
     task = asyncio.create_task(
         receive(
             plugin,
-            custodial_position_updated=heard.position,
+            custodial_position_changed=heard.position,
             statement_recorded=heard.statement if statements else None,
             seed=seed,
         )
@@ -201,7 +201,7 @@ async def test_it_seeds_from_the_store_then_hands_on_each_change_heard(sidecar) 
         "INS-B",
         "INS-A",
     ]
-    assert service.operations.received[0].rows == ["CustodialPositionUpdated"]
+    assert service.operations.received[0].rows == ["CustodialPositionChanged"]
     live = heard.positions[2]
     assert live.message_id == "msg-42" and not live.own
     assert live.cause is not None and live.cause.instance_id == "custody-snaptrade-1"

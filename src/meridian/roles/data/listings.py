@@ -1505,7 +1505,7 @@ class Feed(Role):
         while True:
             page = await self.list_trades(
                 subjects=[SubjectRef(entity_id=subject)],
-                sources=ops.SourceChoice(named=[dataset]),
+                sources=ops.SourceChoice(named_datasets=[dataset]),
                 valid_from_ns=from_ns,
                 valid_until_ns=until_ns,
                 fields=["meridian.v1.Trade.cancelled"],

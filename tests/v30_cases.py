@@ -1,6 +1,6 @@
 """A plugin's side of every case contract 30 adds to the role suites, each
 through the SDK: a standing figure held (`analytics.Jobs.standing`: `RunJob`
-naming the job standing, its `DerivedSeriesUpdated` heard into a `LiveView`),
+naming the job standing, its `DerivedSeriesChanged` heard into a `LiveView`),
 in the reporting, portfolio, compliance and signal suites; and the source
 priorities read (`list_source_priorities`, the operation's own name, 454) by
 the eight roles that read the lake.
@@ -41,8 +41,8 @@ async def holds_a_standing_figure(recorder: Recorder) -> None:
         "ReadJobAnswer", lambda _: ops.ReadJobAnswerResult(job_id=JOB, figures=[figure("100")])
     )
     recorder.answer(
-        "DerivedSeriesUpdated",
-        lambda _: ops.DerivedSeriesUpdatedEvent(
+        "DerivedSeriesChanged",
+        lambda _: ops.DerivedSeriesChangedEvent(
             job_id=JOB, figures=[figure("125")], sequence=1
         ),
     )

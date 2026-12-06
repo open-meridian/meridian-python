@@ -34,13 +34,13 @@ class Role(RoleBase):
         "AccountAttributeChanged": "on_account_attribute_changed",
         "EventGroupChanged": "on_event_group_changed",
         "ExecutionRecorded": "on_execution_recorded",
-        "PlacementUpdated": "on_placement_updated",
+        "PlacementChanged": "on_placement_changed",
         "ReplaceMergedInstrument": "on_replace_merged_instrument",
         "TradingInstructionChanged": "on_trading_instruction_changed",
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
-        "PlacementUpdated",
+        "PlacementChanged",
         "TradingInstructionChanged",
     })
     #: The role's acts, by method.
@@ -110,7 +110,7 @@ class Role(RoleBase):
         where a class overrides it."""
 
     @abstractmethod
-    async def on_placement_updated(self, heard: Heard[ops.PlacementUpdatedEvent]) -> None:
+    async def on_placement_changed(self, heard: Heard[ops.PlacementChangedEvent]) -> None:
         """W11.13: To the `ems`, `oms` and `compliance` within scope, and to the connectivity
         plugin it names, alone of its role (matrix/directed.tsv). Required: the connectivity
         suite's `acknowledges-a-placement-naming-it` expects it heard."""

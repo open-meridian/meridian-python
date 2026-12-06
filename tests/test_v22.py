@@ -306,7 +306,7 @@ async def test_a_calendar_read_and_a_date_asked_for_reach_the_sidecar_typed(
     )
     await plugin._acts.compute_date(
         tenor=meridian.TenorDateInputs(
-            pair=["INS-EUR", "INS-USD"],
+            pair_instrument_ids=["INS-EUR", "INS-USD"],
             tenor=meridian.Tenor(count=1, unit="month"),
             trade_date=date(2026, 10, 9),
         )
@@ -399,7 +399,7 @@ def test_the_transition_table_is_carried_as_published() -> None:
 async def test_a_placement_heard_carries_its_change_requests_told_apart_by_kind() -> None:
     """Approved 2026-10-13: a placement carries its own change requests
     (`change_requests`), each with its PlacementChange and outcome, so a
-    connectivity plugin hearing PlacementUpdated tells a cancel from a
+    connectivity plugin hearing PlacementChanged tells a cancel from a
     replace by the kind, never by a condition's reason."""
     replace = ops.PlacementChange(
         kind=ops.PLACEMENT_CHANGE_KIND_REPLACE,
@@ -433,14 +433,14 @@ async def test_a_placement_heard_carries_its_change_requests_told_apart_by_kind(
     )
     recorder = Recorder("sim-venue-1")
     recorder.answer(
-        "PlacementUpdated", lambda _: ops.PlacementUpdatedEvent(placement=placement)
+        "PlacementChanged", lambda _: ops.PlacementChangedEvent(placement=placement)
     )
     asked: list[ops.ChangeRequest] = []
 
-    async def on_placement(heard: Heard[ops.PlacementUpdatedEvent]) -> None:
+    async def on_placement(heard: Heard[ops.PlacementChangedEvent]) -> None:
         asked.extend(heard.message.placement.change_requests)
 
-    await recorder._hear({"PlacementUpdated": on_placement})
+    await recorder._hear({"PlacementChanged": on_placement})
     assert [(each.change_request_id, each.placement_change.kind) for each in asked] == [
         ("CRQ-1", ops.PLACEMENT_CHANGE_KIND_REPLACE),
         ("CRQ-2", ops.PLACEMENT_CHANGE_KIND_CANCEL),

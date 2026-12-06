@@ -33,13 +33,13 @@ class Role(RoleBase):
     EVENTS: ClassVar[Mapping[str, str]] = {
         "AccountAttributeChanged": "on_account_attribute_changed",
         "AlertChanged": "on_alert_changed",
-        "BookingUpdated": "on_booking_updated",
+        "BookingChanged": "on_booking_changed",
         "BreakChanged": "on_break_changed",
         "EventGroupChanged": "on_event_group_changed",
         "ExecutionRecorded": "on_execution_recorded",
-        "LocateUpdated": "on_locate_updated",
-        "OrderUpdated": "on_order_updated",
-        "PlacementUpdated": "on_placement_updated",
+        "LocateChanged": "on_locate_changed",
+        "OrderChanged": "on_order_changed",
+        "PlacementChanged": "on_placement_changed",
         "PositionChanged": "on_position_changed",
         "ReplaceMergedInstrument": "on_replace_merged_instrument",
         "ReportVenueCatalogue": "on_report_venue_catalogue",
@@ -48,8 +48,8 @@ class Role(RoleBase):
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
-        "OrderUpdated",
-        "BookingUpdated",
+        "OrderChanged",
+        "BookingChanged",
         "AlertChanged",
     })
     #: The role's acts, by method.
@@ -144,7 +144,7 @@ class Role(RoleBase):
         Required: the oms suite's `books-an-overfill-to-the-error-account` expects it heard."""
 
     @abstractmethod
-    async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
+    async def on_booking_changed(self, heard: Heard[ops.BookingChangedEvent]) -> None:
         """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
         within scope, by the account the booking is in. Required: the oms suite's `books-an-
         order-to-its-instructed-accounts` expects it heard."""
@@ -160,15 +160,15 @@ class Role(RoleBase):
         """W11.13: W9's PositionChanged follows for each position it moved. Optional: heard only
         where a class overrides it."""
 
-    async def on_locate_updated(self, heard: Heard[ops.LocateUpdatedEvent]) -> None:
-        """W11.18: LocateUpdated. Optional: heard only where a class overrides it."""
+    async def on_locate_changed(self, heard: Heard[ops.LocateChangedEvent]) -> None:
+        """W11.18: LocateChanged. Optional: heard only where a class overrides it."""
 
     @abstractmethod
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Required: the oms suite's `releases-a-proposed-order` expects
+    async def on_order_changed(self, heard: Heard[ops.OrderChangedEvent]) -> None:
+        """W11.13: OrderChanged. Required: the oms suite's `releases-a-proposed-order` expects
         it heard."""
 
-    async def on_placement_updated(self, heard: Heard[ops.PlacementUpdatedEvent]) -> None:
+    async def on_placement_changed(self, heard: Heard[ops.PlacementChangedEvent]) -> None:
         """W11.13: To the `ems`, `oms` and `compliance` within scope, and to the connectivity
         plugin it names, alone of its role (matrix/directed.tsv). Optional: heard only where a
         class overrides it."""

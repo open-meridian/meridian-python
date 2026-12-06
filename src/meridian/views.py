@@ -16,7 +16,7 @@ matcher, each delivery naming the subscriptions it matched.
 
 **A standing job's figures** (contract v30): a selector naming `job_ids`
 keeps the job's figures, values and what was not evaluated, each by its key,
-from `DerivedSeriesUpdated` in the job's sequence; a gap in it, a loss or a
+from `DerivedSeriesChanged` in the job's sequence; a gap in it, a loss or a
 broken stream reads the whole answer again (`ReadJobAnswer`), and a job the
 component no longer holds is registered again (`analytics.Jobs.standing`).
 

@@ -119,6 +119,11 @@ class PluginOperationsStub(object):
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresResult.FromString,
                 _registered_method=True)
+        self.ListAccounts = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/ListAccounts',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsResult.FromString,
+                _registered_method=True)
         self.ListActivities = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/ListActivities',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListActivitiesParams.SerializeToString,
@@ -348,11 +353,6 @@ class PluginOperationsStub(object):
                 '/meridian.plugin.v1.PluginOperations/ReResolveActivity',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityResult.FromString,
-                _registered_method=True)
-        self.ReadAccountsForLinking = channel.unary_unary(
-                '/meridian.plugin.v1.PluginOperations/ReadAccountsForLinking',
-                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingParams.SerializeToString,
-                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingResult.FromString,
                 _registered_method=True)
         self.ReadAgentOrdersDemoOnly = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/ReadAgentOrdersDemoOnly',
@@ -823,6 +823,13 @@ class PluginOperationsServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListAccounts(self, request, context):
+        """W6.4: platform.config.query.list-accounts (query; stable).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def ListActivities(self, request, context):
         """W2.11: platform.street.query.list-activities (query; preview).
         """
@@ -1145,13 +1152,6 @@ class PluginOperationsServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def ReadAccountsForLinking(self, request, context):
-        """W6.4: platform.config.query.accounts (query; stable).
-        """
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
     def ReadAgentOrdersDemoOnly(self, request, context):
         """W11.39: platform.book.query.read-agent-orders-demo-only (query; preview).
         """
@@ -1181,7 +1181,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReadOrderHistory(self, request, context):
-        """W11.17: platform.book.query.order-history (query; stable).
+        """W11.17: platform.book.query.read-order-history (query; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1202,7 +1202,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReadVenueCatalogue(self, request, context):
-        """W11.20: platform.config.query.venue-catalogue (query; stable).
+        """W11.20: platform.config.query.read-venue-catalogue (query; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1300,7 +1300,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def RecordHoldingsStatement(self, request, context):
-        """W2.2: platform.street.command.record-statement (command; stable).
+        """W2.2: platform.street.command.record-holdings-statement (command; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1468,7 +1468,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReportExternalAccounts(self, request, context):
-        """W2.8: platform.custody.{instance}.event.external-accounts (event; stable).
+        """W2.8: platform.custody.{instance}.event.external-accounts-reported (event; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1489,14 +1489,14 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReportMissingInstrument(self, request, context):
-        """W3.2: platform.reference.event.instrument-missing (event; stable).
+        """W3.2: platform.reference.event.missing-instrument-detected (event; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def ReportMissingVenue(self, request, context):
-        """W3.15: platform.reference.event.venue-missing (event; preview).
+        """W3.15: platform.reference.event.missing-venue-detected (event; preview).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1517,7 +1517,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReportSyncStatus(self, request, context):
-        """W2.1: platform.custody.{instance}.event.sync-status (event; stable).
+        """W2.1: platform.custody.{instance}.event.sync-status-reported (event; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1531,7 +1531,7 @@ class PluginOperationsServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ReportVenueCatalogue(self, request, context):
-        """W11.20: platform.config.event.venue-catalogue (event; stable).
+        """W11.20: platform.config.event.venue-catalogue-reported (event; stable).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1723,6 +1723,11 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     servicer.ListAccountFigures,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresResult.SerializeToString,
+            ),
+            'ListAccounts': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListAccounts,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsResult.SerializeToString,
             ),
             'ListActivities': grpc.unary_unary_rpc_method_handler(
                     servicer.ListActivities,
@@ -1953,11 +1958,6 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     servicer.ReResolveActivity,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityResult.SerializeToString,
-            ),
-            'ReadAccountsForLinking': grpc.unary_unary_rpc_method_handler(
-                    servicer.ReadAccountsForLinking,
-                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingParams.FromString,
-                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingResult.SerializeToString,
             ),
             'ReadAgentOrdersDemoOnly': grpc.unary_unary_rpc_method_handler(
                     servicer.ReadAgentOrdersDemoOnly,
@@ -2764,6 +2764,33 @@ class PluginOperations(object):
             '/meridian.plugin.v1.PluginOperations/ListAccountFigures',
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresParams.SerializeToString,
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountFiguresResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListAccounts(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/ListAccounts',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.ListAccountsResult.FromString,
             options,
             channel_credentials,
             insecure,
@@ -4006,33 +4033,6 @@ class PluginOperations(object):
             '/meridian.plugin.v1.PluginOperations/ReResolveActivity',
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityParams.SerializeToString,
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ReResolveActivityResult.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def ReadAccountsForLinking(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/meridian.plugin.v1.PluginOperations/ReadAccountsForLinking',
-            meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingParams.SerializeToString,
-            meridian_dot_plugin_dot_v1_dot_operations__pb2.ReadAccountsForLinkingResult.FromString,
             options,
             channel_credentials,
             insecure,

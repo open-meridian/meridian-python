@@ -449,7 +449,7 @@ async def test_a_reader_reads_by_business_date_by_default_named_or_side_by_side(
         default = await plugin._acts.list_prices(subjects=subjects[:1])
         assert [p.meta.source.dataset for p in default.prices] == [LIVE]
         named = await plugin._acts.list_prices(
-            subjects=subjects[:1], sources=SourceChoice(named=[DAILY])
+            subjects=subjects[:1], sources=SourceChoice(named_datasets=[DAILY])
         )
         assert [p.meta.source.dataset for p in named.prices] == [DAILY]
         both = await plugin._acts.list_prices(

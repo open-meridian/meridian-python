@@ -972,12 +972,12 @@ async def test_an_order_proposed_and_a_date_asked_for_with_the_sdk_are_the_pinne
         ("compute-date.yaml", "reply", ops.ComputeDateResult),
         ("list-orders.yaml", "reply", ops.ListOrdersResult),
         ("list-trading-instructions.yaml", "reply", ops.ListTradingInstructionsResult),
-        ("order-updated.yaml", "event", ops.OrderUpdatedEvent),
-        ("placement-updated.yaml", "event", ops.PlacementUpdatedEvent),
+        ("order-changed.yaml", "event", ops.OrderChangedEvent),
+        ("placement-changed.yaml", "event", ops.PlacementChangedEvent),
         ("execution-recorded.yaml", "event", ops.ExecutionRecordedEvent),
         ("trading-instruction-changed.yaml", "event", ops.TradingInstructionChangedEvent),
         ("unplaced-fact-recorded.yaml", "event", ops.UnplacedFactRecordedEvent),
-        ("locate-updated.yaml", "event", ops.LocateUpdatedEvent),
+        ("locate-changed.yaml", "event", ops.LocateChangedEvent),
     ):
         fixture = yaml.safe_load((fixtures_root() / _find(name)).read_text(encoding="utf-8"))
         if section not in (fixture.get("expected_proto_bytes_b64") or {}):

@@ -50,8 +50,16 @@ async def test_a_fills_settlement_date_passes_on_any_one_markets_inputs_named_in
                 instrument_id=AAPL, trade_date="2026-10-13"
             )
         },
-        {"spot": meridian.SpotDateInputs(pair=[EUR, USD], trade_date="2026-10-13")},
-        {"spot": meridian.SpotDateInputs(pair=[EUR, USD], at_ns=1791898262000000000)},
+        {
+            "spot": meridian.SpotDateInputs(
+                pair_instrument_ids=[EUR, USD], trade_date="2026-10-13"
+            )
+        },
+        {
+            "spot": meridian.SpotDateInputs(
+                pair_instrument_ids=[EUR, USD], at_ns=1791898262000000000
+            )
+        },
     ):
         assert check(case, await _a_fill_after(Recorder("sim-venue-1"), **inputs)) is None, (
             inputs
@@ -59,7 +67,7 @@ async def test_a_fills_settlement_date_passes_on_any_one_markets_inputs_named_in
 
     # Fewer fields than one market's inputs need passes none of the ways.
     for inputs in (
-        {"spot": meridian.SpotDateInputs(pair=[EUR, USD])},
+        {"spot": meridian.SpotDateInputs(pair_instrument_ids=[EUR, USD])},
         {"spot": meridian.SpotDateInputs(at_ns=1791898262000000000)},
         {"settlement": meridian.SettlementDateInputs(instrument_id=AAPL)},
     ):
@@ -146,7 +154,7 @@ async def test_a_roll_is_reported_with_its_date_reads_answer_and_never_an_accoun
     assert check(suite("connectivity").case("reports-a-value-date-roll"), recorder) is None
     (rolled,) = recorder.on("ReportValueDateRoll")
     assert isinstance(rolled, ops.ReportValueDateRollParams)
-    assert list(rolled.pair) == [EUR, USD]
+    assert list(rolled.pair_instrument_ids) == [EUR, USD]
     assert (rolled.from_value_date, rolled.to_value_date) == ("2026-10-15", "2026-10-16")
     assert rolled.value_date_basis.rule.kind == ops.DATE_RULE_KIND_SPOT
     # The account is the sidecar's to stamp from the ems's map.
@@ -174,10 +182,10 @@ async def test_a_commission_is_its_own_fee_kind_and_an_fx_order_names_its_quote_
         side="buy",
         quantity=Decimal("10000"),
         order_type="market",
-        dealt_currency=EUR,
-        quote_currency=USD,
+        dealt_currency_instrument_id=EUR,
+        quote_currency_instrument_id=USD,
     )
     (proposed,) = recorder.on("ProposeOrder")
-    assert (proposed.instrument_id, proposed.quote_currency) == (EUR, USD)
-    assert ops.Order.DESCRIPTOR.fields_by_name["quote_currency"].number == 44
+    assert (proposed.instrument_id, proposed.quote_currency_instrument_id) == (EUR, USD)
+    assert ops.Order.DESCRIPTOR.fields_by_name["quote_currency_instrument_id"].number == 44
     assert ops.Execution.DESCRIPTOR.fields_by_name["venue_client_order_id"].number == 40
