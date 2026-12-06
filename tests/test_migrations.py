@@ -3278,3 +3278,61 @@ def test_a_string_only_holding_a_rows_name_is_not_renamed() -> None:
     result = _names(near)
     assert result.files == {}
     assert left_by_hand(result) == []
+
+
+def test_a_deliverys_arm_is_renamed_where_only_the_wire_names_it() -> None:
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as pb
+
+
+        def arm(delivery, got):
+            made = pb.Delivery(order_updated=pb.OrderUpdatedEvent(), other=1)
+            if delivery.HasField("placement_updated") or got.booking_updated.booking:
+                delivery.ClearField('locate_updated')
+            if delivery.WhichOneof("item") == "custodial_position_updated":
+                return made
+            if delivery.WhichOneof("item") in ("derived_series_updated", "order_updated"):
+                return None
+            match delivery.WhichOneof("item"):
+                case "booking_updated" | "locate_updated":
+                    return delivery.order_updated
+            return helper(order_updated=1)
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as pb
+
+
+        def arm(delivery, got):
+            made = pb.Delivery(order_changed=pb.OrderChangedEvent(), other=1)
+            if delivery.HasField("placement_changed") or got.booking_changed.booking:
+                delivery.ClearField('locate_changed')
+            if delivery.WhichOneof("item") == "custodial_position_changed":
+                return made
+            if delivery.WhichOneof("item") in ("derived_series_changed", "order_changed"):
+                return None
+            match delivery.WhichOneof("item"):
+                case "booking_changed" | "locate_changed":
+                    return delivery.order_changed
+            return helper(order_updated=1)
+        """
+    )
+    assert _counted(result) == {"delivery-arms": 10, "changed-event-classes": 1}
+    assert left_by_hand(result) == []
+
+
+def test_an_arms_name_as_a_string_elsewhere_is_left_by_hand() -> None:
+    result = _names(
+        """\
+        KEYS = {"order_updated": 1}
+        SEEN = "placement_updated" in seen
+        STAYS = ("order_updated_at", "an order_updated arm")
+        """
+    )
+    assert result.files == {}
+    assert left_by_hand(result) == [
+        ("arm-key", "src/p/x.py", 1),
+        ("arm-key", "src/p/x.py", 2),
+    ]

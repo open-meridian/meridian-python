@@ -59,6 +59,15 @@ the name: "ReadMoves", "ListUsageReports", "SetReportsUsage" and "WithdrawPermis
 become "ListMoves", "ListInstrumentUsageReports", "SetReportsInstrumentUsage" and \
 "RevokePermission""""
 
+[[rewrites]]
+rule = "delivery-arms"
+what = """a Delivery's arm, renamed with its event: `.order_updated`, \
+`.placement_updated`, `.booking_updated`, `.locate_updated`, \
+`.custodial_position_updated` and `.derived_series_updated` become `.order_changed` \
+and the rest as an attribute and as a keyword of the SDK's `Delivery(...)`, and as a \
+string only where the wire's oneof is meant: HasField's or ClearField's argument, \
+or compared with (==, !=, in) or matched on a `WhichOneof(...)`"""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
@@ -69,3 +78,12 @@ instead = """pin both to one core of contract 31 by digest -- \
 `meridian-harness:<core>@sha256:<digest>`, the digests `docker buildx imagetools \
 inspect` names -- and say the core and its contract in the comment above them \
 (`# Core <sha>, contract v31, ...`)"""
+
+[[by_hand]]
+rule = "arm-key"
+what = """a string whose whole value is a Delivery's old arm ("order_updated" and the \
+five others) anywhere but HasField, ClearField or a WhichOneof's comparison: it may \
+be the arm, or a key of the plugin's own or a vendor's, which the migration cannot \
+tell apart and never rewrites"""
+instead = """where it names the wire's arm, write the new one ("order_changed" and the \
+rest); where it is the plugin's own key or a vendor's, keep it"""

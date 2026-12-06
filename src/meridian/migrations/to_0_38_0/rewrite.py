@@ -10,10 +10,13 @@ contract's step names them. migration.toml, beside this, records the rules.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import libcst as cst
+from libcst.metadata import MetadataWrapper, PositionProvider
 
 from .. import Finding, Rewritten, core_pins
-from .._cst import line_of
+from .._cst import Imports, dotted, imports_of, line_of
 
 #: The contract this step's release declares.
 CONTRACT = 31
@@ -58,6 +61,18 @@ ROWS = {
     "WithdrawPermission": ("RevokePermission", "n2-rows"),
 }  # fmt: skip
 
+#: meridian.plugin.v1.Delivery's arms, renamed with their events (rows 28
+#: to 33): as an attribute, a keyword of the SDK's Delivery, and a string
+#: only where the wire's oneof is meant -- HasField's or ClearField's
+#: argument, or compared with or matched on a WhichOneof. Elsewhere such a
+#: string could be anything's key, and is named for a person.
+ARMS = {
+    f"{record}_updated": f"{record}_changed"
+    for record in (
+        "order", "placement", "booking", "locate", "custodial_position", "derived_series",
+    )
+}  # fmt: skip
+
 #: Names renamed wherever a name spells them, each with its rule: none is
 #: a word a plugin or a vendor would use for anything else.
 _NAMES = {
@@ -77,9 +92,35 @@ def _string(node: cst.SimpleString, value: str) -> cst.SimpleString:
     return node.with_changes(value=f"{node.prefix}{node.quote}{value}{node.quote}")
 
 
+def sdk_callee(func: cst.BaseExpression, imports: Imports) -> str | None:
+    """The name a call's callee has in the SDK, when the SDK binds it: a
+    name imported from a meridian module, or an attribute of one so bound
+    (`ops.Order` for `from meridian.plugin.v1 import operations_pb2 as ops`,
+    `meridian.Job`). None for anything else, a plugin's own class of the
+    same name among them."""
+    if isinstance(func, cst.Name):
+        return imports.names.get(func.value)
+    if isinstance(func, cst.Attribute):
+        base = dotted(func.value)
+        root = None if base is None else base.split(".")[0]
+        if root is not None and (root in imports.modules or root in imports.names):
+            return func.attr.value
+    return None
+
+
+def _method(node: cst.BaseExpression, *names: str) -> bool:
+    """A call of a method named one of `names`: `x.WhichOneof(...)`."""
+    return (
+        isinstance(node, cst.Call)
+        and isinstance(node.func, cst.Attribute)
+        and node.func.attr.value in names
+    )
+
+
 class _Names(cst.CSTTransformer):
-    def __init__(self) -> None:
+    def __init__(self, imports: Imports) -> None:
         super().__init__()
+        self.imports = imports
         self.rules: list[str] = []
         # Strings that are not a value of their own: a docstring, or a part
         # of an implicitly joined string.
@@ -111,6 +152,90 @@ class _Names(cst.CSTTransformer):
         self.rules.append(rule)
         return _string(updated_node, new)
 
+    def _arm(self, node: cst.BaseExpression) -> cst.BaseExpression:
+        """A string naming an arm, renamed; a tuple, list or set of them,
+        each; anything else as it is."""
+        if isinstance(node, cst.SimpleString):
+            new = ARMS.get(_value(node) or "")
+            if new is None:
+                return node
+            self.rules.append("delivery-arms")
+            return _string(node, new)
+        if isinstance(node, cst.Tuple | cst.List | cst.Set):
+            return node.with_changes(
+                elements=[
+                    each.with_changes(value=self._arm(each.value)) for each in node.elements
+                ]
+            )
+        return node
+
+    def leave_Attribute(
+        self, original_node: cst.Attribute, updated_node: cst.Attribute
+    ) -> cst.Attribute:
+        new = ARMS.get(updated_node.attr.value)
+        if new is None:
+            return updated_node
+        self.rules.append("delivery-arms")
+        return updated_node.with_changes(attr=updated_node.attr.with_changes(value=new))
+
+    def leave_Call(self, original_node: cst.Call, updated_node: cst.Call) -> cst.Call:
+        if _method(updated_node, "HasField", "ClearField") and updated_node.args:
+            first = updated_node.args[0]
+            return updated_node.with_changes(
+                args=[first.with_changes(value=self._arm(first.value)), *updated_node.args[1:]]
+            )
+        if sdk_callee(updated_node.func, self.imports) == "Delivery":
+            return updated_node.with_changes(args=[self._keyword(a) for a in updated_node.args])
+        return updated_node
+
+    def _keyword(self, arg: cst.Arg) -> cst.Arg:
+        new = None if arg.keyword is None else ARMS.get(arg.keyword.value)
+        if new is None or arg.keyword is None:
+            return arg
+        self.rules.append("delivery-arms")
+        return arg.with_changes(keyword=arg.keyword.with_changes(value=new))
+
+    def leave_Comparison(
+        self, original_node: cst.Comparison, updated_node: cst.Comparison
+    ) -> cst.Comparison:
+        operands: Sequence[cst.BaseExpression] = [
+            updated_node.left,
+            *(target.comparator for target in updated_node.comparisons),
+        ]
+        if not any(_method(each, "WhichOneof") for each in operands):
+            return updated_node
+        return updated_node.with_changes(
+            left=self._arm(updated_node.left),
+            comparisons=[
+                target.with_changes(comparator=self._arm(target.comparator))
+                for target in updated_node.comparisons
+            ],
+        )
+
+    def leave_Match(self, original_node: cst.Match, updated_node: cst.Match) -> cst.Match:
+        if not _method(updated_node.subject, "WhichOneof"):
+            return updated_node
+        return updated_node.with_changes(
+            cases=[
+                case.with_changes(pattern=self._pattern(case.pattern))
+                for case in updated_node.cases
+            ]
+        )
+
+    def _pattern(self, pattern: cst.MatchPattern) -> cst.MatchPattern:
+        if isinstance(pattern, cst.MatchValue):
+            return pattern.with_changes(value=self._arm(pattern.value))
+        if isinstance(pattern, cst.MatchOr):
+            return pattern.with_changes(
+                patterns=[
+                    each.with_changes(pattern=self._pattern(each.pattern))
+                    for each in pattern.patterns
+                ]
+            )
+        if isinstance(pattern, cst.MatchAs) and pattern.pattern is not None:
+            return pattern.with_changes(pattern=self._pattern(pattern.pattern))
+        return pattern
+
     def leave_Name(self, original_node: cst.Name, updated_node: cst.Name) -> cst.Name:
         renamed = _NAMES.get(updated_node.value)
         if renamed is None:
@@ -123,16 +248,44 @@ class _Names(cst.CSTTransformer):
 def _mentions(text: str) -> bool:
     """Whether the file spells any name this step rewrites: most do not,
     and are not parsed."""
-    return any(old in text for old in (*_NAMES, *ROWS))
+    return any(old in text for old in (*_NAMES, *ROWS, *ARMS))
 
 
 def rewrite(path: str, text: str) -> Rewritten:
     if not path.endswith(".py") or not _mentions(text):
         return Rewritten(text)
     module = cst.parse_module(text)
-    names = _Names()
+    names = _Names(imports_of(module))
     rewritten = module.visit(names)
     return Rewritten(rewritten.code, tuple(names.rules))
+
+
+class _Left(cst.CSTVisitor):
+    """What is left by hand in a file the rewrites have run over."""
+
+    METADATA_DEPENDENCIES = (PositionProvider,)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[tuple[int, str]] = []
+        self.parts: set[int] = set()
+
+    def _at(self, node: cst.CSTNode, rule: str) -> None:
+        self.found.append((self.get_metadata(PositionProvider, node).start.line, rule))
+
+    def visit_Expr(self, node: cst.Expr) -> None:
+        if isinstance(node.value, cst.SimpleString):
+            self.parts.add(id(node.value))
+
+    def visit_ConcatenatedString(self, node: cst.ConcatenatedString) -> bool:
+        return False  # a part of a joined string is no key of its own
+
+    def visit_SimpleString(self, node: cst.SimpleString) -> None:
+        if id(node) in self.parts:
+            return
+        value = _value(node) or ""
+        if value in ARMS:
+            self._at(node, "arm-key")
 
 
 def left(path: str, text: str) -> list[Finding]:
@@ -141,4 +294,10 @@ def left(path: str, text: str) -> list[Finding]:
             Finding("core-images", path, line, line_of(text, line))
             for line in core_pins(path, text, CONTRACT)
         ]
-    return []
+    if not path.endswith(".py") or not any(old in text for old in ARMS):
+        return []
+    found = _Left()
+    MetadataWrapper(cst.parse_module(text)).visit(found)
+    return [
+        Finding(rule, path, line, line_of(text, line)) for line, rule in sorted(found.found)
+    ]
