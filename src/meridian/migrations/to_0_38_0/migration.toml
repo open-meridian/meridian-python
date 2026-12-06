@@ -43,6 +43,22 @@ TENOR_DATE_INPUTS_PAIR_COUNT and SPOT_DATE_RULE_PAIR_COUNT become \
 ..._PAIR_INSTRUMENT_IDS_COUNT; SOURCE_CHOICE_NAMED_COUNT becomes \
 SOURCE_CHOICE_NAMED_DATASETS_COUNT"""
 
+[[rewrites]]
+rule = "changed-rows"
+what = """a row a record's change is heard by, as a string whose whole value is its \
+name -- in a row list, a subscription, a delivery's name, a dict's key: \
+"OrderUpdated", "PlacementUpdated", "BookingUpdated", "LocateUpdated", \
+"CustodialPositionUpdated" and "DerivedSeriesUpdated" become "OrderChanged" and the \
+rest; a string only holding one ("an OrderUpdated row", an f-string, a docstring, a \
+part of a joined string) is left"""
+
+[[rewrites]]
+rule = "n2-rows"
+what = """the four rows renamed with their messages, as a string whose whole value is \
+the name: "ReadMoves", "ListUsageReports", "SetReportsUsage" and "WithdrawPermission" \
+become "ListMoves", "ListInstrumentUsageReports", "SetReportsInstrumentUsage" and \
+"RevokePermission""""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \

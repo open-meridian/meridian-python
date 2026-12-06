@@ -3226,3 +3226,55 @@ def test_the_renamed_classes_and_counts_are_the_sdks() -> None:
         assert hasattr(ops, new), new
     for new in code.BOUNDS.values():
         assert hasattr(bounds, new), new
+
+
+def test_a_rows_name_as_a_whole_string_is_renamed() -> None:
+    result = _names(
+        """\
+        ROWS = ["OrderUpdated", 'PlacementUpdated', "BookingUpdated", "LocateUpdated"]
+        HEARD = {"CustodialPositionUpdated": 1, "DerivedSeriesUpdated": 2}
+        N2 = ("ReadMoves", "ListUsageReports")
+        N2B = ("SetReportsUsage", "WithdrawPermission")
+
+
+        async def follow(subscribe, heard):
+            orders = await subscribe("OrderUpdated")
+            return orders if heard.row == r"PlacementUpdated" else None
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        ROWS = ["OrderChanged", 'PlacementChanged', "BookingChanged", "LocateChanged"]
+        HEARD = {"CustodialPositionChanged": 1, "DerivedSeriesChanged": 2}
+        N2 = ("ListMoves", "ListInstrumentUsageReports")
+        N2B = ("SetReportsInstrumentUsage", "RevokePermission")
+
+
+        async def follow(subscribe, heard):
+            orders = await subscribe("OrderChanged")
+            return orders if heard.row == r"PlacementChanged" else None
+        """
+    )
+    assert _counted(result) == {"changed-rows": 8, "n2-rows": 4}
+    assert left_by_hand(result) == []
+
+
+def test_a_string_only_holding_a_rows_name_is_not_renamed() -> None:
+    near = textwrap.dedent(
+        """\
+        '''OrderUpdated'''
+
+
+        def f(x):
+            "OrderUpdated"
+            # "OrderUpdated" in a comment
+            return (
+                "OrderUpdatedAt", "an OrderUpdated row", "order-updated", "orderUpdated",
+                f"{x}OrderUpdated", f"OrderUpdated", b"OrderUpdated",
+                "Order" "Updated", "OrderUpdated" "Late", "ReadMovesAll", "OrderUpdated ",
+            )
+        """
+    )
+    result = _names(near)
+    assert result.files == {}
+    assert left_by_hand(result) == []
