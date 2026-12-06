@@ -22,7 +22,9 @@ ListInstrumentUsageReports, SetReportsInstrumentUsage and RevokePermission.
 Contract 31 removes three request fields deprecated since contract v11:
 an ExternalAccount's venue_account_type, and a holding's or a statement's
 currency_assumed and a holding's also_counted_in_cash. A keyword spelling one
-is dropped, and named for a person where it said something.
+is dropped, and named for a person where it said something. A leg's fill
+names its package's fill by package_venue_execution_id: the book sets a
+leg's package_execution_id itself, and refuses a request carrying one.
 Breaking: a plugin spelling an old name fails to import, is refused, or is
 never called.
 """
@@ -142,6 +144,14 @@ since contract v11; a sidecar of 31 reads none), as a keyword of the typed op \
 `.record_holding(...)` on any receiver, or of its Params: the argument goes; a \
 method of the plugin's own of the name taking it keeps it"""
 
+[[rewrites]]
+rule = "leg-package-fill"
+what = """a leg's `package_execution_id=` as a keyword of the typed op \
+`.report_execution(...)` on any receiver, which a book of contract 31 refuses: it \
+becomes `package_venue_execution_id=`, the venue's ID for the package's fill; a method \
+of the plugin's own of the name taking it keeps it, and a recorded Execution's \
+`package_execution_id`, the book's own, is read as before"""
+
 [[by_hand]]
 rule = "removed-field-said"
 what = """a removed field's keyword the rewrite dropped that said something -- \
@@ -198,8 +208,8 @@ plugin's own key or a vendor's, keep it"""
 
 [[by_hand]]
 rule = "field-own-op"
-what = """a call of `.propose_order`, `.create_placement` or `.report_value_date_roll` \
-keeping an old keyword because the plugin defines a method of that name taking it: \
+what = """a call of `.propose_order`, `.create_placement`, `.report_value_date_roll` or \
+`.report_execution` keeping an old keyword because the plugin defines a method of that name taking it: \
 the migration cannot tell which the call reaches"""
 instead = """where the call reaches the SDK's typed op, write the new keyword; where it \
 reaches the plugin's own method, keep it, or rename both"""

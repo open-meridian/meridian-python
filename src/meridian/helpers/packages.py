@@ -138,7 +138,7 @@ async def report_fill(
                 quantity=leg.quantity,
                 price=leg.price,
                 multi_leg_reporting_type="leg",
-                package_execution_id=venue_execution_id,
+                package_venue_execution_id=venue_execution_id,
                 idempotency_key=f"fill:{leg.venue_execution_id}",
                 **common,
             )

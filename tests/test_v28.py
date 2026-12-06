@@ -164,7 +164,7 @@ async def test_a_package_fill_links_each_leg_to_the_package() -> None:
         ops.MULTI_LEG_REPORTING_TYPE_PACKAGE,
         ops.MULTI_LEG_REPORTING_TYPE_LEG,
     ]
-    assert sent[1].package_execution_id == "PKG" and sent[1].instrument_id == "INS-C1"
+    assert sent[1].package_venue_execution_id == "PKG" and sent[1].instrument_id == "INS-C1"
 
 
 # ── Quality at the edge ──────────────────────────────────────────────────

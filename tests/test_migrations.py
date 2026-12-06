@@ -3548,6 +3548,51 @@ def test_a_plugins_own_fields_and_methods_of_the_old_names_are_left() -> None:
     ]
 
 
+def test_a_legs_package_execution_id_keyword_becomes_package_venue_execution_id() -> None:
+    # Contract 31 (row 43): the book sets a leg's package_execution_id and
+    # refuses a request carrying one; the leg names its package's fill by
+    # the venue's ID. The typed op's keyword is renamed on any receiver; a
+    # recorded Execution's field, the book's own, is read as before, and a
+    # method of the plugin's own of the name keeps what it takes.
+    result = _names(
+        """\
+        async def legs(self, ops, fill, recorded):
+            await ops.report_execution(
+                account_id=A,
+                multi_leg_reporting_type="leg",
+                package_execution_id=fill.package_id,
+            )
+            return recorded.package_execution_id
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        async def legs(self, ops, fill, recorded):
+            await ops.report_execution(
+                account_id=A,
+                multi_leg_reporting_type="leg",
+                package_venue_execution_id=fill.package_id,
+            )
+            return recorded.package_execution_id
+        """
+    )
+    assert _counted(result) == {"leg-package-fill": 1}
+    assert left_by_hand(result) == []
+
+    own = _names(
+        """\
+        class Desk:
+            async def report_execution(self, *, package_execution_id=""):
+                return package_execution_id
+
+            async def leg(self, fill):
+                await self.report_execution(package_execution_id=fill.package_id)
+        """
+    )
+    assert own.files == {}
+    assert left_by_hand(own) == [("field-own-op", "src/p/x.py", 6)]
+
+
 def test_an_external_accounts_venue_account_type_is_dropped() -> None:
     # Removed in contract 31: the argument goes, the last kept taking the
     # last one's comma; one that said something is named for a person.
@@ -3714,4 +3759,7 @@ def test_the_renamed_fields_are_the_sdks() -> None:
     for op, renamed in code.OPS.items():
         taken = set(inspect.signature(getattr(meridian.operations.Operations, op)).parameters)
         for old, new in renamed.items():
-            assert new in taken and old not in taken, (op, new)
+            # A leg's package_execution_id stays a field of the wire's
+            # request, which a book of contract 31 refuses (row 43).
+            kept = (op, old) == ("report_execution", "package_execution_id")
+            assert new in taken and (kept or old not in taken), (op, new)

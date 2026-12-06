@@ -1346,7 +1346,7 @@
               "row": "ReportExecution",
               "fields": {
                 "multi_leg_reporting_type": "MULTI_LEG_REPORTING_TYPE_LEG",
-                "package_execution_id": "<set>"
+                "package_venue_execution_id": "<set>"
               }
             }
           ]

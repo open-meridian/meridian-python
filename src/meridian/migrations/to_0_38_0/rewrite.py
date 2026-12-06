@@ -111,6 +111,11 @@ _CURRENCIES = {
 }
 _PAIR = {"pair": "pair_instrument_ids"}
 _DESTINATION = {"destination": "destination_venue_id"}
+#: A leg's fill names its package's fill by the venue's ID (contract 31,
+#: row 43): the typed op's keyword, which a book of 31 no longer accepts.
+#: A recorded Execution's package_execution_id is the book's own and is
+#: read as before, so no attribute, string or class keyword is named.
+_LEG = {"package_execution_id": "package_venue_execution_id"}
 
 #: The fields a record's ID names (rows 1 to 15), by the SDK's class whose
 #: keyword spells one -- the wire's message, its plugin.v1 mirror, a typed
@@ -143,7 +148,12 @@ OPS = {
     "propose_order": _CURRENCIES,
     "create_placement": _DESTINATION,
     "report_value_date_roll": _PAIR,
+    "report_execution": _LEG,
 }
+
+#: The rule an op's renamed keyword is counted under, where it is not
+#: field-keywords.
+_OP_RULES = {"report_execution": "leg-package-fill"}
 
 #: Every old field name, and its new one.
 OLD_FIELDS = {old: new for renamed in FIELDS.values() for old, new in renamed.items()}
@@ -448,7 +458,7 @@ class _Names(cst.CSTTransformer):
         new = None if old is None else renamed.get(old)
         if new is None or arg.keyword is None or (op, old) in _own:
             return arg
-        self.rules.append("field-keywords")
+        self.rules.append(_OP_RULES.get(op or "", "field-keywords"))
         return arg.with_changes(keyword=arg.keyword.with_changes(value=new))
 
     def _keyword(self, arg: cst.Arg) -> cst.Arg:
@@ -516,7 +526,8 @@ def _mentions(text: str) -> bool:
     """Whether the file spells any name this step rewrites: most do not,
     and are not parsed."""
     return any(
-        old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS, *OLD_FIELDS, *_REMOVED_NAMES)
+        old in text
+        for old in (*_NAMES, *ROWS, *ARMS, *_METHODS, *OLD_FIELDS, *_REMOVED_NAMES, *_LEG)
     )
 
 
@@ -611,7 +622,7 @@ def left(path: str, text: str) -> list[Finding]:
             Finding("core-images", path, line, line_of(text, line))
             for line in core_pins(path, text, CONTRACT)
         ]
-    if not path.endswith(".py") or not any(old in text for old in (*ARMS, *OLD_FIELDS)):
+    if not path.endswith(".py") or not any(old in text for old in (*ARMS, *OLD_FIELDS, *_LEG)):
         return []
     found = _Left()
     MetadataWrapper(cst.parse_module(text)).visit(found)
