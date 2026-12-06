@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.37.1", "0.37.2")
+    assert (steps[-1].source, steps[-1].target) == ("0.37.2", "0.38.0")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -3121,3 +3121,29 @@ def test_0363_names_a_series_built_outside_the_holder() -> None:
     assert left_by_hand(result) == [("series-without-a-holder", "src/p/chains.py", 4)]
     (step,) = result.steps
     assert not step.migration.breaking
+
+
+# ── 0.37.2 to 0.38.0: contract 31's names ────────────────────────────────
+
+
+def _names(text: str, path: str = "src/p/x.py") -> migrations.Result:
+    return migrate({path: textwrap.dedent(text)}, "0.37.2", "0.38.0")
+
+
+@pytest.mark.parametrize(
+    ("comment", "left"),
+    [
+        ("# Core 8def82a, contract v30, as published with chart 0.1.400.", [3, 4]),
+        ("# Core's images for the e2e.", [3, 4]),
+        ("# Core 1ae36f0, contract v31, as published with chart 0.1.420.", []),
+    ],
+)
+def test_core_images_pinned_below_contract_31_are_named(comment: str, left: list[int]) -> None:
+    makefile = (
+        f"E2E := 1\n{comment}\nRUNTIME_IMAGE ?= {_RUNTIME}\nHARNESS_IMAGE ?= {_HARNESS}\n"
+    )
+    result = migrate({"Makefile": makefile}, "0.37.2", "0.38.0")
+    assert result.files == {}
+    assert left_by_hand(result) == [("core-images", "Makefile", line) for line in left]
+    (step,) = result.steps
+    assert step.migration.breaking

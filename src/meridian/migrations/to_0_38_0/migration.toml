@@ -1,0 +1,37 @@
+# open-meridian 0.37.2 to 0.38.0: contract 31's names (ruling 601: a break
+# `meridian plugin migrate` rewrites, every first-party plugin moved in the
+# same contract revision).
+from = "0.37.2"
+to = "0.38.0"
+summary = """
+Contract 31's names. The six events a record's change sends are named for
+the change: OrderChangedEvent, PlacementChangedEvent, BookingChangedEvent,
+LocateChangedEvent, CustodialPositionChangedEvent and
+DerivedSeriesChangedEvent, their rows OrderChanged and the rest, their
+Delivery arms order_changed and the rest, and the role classes' handlers
+on_order_changed and the rest. ReadAccountsForLinking and
+ReadAccountsForPlacement are one row, ListAccounts (the typed op
+list_accounts, ListAccountsParams and ListAccountsResult). A field naming
+another record by its ID says so: dealt_currency_instrument_id,
+quote_currency_instrument_id, reporting_currency_instrument_id,
+pair_instrument_ids, destination_venue_id, stripped_from_instrument_id and
+named_datasets; Alert's due_by_ns and EntryMeta's published_at_ns; and
+meridian.bounds' counts follow them. The rows ReadMoves, ListUsageReports,
+SetReportsUsage and WithdrawPermission are ListMoves,
+ListInstrumentUsageReports, SetReportsInstrumentUsage and RevokePermission.
+Breaking: a plugin spelling an old name fails to import, is refused, or is
+never called.
+"""
+breaking = true
+rewrite = "rewrite.py"
+
+[[by_hand]]
+rule = "core-images"
+what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
+(`RUNTIME_IMAGE ?=`, `HARNESS_IMAGE ?=`) to a core below contract 31, or names no \
+contract for it: the migration runs with no network and cannot read a core's digest"""
+instead = """pin both to one core of contract 31 by digest -- \
+`ghcr.io/open-meridian/meridian-runtime:<core>@sha256:<digest>` and \
+`meridian-harness:<core>@sha256:<digest>`, the digests `docker buildx imagetools \
+inspect` names -- and say the core and its contract in the comment above them \
+(`# Core <sha>, contract v31, ...`)"""
