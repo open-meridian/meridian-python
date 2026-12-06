@@ -4,6 +4,24 @@ Notable changes to the Open Meridian Python SDK, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Releases
 before 0.37.2 are in the README's upgrade table.
 
+## Unreleased
+
+## 0.38.0 - 2026-12-06
+
+### Changed
+
+- **Breaking:** the SDK declares contract 31 and runs only on a core of contract 31, which refuses a plugin built for an older contract at registration. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- `OrderUpdatedEvent` and five other change events are `*ChangedEvent`, with their `Delivery` arms and handlers (`on_order_changed`). ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- `ReadAccountsForLinking` and `ReadAccountsForPlacement` are `ListAccounts`. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- Four more rows and the fields naming a record by its ID are renamed (`pair_instrument_ids`); the README's upgrade table lists them, and `meridian plugin migrate` rewrites them. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- A leg's fill names its package's fill by `package_venue_execution_id` (was `package_execution_id`). ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- The book's list results carry `watermark` (was `as_of`); `meridian plugin migrate` does not rewrite it. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+- `helpers.packages.report_fill` and the connectivity `Trader` key a fill `fill:<finality level>:<venue execution ID>`, level 0 where none is stated. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+
+### Removed
+
+- Deprecated request fields: a holdings statement's flat `buying_power`, `margin_requirement`, `maintenance_excess` and `currency_assumed`; a holding's `currency_assumed` and `also_counted_in_cash`; `ExternalAccount.venue_account_type`. ([#70](https://github.com/open-meridian/meridian-python/pull/70))
+
 ## 0.37.2 - 2026-11-28
 
 ### Fixed

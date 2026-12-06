@@ -161,6 +161,19 @@ def _find(name: str) -> pathlib.Path:
     return match.relative_to(fixtures_root())
 
 
+def _kinds_case(register: dict) -> dict:
+    """The register fixture's case for what contract v16 added: a plugin at
+    the edge declaring its kinds of raw record. From contract 31 every case
+    declares v31, the floor, so the case is found by what it declares."""
+    found = []
+    for case in register["cases"]:
+        declared = case.get("request_fields", {}).get("declaration", {})
+        if declared.get("storage", {}).get("record_kinds"):
+            found.append(case)
+    (case,) = found
+    return case
+
+
 def test_there_are_pins_to_check() -> None:
     """A suite that found nothing is a suite that proves nothing.
 
@@ -450,11 +463,7 @@ async def test_a_move_made_with_the_sdk_is_the_pinned_bytes(
     asked = fixture["request"]["fields"]
     pins = fixture["expected_proto_bytes_b64"]
     register = yaml.safe_load((fixtures_root() / _find("register.yaml")).read_text("utf-8"))
-    (v16,) = [
-        case
-        for case in register["cases"]
-        if case.get("request_fields", {}).get("schema_version") == "v16"
-    ]
+    v16 = _kinds_case(register)
     declared = v16["request_fields"]["declaration"]["storage"]
     storage = meridian.Storage(
         retention_days=declared["retention_days"],
@@ -517,11 +526,7 @@ async def test_the_v16_declaration_and_heartbeat_cases_are_what_the_sdk_sends(
     from meridian.v1 import sidecar_pb2
 
     register = yaml.safe_load((fixtures_root() / _find("register.yaml")).read_text("utf-8"))
-    (v16,) = [
-        case
-        for case in register["cases"]
-        if case.get("request_fields", {}).get("schema_version") == "v16"
-    ]
+    v16 = _kinds_case(register)
     given = v16["request_fields"]["declaration"]
     declaration = meridian.Declaration(
         settings=[meridian.Setting(name, secret=True) for name in given["secret_settings"]],
@@ -967,12 +972,12 @@ async def test_an_order_proposed_and_a_date_asked_for_with_the_sdk_are_the_pinne
         ("compute-date.yaml", "reply", ops.ComputeDateResult),
         ("list-orders.yaml", "reply", ops.ListOrdersResult),
         ("list-trading-instructions.yaml", "reply", ops.ListTradingInstructionsResult),
-        ("order-updated.yaml", "event", ops.OrderUpdatedEvent),
-        ("placement-updated.yaml", "event", ops.PlacementUpdatedEvent),
+        ("order-changed.yaml", "event", ops.OrderChangedEvent),
+        ("placement-changed.yaml", "event", ops.PlacementChangedEvent),
         ("execution-recorded.yaml", "event", ops.ExecutionRecordedEvent),
         ("trading-instruction-changed.yaml", "event", ops.TradingInstructionChangedEvent),
         ("unplaced-fact-recorded.yaml", "event", ops.UnplacedFactRecordedEvent),
-        ("locate-updated.yaml", "event", ops.LocateUpdatedEvent),
+        ("locate-changed.yaml", "event", ops.LocateChangedEvent),
     ):
         fixture = yaml.safe_load((fixtures_root() / _find(name)).read_text(encoding="utf-8"))
         if section not in (fixture.get("expected_proto_bytes_b64") or {}):

@@ -35,14 +35,14 @@ class Role(RoleBase):
         "ActivityReResolved": "on_activity_re_resolved",
         "ActivityRecorded": "on_activity_recorded",
         "AlertChanged": "on_alert_changed",
-        "BookingUpdated": "on_booking_updated",
+        "BookingChanged": "on_booking_changed",
         "BreakChanged": "on_break_changed",
-        "CustodialPositionUpdated": "on_custodial_position_updated",
+        "CustodialPositionChanged": "on_custodial_position_changed",
         "EventGroupChanged": "on_event_group_changed",
         "ExecutionRecorded": "on_execution_recorded",
         "FactorsRecorded": "on_factors_recorded",
         "LifecycleEventRecorded": "on_lifecycle_event_recorded",
-        "OrderUpdated": "on_order_updated",
+        "OrderChanged": "on_order_changed",
         "OutcomesRecorded": "on_outcomes_recorded",
         "PositionChanged": "on_position_changed",
         "ReplaceMergedInstrument": "on_replace_merged_instrument",
@@ -154,7 +154,7 @@ class Role(RoleBase):
         """W11.35: W11.35: to `compliance`, `reporting`, `oms` and `operations` within scope.
         Optional: heard only where a class overrides it."""
 
-    async def on_booking_updated(self, heard: Heard[ops.BookingUpdatedEvent]) -> None:
+    async def on_booking_changed(self, heard: Heard[ops.BookingChangedEvent]) -> None:
         """W11.30: W11.30: to `operations`, `oms`, `compliance`, `portfolio` and `reporting`
         within scope, by the account the booking is in. Optional: heard only where a class
         overrides it."""
@@ -162,7 +162,7 @@ class Role(RoleBase):
     async def on_break_changed(self, heard: Heard[ops.BreakChangedEvent]) -> None:
         """W9.8: BreakChanged. Optional: heard only where a class overrides it."""
 
-    async def on_custodial_position_updated(self, heard: Heard[ops.CustodialPositionUpdatedEvent]) -> None:
+    async def on_custodial_position_changed(self, heard: Heard[ops.CustodialPositionChangedEvent]) -> None:
         """W2.6: A custodial position that changed, and the statement that changed it. Optional:
         heard only where a class overrides it."""
 
@@ -182,8 +182,8 @@ class Role(RoleBase):
         """W9.19: Contract v28 (W9.19): LifecycleEventRecorded's event. Optional: heard only
         where a class overrides it."""
 
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Optional: heard only where a class overrides it."""
+    async def on_order_changed(self, heard: Heard[ops.OrderChangedEvent]) -> None:
+        """W11.13: OrderChanged. Optional: heard only where a class overrides it."""
 
     async def on_outcomes_recorded(self, heard: Heard[ops.OutcomesRecordedEvent]) -> None:
         """W10.5: An outcome the lake recorded, on its dataset's subject (contract v23).

@@ -122,6 +122,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from ..._durable import write_whole
+from ..._execution_id import fact_key
 from ..._numbers import number
 from ...client import AccountScope
 from ...errors import MeridianError
@@ -750,8 +751,8 @@ class Trader(Role):
                     await self._resume(placement, order, listed.executions)
             for placement in listed.placements:
                 await self._resume(placement, orders.get(placement.order_id), listed.executions)
-            if listed.HasField("as_of"):
-                self.watermark = listed.as_of
+            if listed.HasField("watermark"):
+                self.watermark = listed.watermark
             if not listed.next_cursor:
                 return
             cursor = listed.next_cursor
@@ -869,7 +870,7 @@ class Trader(Role):
 
     # ── Hearing ─────────────────────────────────────────────────────────
 
-    async def on_placement_updated(self, heard: Any) -> None:
+    async def on_placement_changed(self, heard: Any) -> None:
         placement: ops.Placement = heard.message.placement
         if placement.connectivity_instance_id != self.me or not self.started.is_set():
             return
@@ -1856,7 +1857,7 @@ class Trader(Role):
             computed_settlement_date=settles.date if computed else "",
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
-            idempotency_key=f"fill:{derived}",
+            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
         if done.HasField("execution") and done.execution.execution_id:
             held.executions[derived] = done.execution.execution_id
@@ -2188,7 +2189,7 @@ class Trader(Role):
             computed_settlement_date=settles.date if computed else "",
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
-            idempotency_key=f"fill:{derived}",
+            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
         if done.HasField("execution") and done.execution.execution_id:
             worked.executions[derived] = done.execution.execution_id
@@ -2495,7 +2496,7 @@ class Trader(Role):
         """Once its venue is set up, the book read where `on_start` could not,
         then the venue's orders polled every `poll_seconds`, until
         cancelled. Placements and instructions are heard meanwhile
-        (`on_placement_updated`, `on_trading_instruction_changed`,
+        (`on_placement_changed`, `on_trading_instruction_changed`,
         `on_execution_recorded`)."""
         if not self.started.is_set():
             while self._venue() is None:

@@ -329,7 +329,7 @@ def job(
         measures=asked,
         what_if=what_if,
         business_date=business_date,
-        reporting_currency=reporting_currency,
+        reporting_currency_instrument_id=reporting_currency,
         standing=standing,
     )
 
@@ -572,7 +572,7 @@ def answer_json(message: Any) -> dict[str, Any]:
                     "dataset": i.dataset,
                     "row_key": i.row_key,
                     "version": str(i.version),
-                    "source_ns": str(i.source_ns),
+                    "source_ns": str(i.source_time_ns),
                 }
                 for i in p.input_prices
             ],
@@ -677,7 +677,7 @@ def answer_message(answer: Mapping[str, Any]) -> ops.ReadJobAnswerResult:
                     dataset=i["dataset"],
                     row_key=i["row_key"],
                     version=int(i["version"]),
-                    source_ns=int(i["source_ns"]),
+                    source_time_ns=int(i["source_ns"]),
                 )
                 for i in p.get("input_prices") or ()
             ],
@@ -769,7 +769,7 @@ class Jobs:
         subscribed by its job ID (`SubscribeRequest.job_ids`), and answered
         as a `LiveView` of its figures -- each `Figure`, each `DerivedSeries`
         value and what was not evaluated, by its key -- kept current from
-        `DerivedSeriesUpdated` in the job's sequence. After a gap in the
+        `DerivedSeriesChanged` in the job's sequence. After a gap in the
         sequence, a loss marker or a broken stream its whole answer is read
         again by `ReadJobAnswer`, figures and values; a job the component no
         longer holds is registered again with this job. The answer names no
@@ -789,7 +789,7 @@ class Jobs:
         held = getattr(operations, "_standing_views", None)
         views = held() if callable(held) else views_of(operations.plugin)
         return await views.subscribe(
-            selector("DerivedSeriesUpdated", job_ids=[job_id]),
+            selector("DerivedSeriesChanged", job_ids=[job_id]),
             LINGER_SECONDS if linger is None else linger,
             job=job,
             operations=operations,

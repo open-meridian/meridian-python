@@ -90,17 +90,17 @@ RENEW_JOBS_REQUEST_JOB_IDS_COUNT = Count(least=1, most=256)
 """meridian.v1.RenewJobsRequest.job_ids: keeps a sidecar's standing jobs held
 (W12.4; approved by 1057)"""
 
-DERIVED_SERIES_UPDATED_EVENT_VALUES_COUNT = Count(least=0, most=4096)
-"""meridian.v1.DerivedSeriesUpdatedEvent.values: carries a standing job's
+DERIVED_SERIES_CHANGED_EVENT_VALUES_COUNT = Count(least=0, most=4096)
+"""meridian.v1.DerivedSeriesChangedEvent.values: carries a standing job's
 recomputed figures keyed by subject and series (W12.4; approved by 1057)"""
 
-DERIVED_SERIES_UPDATED_EVENT_FIGURES_COUNT = Count(least=0, most=4096)
-"""meridian.v1.DerivedSeriesUpdatedEvent.figures: carries a standing job's
+DERIVED_SERIES_CHANGED_EVENT_FIGURES_COUNT = Count(least=0, most=4096)
+"""meridian.v1.DerivedSeriesChangedEvent.figures: carries a standing job's
 recomputed figures over an account, a breakdown or a scenario (W12.4;
 approved 2026-11-09, step 3c's question 1)"""
 
-DERIVED_SERIES_UPDATED_EVENT_NOT_EVALUATED_COUNT = Count(least=0, most=4096)
-"""meridian.v1.DerivedSeriesUpdatedEvent.not_evaluated: says which recomputed
+DERIVED_SERIES_CHANGED_EVENT_NOT_EVALUATED_COUNT = Count(least=0, most=4096)
+"""meridian.v1.DerivedSeriesChangedEvent.not_evaluated: says which recomputed
 figures are not evaluated, and why (W12.4; approved by 1057)"""
 
 LOT_FACTOR_MONTH_AWAITED_LENGTH = Length(least=0, most=6)
@@ -119,9 +119,9 @@ LIST_ACCOUNT_FIGURES_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=T
 LIST_ACCOUNT_ATTRIBUTES_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListAccountAttributesRequest.page_size: bounds a page"""
 
-REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_COUNT = Count(least=2, most=2)
-"""meridian.v1.ReportValueDateRollRequest.pair: names the currency pair whose
-spot position rolled"""
+REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_INSTRUMENT_IDS_COUNT = Count(least=2, most=2)
+"""meridian.v1.ReportValueDateRollRequest.pair_instrument_ids: names the
+currency pair whose spot position rolled"""
 
 ACCEPT_EXECUTION_REQUEST_EXECUTION_IDS_COUNT = Count(least=1, most=500)
 """meridian.v1.AcceptExecutionRequest.execution_ids: names the unmatched
@@ -134,8 +134,8 @@ executions answered DK (W11.24)"""
 LIST_ORDERS_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListOrdersRequest.page_size: bounds a page"""
 
-ORDER_HISTORY_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
-"""meridian.v1.OrderHistoryRequest.page_size: bounds a page"""
+READ_ORDER_HISTORY_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
+"""meridian.v1.ReadOrderHistoryRequest.page_size: bounds a page"""
 
 LIST_TRADING_INSTRUCTIONS_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListTradingInstructionsRequest.page_size: bounds a page"""
@@ -296,15 +296,15 @@ VENUE_RECORD_TIME_ZONE_LENGTH = Length(least=1, most=64)
 TRADING_SESSION_END_MINUTE_RANGE = Range(least=0, most=1440, capped=False)
 """meridian.v1.TradingSession.end_minute: says when the session ends"""
 
-SPOT_DATE_INPUTS_PAIR_COUNT = Count(least=2, most=2)
-"""meridian.v1.SpotDateInputs.pair: names the pair"""
+SPOT_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT = Count(least=2, most=2)
+"""meridian.v1.SpotDateInputs.pair_instrument_ids: names the pair"""
 
-TENOR_DATE_INPUTS_PAIR_COUNT = Count(least=2, most=2)
-"""meridian.v1.TenorDateInputs.pair: names the pair"""
+TENOR_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT = Count(least=2, most=2)
+"""meridian.v1.TenorDateInputs.pair_instrument_ids: names the pair"""
 
-SPOT_DATE_RULE_PAIR_COUNT = Count(least=2, most=2)
-"""meridian.v1.SpotDateRule.pair: names the currency pair a spot-date rule is
-for (W1.22)"""
+SPOT_DATE_RULE_PAIR_INSTRUMENT_IDS_COUNT = Count(least=2, most=2)
+"""meridian.v1.SpotDateRule.pair_instrument_ids: names the currency pair a
+spot-date rule is for (W1.22)"""
 
 BINARY_EVENT_CONTRACT_CATEGORY_LENGTH = Length(least=0, most=64)
 """meridian.v1.BinaryEventContract.category: says what a market is about, in
@@ -496,8 +496,8 @@ RECORD_TRADES_REQUEST_TRADES_COUNT = Count(least=1, most=500)
 RECORD_QUOTES_REQUEST_QUOTES_COUNT = Count(least=1, most=500)
 """meridian.v1.RecordQuotesRequest.quotes: carries a batch of quotes"""
 
-SOURCE_CHOICE_NAMED_COUNT = Count(least=0, most=16)
-"""meridian.v1.SourceChoice.named: asks for named datasets"""
+SOURCE_CHOICE_NAMED_DATASETS_COUNT = Count(least=0, most=16)
+"""meridian.v1.SourceChoice.named_datasets: asks for named datasets"""
 
 LIST_PRICES_REQUEST_SUBJECTS_COUNT = Count(least=1, most=500)
 """meridian.v1.ListPricesRequest.subjects: names the entities a read is about"""
@@ -775,9 +775,11 @@ LIST_SOURCE_SWITCHES_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=T
 """meridian.v1.ListSourceSwitchesRequest.page_size: bounds a page of switches
 (W10.6; approved 2026-11-09)"""
 
-MOVE_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
-"""meridian.v1.MovePartitionRequest.reason: says why a partition is moved
-(W6.39; approved 2026-11-09)"""
+MOVE_LAKE_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
+"""meridian.v1.MoveLakePartitionRequest.reason: says why the partition is moved"""
+
+MOVE_BOOK_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
+"""meridian.v1.MoveBookPartitionRequest.reason: says why the partition is moved"""
 
 SPLIT_PARTITION_REQUEST_REASON_LENGTH = Length(least=1, most=2000)
 """meridian.v1.SplitPartitionRequest.reason: says why a lake range is split
@@ -1073,8 +1075,8 @@ UNSUBSCRIBE_REQUEST_SUBSCRIPTION_ID_LENGTH = Length(least=1, most=64)
 """meridian.plugin.v1.UnsubscribeRequest.subscription_id: names the
 subscription dropped (amended 2026-10-30)"""
 
-PLUGIN_CATALOGUE_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
-"""meridian.v1.PluginCatalogueRequest.page_size: bounds a page"""
+READ_PLUGIN_CATALOGUE_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
+"""meridian.v1.ReadPluginCatalogueRequest.page_size: bounds a page"""
 
 TOOL_DECLARATION_CHECKED_BY_LENGTH = Length(least=0, most=61)
 """meridian.v1.ToolDeclaration.checked_by: names the read tool that checks an
@@ -1172,6 +1174,12 @@ the launch setting approved by 1057)"""
 CREATE_PLUGIN_REQUEST_SHARDS_RANGE = Range(least=0, most=64, capped=False)
 """meridian.v1.CreatePluginRequest.shards: tells the launcher the shards an
 instance was launched with (W8.3; approved 2026-11-15)"""
+
+EGRESS_HOST_HOST_LENGTH = Length(least=1, most=253)
+"""meridian.v1.EgressHost.host: names one outside host"""
+
+EGRESS_HOST_PURPOSE_LENGTH = Length(least=1, most=200)
+"""meridian.v1.EgressHost.purpose: says what is sent to the host and why"""
 
 RECORD_HOLDINGS_STATEMENT_REQUEST_PROVENANCE_COUNT = Count(least=0, most=32)
 """meridian.v1.RecordHoldingsStatementRequest.provenance: says where each value

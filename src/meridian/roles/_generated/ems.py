@@ -34,8 +34,8 @@ class Role(RoleBase):
         "EventGroupChanged": "on_event_group_changed",
         "ExecutionRecorded": "on_execution_recorded",
         "LivenessRecorded": "on_liveness_recorded",
-        "OrderUpdated": "on_order_updated",
-        "PlacementUpdated": "on_placement_updated",
+        "OrderChanged": "on_order_changed",
+        "PlacementChanged": "on_placement_changed",
         "QuotesRecorded": "on_quotes_recorded",
         "ReplaceMergedInstrument": "on_replace_merged_instrument",
         "ReportVenueCatalogue": "on_report_venue_catalogue",
@@ -45,9 +45,9 @@ class Role(RoleBase):
     }
     #: The events the role's suite requires (abstract here).
     REQUIRED: ClassVar[frozenset[str]] = frozenset({
-        "OrderUpdated",
+        "OrderChanged",
         "ExecutionRecorded",
-        "PlacementUpdated",
+        "PlacementChanged",
     })
     #: The role's acts, by method.
     ACTS: ClassVar[tuple[str, ...]] = (
@@ -141,12 +141,12 @@ class Role(RoleBase):
         Optional: heard only where a class overrides it."""
 
     @abstractmethod
-    async def on_order_updated(self, heard: Heard[ops.OrderUpdatedEvent]) -> None:
-        """W11.13: OrderUpdated. Required: the ems suite's `claims-a-released-order` expects it
+    async def on_order_changed(self, heard: Heard[ops.OrderChangedEvent]) -> None:
+        """W11.13: OrderChanged. Required: the ems suite's `claims-a-released-order` expects it
         heard."""
 
     @abstractmethod
-    async def on_placement_updated(self, heard: Heard[ops.PlacementUpdatedEvent]) -> None:
+    async def on_placement_changed(self, heard: Heard[ops.PlacementChangedEvent]) -> None:
         """W11.13: To the `ems`, `oms` and `compliance` within scope, and to the connectivity
         plugin it names, alone of its role (matrix/directed.tsv). Required: the ems suite's
         `agent-placement-on-a-demo-connection` expects it heard."""

@@ -90,7 +90,7 @@ def test_a_base_holds_exactly_its_roles_acts_bound_from_the_one_implementation()
 
 def test_the_required_events_are_the_suites_and_abstract() -> None:
     assert {"ObservationsWanted"} == data.Role.REQUIRED
-    assert {"PlacementUpdated", "TradingInstructionChanged"} == connectivity.Role.REQUIRED
+    assert {"PlacementChanged", "TradingInstructionChanged"} == connectivity.Role.REQUIRED
     assert {"PriceBatch"} == pricing.Role.REQUIRED
     assert frozenset() == reporting.Role.REQUIRED
     for module in ALL:
@@ -112,7 +112,7 @@ def test_a_class_missing_a_required_event_is_refused_naming_the_role_and_event()
         Lake()
 
     class Desk(connectivity.Role):
-        async def on_placement_updated(self, heard: Any) -> None:
+        async def on_placement_changed(self, heard: Any) -> None:
             return None
 
     with pytest.raises(TypeError, match="on_trading_instruction_changed"):
@@ -215,7 +215,7 @@ class _Book(operations.Role):
     async def on_activity_recorded(self, heard: Heard[Any]) -> None:
         return None
 
-    async def on_custodial_position_updated(self, heard: Heard[Any]) -> None:
+    async def on_custodial_position_changed(self, heard: Heard[Any]) -> None:
         self.positions.append(heard)
 
     async def on_start(self) -> None:
@@ -270,7 +270,7 @@ async def test_the_lifecycle_runs_on_start_the_stream_run_and_on_stop(
     # One stream, for the rows the classes hear: the required event and the
     # optional one the class overrides; none of the role's other events.
     (asked,) = service.operations.received[:1]
-    assert sorted(asked.rows) == ["ActivityRecorded", "CustodialPositionUpdated"]
+    assert sorted(asked.rows) == ["ActivityRecorded", "CustodialPositionChanged"]
 
 
 @pytest.mark.parametrize("seeded", [True, False])

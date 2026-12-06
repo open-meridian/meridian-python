@@ -174,6 +174,7 @@ def test_fills_as_stated_and_as_inferred_go_into_the_book_once() -> None:
     fills = recorder.on("ReportExecution")
     assert [as_decimal(f.quantity) for f in fills] == [Decimal(4), Decimal(6)]
     assert [f.venue_execution_id for f in fills] == ["1:4", "1:10"]
+    assert [f.idempotency_key for f in fills] == ["fill:4:1:4", "fill:4:1:10"], "final, level 4"
     assert [f.kind for f in fills] == [ops.EXECUTION_KIND_VENUE_REPORTED,
                                        ops.EXECUTION_KIND_INFERRED]  # fmt: skip
     assert as_decimal(fills[1].price.amount) == Decimal(232)
@@ -473,3 +474,4 @@ def test_what_an_order_had_filled_at_the_first_read_is_history() -> None:
     run(rig.poll())
     (fill,) = recorder.on("ReportExecution")
     assert as_decimal(fill.quantity) == Decimal(3) and fill.placement_id == ""
+    assert fill.venue_execution_id == "90:5" and fill.idempotency_key == "fill:4:90:5"

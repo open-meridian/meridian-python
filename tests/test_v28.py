@@ -164,7 +164,35 @@ async def test_a_package_fill_links_each_leg_to_the_package() -> None:
         ops.MULTI_LEG_REPORTING_TYPE_PACKAGE,
         ops.MULTI_LEG_REPORTING_TYPE_LEG,
     ]
-    assert sent[1].package_execution_id == "PKG" and sent[1].instrument_id == "INS-C1"
+    assert sent[1].package_venue_execution_id == "PKG" and sent[1].instrument_id == "INS-C1"
+
+
+async def test_a_package_fill_with_no_finality_is_keyed_at_level_0() -> None:
+    """No finality stated is level 0 in the fact's key (M8 §9 item 3), for
+    the package's execution and each leg's."""
+    recorder = Recorder("broker-1")
+    await packages.report_fill(
+        recorder, placement_id="PLC-1", venue_account_code="A-1", venue_execution_id="PKG",
+        quantity=1, net_price=usd("1.85"),
+        leg_fills=[packages.LegFill("INS-C1", "buy", Decimal(1), usd("4.20"), "L1")],
+        trade_time_ns=NOW, trade_date="2026-10-23", finality=None,
+    )  # fmt: skip
+    sent = recorder.on("ReportExecution")
+    assert [s.idempotency_key for s in sent] == ["fill:0:PKG", "fill:0:L1"]
+
+
+async def test_a_package_fill_naming_a_superseded_execution_is_refused() -> None:
+    """One `supersedes` would be put on every leg, so it is refused before
+    anything is sent."""
+    recorder = Recorder("broker-1")
+    with pytest.raises(TypeError, match="supersedes"):
+        await packages.report_fill(
+            recorder, placement_id="PLC-1", venue_account_code="A-1", venue_execution_id="PKG",
+            quantity=1, net_price=usd("1.85"),
+            leg_fills=[packages.LegFill("INS-C1", "buy", Decimal(1), usd("4.20"), "L1")],
+            trade_time_ns=NOW, trade_date="2026-10-23", supersedes="EXE-1",
+        )  # fmt: skip
+    assert recorder.on("ReportExecution") == []
 
 
 # ── Quality at the edge ──────────────────────────────────────────────────

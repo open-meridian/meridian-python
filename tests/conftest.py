@@ -42,7 +42,7 @@ declared, as the sidecar does, and enforces the hold over the instance
 refused FAILED_PRECONDITION with REFUSAL_REASON_WITHIN_HOLD, nothing
 recorded. A restore is for a person, and deleting an archived unit an
 admin's act: refused PERMISSION_DENIED for nobody. `read_moves` answers
-core's ReadMoves from what it recorded, newest first, with the archive's
+core's ListMoves from what it recorded, newest first, with the archive's
 spans per kind summed from the moves, which carry no bytes, as the
 conductor's carry none. A heartbeat's `stored` is held as core's sidecar
 holds it: one entry per declared kind, at most 16, no span without records,
@@ -483,7 +483,7 @@ class FakeOperations(operations_pb2_grpc.PluginOperationsServicer):
         return operations_pb2.ListActivitiesResult(
             activities=page,
             next_cursor=following,
-            as_of=self._as_of(),
+            watermark=self._as_of(),
             history_from=history_from,
             re_resolutions=re_resolved,
         )
@@ -508,7 +508,7 @@ class FakeOperations(operations_pb2_grpc.PluginOperationsServicer):
             found = [latest[connection] for connection in sorted(latest)]
         page, following = _page(found, request.page_size, request.cursor)
         return operations_pb2.ListSyncStatusesResult(
-            statuses=page, next_cursor=following, as_of=self._as_of()
+            statuses=page, next_cursor=following, watermark=self._as_of()
         )
 
     async def RecordHoldingsStatement(self, request, context):  # noqa: N802
@@ -579,8 +579,8 @@ class FakeOperations(operations_pb2_grpc.PluginOperationsServicer):
         self.reads.append(request)
         return self.store.book_breaks(request)  # type: ignore[union-attr]
 
-    async def ReadAccountsForLinking(self, request, context):  # noqa: N802
-        answer = operations_pb2.ReadAccountsForLinkingResult(
+    async def ListAccounts(self, request, context):  # noqa: N802
+        answer = operations_pb2.ListAccountsResult(
             accounts=[
                 operations_pb2.AccountRecord(
                     account_id="ACC-1",
@@ -803,7 +803,7 @@ class FakeLake:
             if held is not None and self._same(held, copy):
                 unchanged += 1
                 continue
-            meta.source.instance = self.instance_id
+            meta.source.instance_id = self.instance_id
             meta.version = 1 if held is None else held.meta.version + 1
             self.heads[dataset] = self.heads.get(dataset, 0) + 1
             meta.sequence = self.heads[dataset]
@@ -893,7 +893,7 @@ class FakeLake:
 
     def _ref(self, dataset: str, declared: bool = False) -> object:
         held = self.datasets.get(dataset)
-        ref = operations_pb2.DatasetRef(dataset=dataset, instance=dataset.split(":", 1)[0])
+        ref = operations_pb2.DatasetRef(dataset=dataset, instance_id=dataset.split(":", 1)[0])
         if held is not None:
             ref.vendor = held.vendor
             ref.aggregator = held.aggregator
@@ -936,8 +936,8 @@ class FakeLake:
                     for r in mine
                     if r.meta.valid_until_ns - r.meta.valid_from_ns == request.interval_ns
                 ]
-            if choice.named:
-                order = list(choice.named)
+            if choice.named_datasets:
+                order = list(choice.named_datasets)
             elif choice.side_by_side:
                 order = list(self.datasets)
             else:
@@ -997,8 +997,8 @@ class FakeLake:
         return list(latest.values())
 
     def _order(self, choice: object, kind: type) -> list[str]:
-        if choice.named:
-            return list(choice.named)
+        if choice.named_datasets:
+            return list(choice.named_datasets)
         order = self.priority.get(kind.DESCRIPTOR.full_name.replace("plugin.", ""), [])
         return [*order, *(d for d in self.datasets if d not in order)]
 
@@ -1230,7 +1230,7 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
     # filed for, each read of them likewise; and a refusal a test scripts.
     tickets: list[sidecar_pb2.FiledTicket] = field(default_factory=list)
     filings: list[tuple[sidecar_pb2.FileTicketRequest, str]] = field(default_factory=list)
-    filed_reads: list[tuple[sidecar_pb2.ReadFiledTicketsRequest, str]] = field(
+    filed_reads: list[tuple[sidecar_pb2.ListFiledTicketsRequest, str]] = field(
         default_factory=list
     )
     ticket_refused: tuple[grpc.StatusCode, str] | None = None
@@ -1399,13 +1399,13 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
         for delivered in self.scopes:
             yield delivered
 
-    async def PluginAccess(  # noqa: N802
-        self, request: sidecar_pb2.PluginAccessRequest, context: grpc.aio.ServicerContext
-    ) -> sidecar_pb2.PluginAccessReply:
+    async def ReadPluginAccess(  # noqa: N802
+        self, request: sidecar_pb2.ReadPluginAccessRequest, context: grpc.aio.ServicerContext
+    ) -> sidecar_pb2.ReadPluginAccessReply:
         # One group writing ACC-1 and reading ACC-2 through every role this
         # sidecar was launched with, each role's entry its accounts as
         # positions in the group's read accounts (W4.10, contract v15).
-        return sidecar_pb2.PluginAccessReply(
+        return sidecar_pb2.ReadPluginAccessReply(
             user_groups=[
                 sidecar_pb2.UserGroupAccess(
                     user_group_id="UG-1",
@@ -1535,9 +1535,9 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
             ticket_id=filed.ticket_id, outcome="made", seen_count=1
         )
 
-    async def FiledTickets(  # noqa: N802
-        self, request: sidecar_pb2.ReadFiledTicketsRequest, context: grpc.aio.ServicerContext
-    ) -> sidecar_pb2.ReadFiledTicketsReply:
+    async def ListFiledTickets(  # noqa: N802
+        self, request: sidecar_pb2.ListFiledTicketsRequest, context: grpc.aio.ServicerContext
+    ) -> sidecar_pb2.ListFiledTicketsReply:
         """What was filed here: by the tickets named, by the keys named, or
         every one after the cursor, two to a page."""
         caller = _caller(context)
@@ -1549,16 +1549,16 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
             )
         if request.ticket_ids:
             found = [t for t in self.tickets if t.ticket_id in request.ticket_ids]
-            return sidecar_pb2.ReadFiledTicketsReply(tickets=found)
+            return sidecar_pb2.ListFiledTicketsReply(tickets=found)
         if request.idempotency_keys:
             found = [t for t in self.tickets if t.idempotency_key in request.idempotency_keys]
-            return sidecar_pb2.ReadFiledTicketsReply(tickets=found)
+            return sidecar_pb2.ListFiledTicketsReply(tickets=found)
         after = next(
             (n + 1 for n, t in enumerate(self.tickets) if t.ticket_id == request.cursor), 0
         )
         page = self.tickets[after : after + 2]
         following = len(self.tickets) > after + 2
-        return sidecar_pb2.ReadFiledTicketsReply(
+        return sidecar_pb2.ListFiledTicketsReply(
             tickets=page, next_cursor=page[-1].ticket_id if following else ""
         )
 
@@ -1712,14 +1712,14 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
         return answer
 
     def read_moves(self, request: object) -> object:
-        """Core's ReadMoves (W6.9) over what was recorded here: the moves
+        """Core's ListMoves (W6.9) over what was recorded here: the moves
         newest first, each with its person, and per kind what the archive
         holds -- the units archived and not deleted."""
         from meridian.v1 import config_pb2
 
-        asked = config_pb2.ReadMovesRequest()
+        asked = config_pb2.ListMovesRequest()
         asked.CopyFrom(request)
-        reply = config_pb2.ReadMovesReply(
+        reply = config_pb2.ListMovesReply(
             moves=[
                 config_pb2.MoveRecord(move=move, person=person, at_ns=at_ns)
                 for move, person, at_ns in reversed(self.moves)

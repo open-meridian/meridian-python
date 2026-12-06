@@ -191,13 +191,9 @@ contract-diff:
 # bindings, and when SCHEMA_VERSION is not the bundle's contract number
 # (tools/check_contract.py); `check-contract` runs that script's self-test
 # first.
-# meridian-schema c30d at 89b61ef (contract 30, step 3d checkpoint 5: items
-# 32 and 30 -- MessageMeta.shard and .shard_epoch, REFUSAL_REASON_SHARD_FENCED,
-# RegisterReply.shard and .shards and the shared storage's rows -- PO 74,
-# ReportChargeRequest.idempotency_key, and the boundaries' rows for items 82
-# and 91; its PR open, before it lands), its gen/ and boundaries/ vendored here
-# byte for byte.
-SCHEMA_REV := eee8982a5151dcde953cbb1a7adba0092bdc7600
+# meridian-schema's main at 9241fcbb (31.0), its gen/ and boundaries/ vendored
+# here byte for byte, the bindings only.
+SCHEMA_REV := 9241fcbbb82eaecc7ed835e3d642dca3665b9ddf
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
@@ -250,10 +246,9 @@ DESIGN ?= ../meridian-design
 # pinned here by commit as the schema is pinned in pyproject.toml. Core's own
 # interop gate overrides this with its working tree, so a change to both lands
 # without either waiting on the other's push.
-# Core's contract 30 protos, its c30d branch at 5aa7031 (step 3d checkpoint 5,
-# with PO 74's keyed charge; schema 89b61ef), before it lands; journal.proto
-# moved from there into meridian-schema.
-CORE_REV   := 51b2fac33681d6eb30300ef9272f9533ec8a5f84
+# Core's contract-31 head b7f012e8, whose tree core's main takes unchanged
+# when contract-31 merges there (meridian-core#192).
+CORE_REV   := b7f012e8116811bac8d80dd5a21c09932836b777
 CORE_PROTO ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):proto
 # And meridian-schema's, which core's import, at the revision vendored here.
 SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):proto
@@ -262,8 +257,12 @@ SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_R
 # models to, which the SDK's reference computations are held to as well
 # (tests/test_v29_reference.py), read at the same revision, never copied.
 CORE_ORACLE ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):crates/analytics-engine/oracle_cases
+# The contract bundle's golden vectors (contract 31; F-13): the derivations
+# every SDK answers case by case (tests/test_vectors.py), read at SCHEMA_REV
+# as the bundle carries them, never copied.
+SCHEMA_VECTORS ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):contract/vectors
 CONTEXTS   := --build-context core-proto=$(CORE_PROTO) --build-context schema-proto=$(SCHEMA_PROTO) \
-              --build-context core-oracle=$(CORE_ORACLE)
+              --build-context core-oracle=$(CORE_ORACLE) --build-context schema-vectors=$(SCHEMA_VECTORS)
 
 build:
 	@$(DOCKER) build $(CONTEXTS) -f Dockerfile.python --target check . >/dev/null 2>&1 \

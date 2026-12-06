@@ -2,8 +2,9 @@
 
 The Python SDK for building [Open Meridian](https://open-meridian.com) plugins:
 the tools a trader has an AI agent build, and the bots and analytics a
-developer writes. Python 3.11 or newer. This is release 0.37.2; its reference
-is at [open-meridian.dev](https://open-meridian.dev/api/python-sdk/).
+developer writes. Python 3.11 or newer. This is release 0.38.0, which declares
+contract 31 and runs on a core of contract 31; its reference is at
+[open-meridian.dev](https://open-meridian.dev/api/python-sdk/).
 
 ## Start here
 
@@ -96,7 +97,7 @@ The steps a role may take -- its acts -- are typed methods on its class,
 generated from the contract: a custody class's `report_external_accounts`,
 `report_sync_status`, `record_holdings_statement`, `record_holding`,
 `resolve_identifier`, `report_missing_instrument`,
-`read_accounts_for_linking` and `link_external_account`, say; and what the
+`list_accounts` and `link_external_account`, say; and what the
 role hears is its class's `on_<row>` methods. The connection, `self.plugin`
 in a class and `request.plugin` in a page, holds only what is the whole
 plugin's: its identity, settings, health, figures, storage and the rest.
@@ -350,7 +351,7 @@ and never its holdings, and refuses a link for an account the plugin did not
 report; only a deployment admin may name a new account.
 
 ```python
-accounts = await self.read_accounts_for_linking(acting_for=header)
+accounts = await self.list_accounts(acting_for=header)
 await self.link_external_account(
     external_account_id="acct-1", account_id="ACC-1", acting_for=header
 )
@@ -485,7 +486,9 @@ the source's own code verbatim, `OTHER` for one you cannot map), a statement's
 out where the venue reports none, which is not zero, and never compute one
 from another -- available is never the quantity less what is encumbered, and
 no sub-balances means none reported. Where
-the venue states no currency and you assume one, pass `currency_assumed=True`.
+the venue states no currency and you assume one, say so in the row's
+provenance: `provenance=[meridian.edge.derived("market_value.currency_code",
+rule)]`.
 Cash is a holding of the currency's cash instrument, which the security master
 names by `iso4217` (`meridian.Identifier(scheme="iso4217", value="USD")`).
 
@@ -548,9 +551,8 @@ await self.record_holdings_statement(
 
 A number inside a set, a `meridian.ReportedCollateral` or a holding's
 `meridian.ReportedLot` is converted and refused as a call's own is, naming its
-path (`figures[0].collateral[1].haircut`). Two sets naming one segment, a
-collateral balance neither posted nor received, and the three flat figures a
-plugin before 0.12.0 sent beside `figures` are refused before anything is
+path (`figures[0].collateral[1].haircut`). Two sets naming one segment, and a
+collateral balance neither posted nor received, are refused before anything is
 sent.
 
 ### Hearing what other plugins do
@@ -566,7 +568,7 @@ class Book(operations.Role):
         statement = heard.message  # the whole statement, as the store announced it
         ...
 
-    async def on_custodial_position_updated(self, heard: meridian.Heard) -> None:
+    async def on_custodial_position_changed(self, heard: meridian.Heard) -> None:
         position = heard.message.position  # removed=True when it was removed
         ...
 
@@ -704,13 +706,12 @@ async with await meridian.connect(settings=SETTINGS, declaration=DECLARATION) as
 - **As reported**: a value that does not convert travels as the field's
   not-known value with the vendor's beside it, `edge.as_reported(scheme,
   code, text)`: an account's kind (`account_kind`,
-  `account_kind_as_reported`; the venue's own type is deprecated), and a
+  `account_kind_as_reported`), and a
   miss's asset class (`asset_class_as_reported`).
 - **Each asset once**: a custody plugin sends the cash of a currency net of
   any holding the custodian also counts as cash, with that provenance, and
-  withholds a statement it cannot serve clean; `also_counted_in_cash` and
-  `currency_assumed` are deprecated. The settled quantity and the pending by
-  value date (`meridian.ReportedPending`) are the custody role's.
+  withholds a statement it cannot serve clean. The settled quantity and the
+  pending by value date (`meridian.ReportedPending`) are the custody role's.
 - **A backfill**: a row sent again under its statement with a field a
   revision added, `backfill=edge.backfill("v11", "raw_record")`, is journaled
   beside the row as first recorded.
@@ -1390,7 +1391,7 @@ request.own_settings["watchlist"]
 
 **The accounts a plugin may link to.** A plugin linking external accounts
 reads only those the deployment admin granted its instance
-(`read_accounts_for_linking`); a link naming another is refused, a
+(`list_accounts`); a link naming another is refused, a
 `CommandRefused` with `REFUSAL_REASON_ACCOUNT_NOT_LINKABLE`.
 
 **A data plugin's licences and its restart.** A data plugin reads its own
@@ -1612,8 +1613,8 @@ placements (`report_execution`, `report_charge`), records a locate
 
 ```python
 class Desk(ems.Role):
-    async def on_order_updated(self, heard): ...                  # Heard[OrderUpdatedEvent]
-    async def on_placement_updated(self, heard): ...              # a connectivity plugin hears only its own
+    async def on_order_changed(self, heard): ...                  # Heard[OrderChangedEvent]
+    async def on_placement_changed(self, heard): ...              # a connectivity plugin hears only its own
     async def on_execution_recorded(self, heard): ...
     async def on_trading_instruction_changed(self, heard): ...    # a pause or stop: no account scope
 ```
@@ -1625,7 +1626,7 @@ a replace by the change's `kind`, and reads a replace's new quantity, limit
 and time in force from it, never from a condition's reason:
 
 ```python
-async def on_placement(heard: meridian.Heard[ops.PlacementUpdatedEvent]) -> None:
+async def on_placement(heard: meridian.Heard[ops.PlacementChangedEvent]) -> None:
     for request in heard.message.placement.change_requests:
         if request.outcome != ops.CHANGE_REQUEST_OUTCOME_PENDING:
             continue
@@ -1665,9 +1666,10 @@ answer = await self.compute_date(
 )
 if answer.outcome == ops.DATE_OUTCOME_COMPUTED:
     settles = answer.date                            # "2026-10-13": Columbus Day skipped
-await self.compute_date(spot=meridian.SpotDateInputs(pair=[eur, usd], trade_date="2027-03-24"))
+await self.compute_date(spot=meridian.SpotDateInputs(pair_instrument_ids=[eur, usd], trade_date="2027-03-24"))
 await self.compute_date(
-    tenor=meridian.TenorDateInputs(pair=[usd, jpy], tenor=meridian.Tenor(count=1, unit="month"),
+    tenor=meridian.TenorDateInputs(pair_instrument_ids=[usd, jpy],
+                                   tenor=meridian.Tenor(count=1, unit="month"),
                                    trade_date=date(2026, 10, 30))
 )
 ```
@@ -1733,7 +1735,7 @@ with its reason and `ErrorCause`, and raises an alert. `operations` and
 `portfolio` amend an order's allocation instruction
 (`set_allocation_instruction`); `connectivity` and `confirmation` report a
 prime's answer to a give-up (`report_give_up`). The readers hear and read
-bookings (`on_booking_updated`, `list_bookings`) and alerts
+bookings (`on_booking_changed`, `list_bookings`) and alerts
 (`on_alert_changed`, `list_alerts`), and `compliance` raises its
 own and acknowledges one for a person (`raise_alert`, `acknowledge_alert`). A
 booking's states are a table beside the order's, in `meridian/transitions.json`.
@@ -1757,7 +1759,7 @@ class Desk(oms.Role):
         await ids.catch_up(self)                                  # on start
     async def on_replace_merged_instrument(self, heard) -> None:
         await ids.heard(heard)
-    async def on_order_updated(self, heard) -> None:
+    async def on_order_changed(self, heard) -> None:
         if ids.same(held.instrument_id, heard.message.order.instrument_id): ...  # never by the IDs' text
 ```
 
@@ -2700,7 +2702,7 @@ plugin. No transports package is shipped (ruling 1027).
   `analytics.Jobs().standing(self, job)` registers it, subscribes by its job
   ID (`plugin.subscribe(..., job_ids=[...])`) and answers a `LiveView` of its
   figures, values and what was not evaluated, kept current from
-  `DerivedSeriesUpdated` in the job's sequence; after a gap, a loss or a
+  `DerivedSeriesChanged` in the job's sequence; after a gap, a loss or a
   broken stream its whole answer is read again (`ReadJobAnswer`, figures and
   `values`), and a job the component no longer holds is registered again. A
   `Job`'s measures and a `DerivedSeries`' rule are `meridian.MeasureRef`;
@@ -2918,6 +2920,13 @@ records. It needs the `migrate` extra (`pip install "open-meridian[migrate]"`),
 which only the migration's own image installs: a plugin's runtime never
 carries libcst.
 
+**To 0.38.0.** A core of contract 31 refuses a plugin built for an older
+contract at registration, naming the contracts it accepts, so migrate and
+rebuild the plugin first. The migration does not find one change: the book's
+list results carry `watermark` where they carried `as_of`. Report each fill
+through `report_fill` at one finality level: reported again at another, it is
+booked again.
+
 | Step | Rewrites | Leaves by hand |
 |---|---|---|
 | 0.5.0 to 0.6.0: access is read or write, and a plugin declares no tags (decisions/026) | `tags` in `[tool.meridian]`; access gathered over the tags into `caller.read` or `caller.write`, `any(a in held.read for held in caller.access)` into `a in caller.read`; `Caller(access=(TagAccess(...), ...))` into `Caller(read=..., write=...)`; an unused import of `TagAccess` | access read by a tag's own name; `TagAccess` still named; `plugin.identity.tags`; declared tags, whose holders a deployment admin gives read or write |
@@ -2970,6 +2979,7 @@ carries libcst.
 | 0.36.3 to 0.37.0: step 3d, with no new interface version (breaking): on an instance run as shards or with a standby pod, `edge.storage_dir()` is the shard's folder once registered and raises `RuntimeError` read before Register on storage the pods share; `edge.instance_storage_dir()`; keys prefixed `shard-<n>/`; a lost sidecar waited out in the process, `on_start` called again; the `Trader` noting each placement as `trading/sent/<pid>` and sending none where a sharded or standby instance has no storage; an archive bucket checked before registering | the connectivity template's trading files read by the `Trader` on start (`trading-files-on-start`) | `edge.storage_dir()` read before Register, moved to a class's `on_start` (`storage-read-before-register`); a `Sent`'s file read whole (`noted-file-read-whole`); by behaviour, a class's `on_start` run again after a lost sidecar, and no rollback of a connectivity instance below 0.37.0 |
 | 0.37.0 to 0.37.1: a fix, with no contract change: a raw record kept from two threads at once waits instead of being refused, so no stream message is dropped: `RawStore.keep_line` on a second thread while one is in it waits its turn, the wait for the thread and for another pod's lock sharing two seconds (`TimeoutError` past that, nothing written), where 0.37.0 refused it at once (`RuntimeError`); `keep` and `tend` wait the same way rather than close a file another thread is writing | only the pins move | nothing; by behaviour, a pairs feed whose market keeps a REST answer on a worker thread while a stream message is kept on the loop records the message's trades |
 | 0.37.1 to 0.37.2: a fix, with no contract change: files the SDK keeps for a plugin are written whole, and made 0o600 | only the pins move | nothing; by behaviour, a crash or a lost node leaves each kept file old or new, whole |
+| 0.37.2 to 0.38.0: the SDK declares contract 31 (breaking): a plugin built for contract 30 or older is refused at registration until migrated; contract 31's names; the deprecated request fields removed; the book's list results' `watermark` (was `as_of`); fills keyed by finality level | the six change events, `OrderUpdatedEvent` and the rest, as `OrderChangedEvent` and the rest, with their rows (`"OrderChanged"`), `Delivery` arms (`.order_changed`) and handlers (`on_order_changed`); `ReadAccountsForLinking` and `ReadAccountsForPlacement` as `ListAccounts` (`list_accounts`, `ListAccountsParams`, `ListAccountsResult`); the rows `ListMoves`, `ListInstrumentUsageReports`, `SetReportsInstrumentUsage` and `RevokePermission`; a field naming a record by its ID, as a keyword of the SDK's classes and typed ops (`pair_instrument_ids`, `destination_venue_id`, `dealt_currency_instrument_id` and the rest), and `meridian.bounds`' counts after them; `currency_assumed=`, `also_counted_in_cash=` and `venue_account_type=` dropped; a leg's `package_execution_id=` as `package_venue_execution_id=` | a dropped field that said something (`removed-field-said`); the e2e's core images, pinned by digest to a core of contract 31 (`core-images`); an old arm, field or key the step cannot tell from the plugin's own (`arm-key`, `field-read`, `field-key`, `field-own-op`); a list result's `as_of`, which the step does not name, read as `watermark`; by behaviour, `helpers.packages.report_fill` and the connectivity `Trader` key a fill `fill:<finality level>:<venue execution ID>`, level 0 where none is stated; a fill reported through `report_fill` again at another finality level is booked again |
 
 `tests/migrations/` holds the plugins the migrations are recorded for, as
 written and as their migration leaves them, and `make check-migrations` holds

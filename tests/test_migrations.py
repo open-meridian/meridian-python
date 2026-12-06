@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.37.1", "0.37.2")
+    assert (steps[-1].source, steps[-1].target) == ("0.37.2", "0.38.0")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -3121,3 +3121,645 @@ def test_0363_names_a_series_built_outside_the_holder() -> None:
     assert left_by_hand(result) == [("series-without-a-holder", "src/p/chains.py", 4)]
     (step,) = result.steps
     assert not step.migration.breaking
+
+
+# ── 0.37.2 to 0.38.0: contract 31's names ────────────────────────────────
+
+
+def _names(text: str, path: str = "src/p/x.py") -> migrations.Result:
+    return migrate({path: textwrap.dedent(text)}, "0.37.2", "0.38.0")
+
+
+@pytest.mark.parametrize(
+    ("comment", "left"),
+    [
+        ("# Core 8def82a, contract v30, as published with chart 0.1.400.", [3, 4]),
+        ("# Core's images for the e2e.", [3, 4]),
+        ("# Core 1ae36f0, contract v31, as published with chart 0.1.420.", []),
+    ],
+)
+def test_core_images_pinned_below_contract_31_are_named(comment: str, left: list[int]) -> None:
+    makefile = (
+        f"E2E := 1\n{comment}\nRUNTIME_IMAGE ?= {_RUNTIME}\nHARNESS_IMAGE ?= {_HARNESS}\n"
+    )
+    result = migrate({"Makefile": makefile}, "0.37.2", "0.38.0")
+    assert result.files == {}
+    assert left_by_hand(result) == [("core-images", "Makefile", line) for line in left]
+    (step,) = result.steps
+    assert step.migration.breaking
+
+
+def _counted(result: migrations.Result) -> dict[str, int]:
+    (step,) = result.steps
+    counted: dict[str, int] = {}
+    for rules in step.rewrote.values():
+        for rule, places in rules.items():
+            counted[rule] = counted.get(rule, 0) + places
+    return counted
+
+
+def test_the_changed_events_classes_and_the_bounds_counts_are_renamed() -> None:
+    result = _names(
+        """\
+        from meridian import bounds
+        from meridian.bounds import SOURCE_CHOICE_NAMED_COUNT
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import OrderUpdatedEvent
+        from meridian.plugin.v1.operations_pb2 import PlacementUpdatedEvent as P
+
+        def heard(event: ops.BookingUpdatedEvent) -> ops.DerivedSeriesUpdatedEvent:
+            made = [ops.LocateUpdatedEvent(), ops.CustodialPositionUpdatedEvent()]
+            return [*made, OrderUpdatedEvent(), P()]
+
+        LIMITS = (
+            bounds.DERIVED_SERIES_UPDATED_EVENT_VALUES_COUNT,
+            bounds.DERIVED_SERIES_UPDATED_EVENT_FIGURES_COUNT,
+            bounds.DERIVED_SERIES_UPDATED_EVENT_NOT_EVALUATED_COUNT,
+            bounds.REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_COUNT,
+            bounds.SPOT_DATE_INPUTS_PAIR_COUNT,
+            bounds.TENOR_DATE_INPUTS_PAIR_COUNT,
+            bounds.SPOT_DATE_RULE_PAIR_COUNT,
+            SOURCE_CHOICE_NAMED_COUNT,
+        )
+        # OrderUpdatedEvent in a comment, OrderUpdatedEvents and a string stay.
+        KEPT = (OrderUpdatedEvents, "OrderUpdatedEvent", SPOT_DATE_INPUTS_PAIR_COUNTS)
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian import bounds
+        from meridian.bounds import SOURCE_CHOICE_NAMED_DATASETS_COUNT
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import OrderChangedEvent
+        from meridian.plugin.v1.operations_pb2 import PlacementChangedEvent as P
+
+        def heard(event: ops.BookingChangedEvent) -> ops.DerivedSeriesChangedEvent:
+            made = [ops.LocateChangedEvent(), ops.CustodialPositionChangedEvent()]
+            return [*made, OrderChangedEvent(), P()]
+
+        LIMITS = (
+            bounds.DERIVED_SERIES_CHANGED_EVENT_VALUES_COUNT,
+            bounds.DERIVED_SERIES_CHANGED_EVENT_FIGURES_COUNT,
+            bounds.DERIVED_SERIES_CHANGED_EVENT_NOT_EVALUATED_COUNT,
+            bounds.REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.SPOT_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.TENOR_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.SPOT_DATE_RULE_PAIR_INSTRUMENT_IDS_COUNT,
+            SOURCE_CHOICE_NAMED_DATASETS_COUNT,
+        )
+        # OrderUpdatedEvent in a comment, OrderUpdatedEvents and a string stay.
+        KEPT = (OrderUpdatedEvents, "OrderUpdatedEvent", SPOT_DATE_INPUTS_PAIR_COUNTS)
+        """
+    )
+    assert _counted(result) == {"changed-event-classes": 7, "bounds-counts": 9}
+    assert left_by_hand(result) == []
+
+
+def test_the_renamed_classes_and_counts_are_the_sdks() -> None:
+    from meridian import bounds
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for new in code.CLASSES.values():
+        assert hasattr(ops, new), new
+    for new in code.BOUNDS.values():
+        assert hasattr(bounds, new), new
+
+
+def test_a_rows_name_as_a_whole_string_is_renamed() -> None:
+    result = _names(
+        """\
+        ROWS = ["OrderUpdated", 'PlacementUpdated', "BookingUpdated", "LocateUpdated"]
+        HEARD = {"CustodialPositionUpdated": 1, "DerivedSeriesUpdated": 2}
+        N2 = ("ReadMoves", "ListUsageReports")
+        N2B = ("SetReportsUsage", "WithdrawPermission")
+
+
+        async def follow(subscribe, heard):
+            orders = await subscribe("OrderUpdated")
+            return orders if heard.row == r"PlacementUpdated" else None
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        ROWS = ["OrderChanged", 'PlacementChanged', "BookingChanged", "LocateChanged"]
+        HEARD = {"CustodialPositionChanged": 1, "DerivedSeriesChanged": 2}
+        N2 = ("ListMoves", "ListInstrumentUsageReports")
+        N2B = ("SetReportsInstrumentUsage", "RevokePermission")
+
+
+        async def follow(subscribe, heard):
+            orders = await subscribe("OrderChanged")
+            return orders if heard.row == r"PlacementChanged" else None
+        """
+    )
+    assert _counted(result) == {"changed-rows": 8, "n2-rows": 4}
+    assert left_by_hand(result) == []
+
+
+def test_a_string_only_holding_a_rows_name_is_not_renamed() -> None:
+    near = textwrap.dedent(
+        """\
+        '''OrderUpdated'''
+
+
+        def f(x):
+            "OrderUpdated"
+            # "OrderUpdated" in a comment
+            return (
+                "OrderUpdatedAt", "an OrderUpdated row", "order-updated", "orderUpdated",
+                f"{x}OrderUpdated", f"OrderUpdated", b"OrderUpdated",
+                "Order" "Updated", "OrderUpdated" "Late", "ReadMovesAll", "OrderUpdated ",
+            )
+        """
+    )
+    result = _names(near)
+    assert result.files == {}
+    assert left_by_hand(result) == []
+
+
+def test_a_deliverys_arm_is_renamed_where_only_the_wire_names_it() -> None:
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as pb
+
+
+        def arm(delivery, got):
+            made = pb.Delivery(order_updated=pb.OrderUpdatedEvent(), other=1)
+            if delivery.HasField("placement_updated") or got.booking_updated.booking:
+                delivery.ClearField('locate_updated')
+            if delivery.WhichOneof("item") == "custodial_position_updated":
+                return made
+            if delivery.WhichOneof("item") in ("derived_series_updated", "order_updated"):
+                return None
+            match delivery.WhichOneof("item"):
+                case "booking_updated" | "locate_updated":
+                    return delivery.order_updated
+            return helper(order_updated=1)
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as pb
+
+
+        def arm(delivery, got):
+            made = pb.Delivery(order_changed=pb.OrderChangedEvent(), other=1)
+            if delivery.HasField("placement_changed") or got.booking_changed.booking:
+                delivery.ClearField('locate_changed')
+            if delivery.WhichOneof("item") == "custodial_position_changed":
+                return made
+            if delivery.WhichOneof("item") in ("derived_series_changed", "order_changed"):
+                return None
+            match delivery.WhichOneof("item"):
+                case "booking_changed" | "locate_changed":
+                    return delivery.order_changed
+            return helper(order_updated=1)
+        """
+    )
+    assert _counted(result) == {"delivery-arms": 10, "changed-event-classes": 1}
+    assert left_by_hand(result) == []
+
+
+def test_an_arms_name_as_a_string_elsewhere_is_left_by_hand() -> None:
+    result = _names(
+        """\
+        KEYS = {"order_updated": 1}
+        SEEN = "placement_updated" in seen
+        STAYS = ("order_updated_at", "an order_updated arm")
+        """
+    )
+    assert result.files == {}
+    assert left_by_hand(result) == [
+        ("arm-key", "src/p/x.py", 1),
+        ("arm-key", "src/p/x.py", 2),
+    ]
+
+
+def test_a_role_classs_handlers_are_renamed_with_their_arms() -> None:
+    result = _names(
+        """\
+        from meridian.roles import oms
+
+
+        class Desk(oms.Role):
+            async def on_order_updated(self, heard):
+                await super().on_order_updated(heard)
+
+            async def on_placement_updated(self, heard): ...
+            async def on_booking_updated(self, heard): ...
+            async def on_locate_updated(self, heard): ...
+            async def on_custodial_position_updated(self, heard): ...
+            async def on_derived_series_updated(self, heard): ...
+
+
+        async def hear(trader, recorder):
+            await hear_row(recorder, "PlacementUpdated", trader.on_placement_updated)
+
+
+        def on_order_updated(heard): ...
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.roles import oms
+
+
+        class Desk(oms.Role):
+            async def on_order_changed(self, heard):
+                await super().on_order_changed(heard)
+
+            async def on_placement_changed(self, heard): ...
+            async def on_booking_changed(self, heard): ...
+            async def on_locate_changed(self, heard): ...
+            async def on_custodial_position_changed(self, heard): ...
+            async def on_derived_series_changed(self, heard): ...
+
+
+        async def hear(trader, recorder):
+            await hear_row(recorder, "PlacementChanged", trader.on_placement_changed)
+
+
+        def on_order_updated(heard): ...
+        """
+    )
+    assert _counted(result) == {"changed-handlers": 8, "changed-rows": 1}
+    assert left_by_hand(result) == []
+
+
+def test_both_account_reads_become_list_accounts() -> None:
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import ReadAccountsForLinkingParams
+
+
+        class Book:
+            async def read_accounts_for_linking(self, **_):
+                return ops.ReadAccountsForLinkingResult(accounts=[])
+
+
+        async def page(book, method):
+            granted = await book.read_accounts_for_linking(acting_for=1)
+            ROWS = ["ReadAccountsForLinking", "ReadAccountsForPlacement", "ListAccounts"]
+            BOTH = (
+                "ReadAccountsForLinking",
+                "ReadAccountsForPlacement",
+            )
+            ONE = ("ReadAccountsForPlacement", "ReadAccountsForLinking")
+            KEPT = ["ListAccounts", "ListAccounts"]
+            return method == "ReadAccountsForPlacement", ReadAccountsForLinkingParams
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import ListAccountsParams
+
+
+        class Book:
+            async def list_accounts(self, **_):
+                return ops.ListAccountsResult(accounts=[])
+
+
+        async def page(book, method):
+            granted = await book.list_accounts(acting_for=1)
+            ROWS = ["ListAccounts"]
+            BOTH = (
+                "ListAccounts",
+            )
+            ONE = ("ListAccounts",)
+            KEPT = ["ListAccounts", "ListAccounts"]
+            return method == "ListAccounts", ListAccountsParams
+        """
+    )
+    assert _counted(result) == {
+        "list-accounts-rows": 7,
+        "list-accounts-op": 2,
+        "list-accounts-classes": 3,
+    }
+    assert left_by_hand(result) == []
+
+
+def test_the_sdks_fields_are_renamed_as_its_classes_and_typed_ops_keywords() -> None:
+    result = _names(
+        """\
+        import meridian
+        from meridian import Job, TenorDateInputs
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def act(self, book, alert, entry):
+            order = ops.Order(dealt_currency=E, quote_currency=U)
+            await book.propose_order(
+                account_id=A, dealt_currency=E, quote_currency=U
+            )
+            await self.create_placement(order_id=O, destination=VENUE)
+            await self.report_value_date_roll(pair=[EUR, USD], rolled_at_ns=1)
+            job = Job(reporting_currency=USD)
+            later = meridian.Job(reporting_currency=USD)
+            spot = ops.SpotDateInputs(pair=[EUR, USD])
+            tenor = TenorDateInputs(pair=[EUR, USD])
+            made = ops.Placement(destination=VENUE)
+            params = ops.CreatePlacementParams(destination=VENUE)
+            asked = ops.ProposeOrderParams(quote_currency=U)
+            rolled = ops.ReportValueDateRollParams(pair=[EUR, USD])
+            bond = ops.Bond(stripped_from=PARENT)
+            tenor = tenor, ops.SourceChoice(named=[DATASET])
+            due = ops.Alert(due_by=1), ops.EntryMeta(event_time_ns=2)
+            if alert.HasField("due_by") or entry.HasField('event_time_ns'):
+                order.ClearField("dealt_currency")
+            return order, job, later, spot, tenor, made, params, asked, rolled, bond, due
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        import meridian
+        from meridian import Job, TenorDateInputs
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def act(self, book, alert, entry):
+            order = ops.Order(dealt_currency_instrument_id=E, quote_currency_instrument_id=U)
+            await book.propose_order(
+                account_id=A, dealt_currency_instrument_id=E, quote_currency_instrument_id=U
+            )
+            await self.create_placement(order_id=O, destination_venue_id=VENUE)
+            await self.report_value_date_roll(pair_instrument_ids=[EUR, USD], rolled_at_ns=1)
+            job = Job(reporting_currency_instrument_id=USD)
+            later = meridian.Job(reporting_currency_instrument_id=USD)
+            spot = ops.SpotDateInputs(pair_instrument_ids=[EUR, USD])
+            tenor = TenorDateInputs(pair_instrument_ids=[EUR, USD])
+            made = ops.Placement(destination_venue_id=VENUE)
+            params = ops.CreatePlacementParams(destination_venue_id=VENUE)
+            asked = ops.ProposeOrderParams(quote_currency_instrument_id=U)
+            rolled = ops.ReportValueDateRollParams(pair_instrument_ids=[EUR, USD])
+            bond = ops.Bond(stripped_from_instrument_id=PARENT)
+            tenor = tenor, ops.SourceChoice(named_datasets=[DATASET])
+            due = ops.Alert(due_by_ns=1), ops.EntryMeta(published_at_ns=2)
+            if alert.HasField("due_by_ns") or entry.HasField('published_at_ns'):
+                order.ClearField("dealt_currency_instrument_id")
+            return order, job, later, spot, tenor, made, params, asked, rolled, bond, due
+        """
+    )
+    assert _counted(result) == {"field-keywords": 18, "field-has-field": 3}
+    assert left_by_hand(result) == []
+
+
+def test_a_plugins_own_fields_and_methods_of_the_old_names_are_left() -> None:
+    # A plugin's own record keeps its field (its stored rows use the name),
+    # its own propose_order keeps the keyword it takes, and a generic name
+    # as HasField's argument, an attribute read or a key is a person's; an
+    # attribute of self is the plugin's own, and not named.
+    result = _names(
+        """\
+        from dataclasses import dataclass, field
+
+        from meridian import analytics
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        @dataclass
+        class Fill:
+            dealt_currency: str = field(default="", metadata={"max_length": 64})
+
+
+        class Desk:
+            async def propose_order(self, *, dealt_currency, quote_currency=""):
+                return Fill(dealt_currency=dealt_currency)
+
+            async def place(self, row, choice, vendor):
+                await self.propose_order(dealt_currency=row.dealt_currency)
+                analytics.job(reporting_currency=USD)
+                helper(destination=VENUE, pair=PAIR)
+                if choice.HasField("named"):
+                    return vendor["pair"], {"stripped_from": 1}, ops.Order(side=1)
+                return "a dealt_currency", "pair_of", self.named
+        """
+    )
+    assert result.files == {}
+    assert left_by_hand(result) == [
+        ("field-own-op", "src/p/x.py", 17),
+        ("field-read", "src/p/x.py", 17),
+        ("field-key", "src/p/x.py", 20),
+        ("field-key", "src/p/x.py", 21),
+    ]
+
+
+def test_a_legs_package_execution_id_keyword_becomes_package_venue_execution_id() -> None:
+    # Contract 31 (row 43): the book sets a leg's package_execution_id and
+    # refuses a request carrying one; the leg names its package's fill by
+    # the venue's ID. The typed op's keyword is renamed on any receiver; a
+    # recorded Execution's field, the book's own, is read as before, and a
+    # method of the plugin's own of the name keeps what it takes.
+    result = _names(
+        """\
+        async def legs(self, ops, fill, recorded):
+            await ops.report_execution(
+                account_id=A,
+                multi_leg_reporting_type="leg",
+                package_execution_id=fill.package_id,
+            )
+            return recorded.package_execution_id
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        async def legs(self, ops, fill, recorded):
+            await ops.report_execution(
+                account_id=A,
+                multi_leg_reporting_type="leg",
+                package_venue_execution_id=fill.package_id,
+            )
+            return recorded.package_execution_id
+        """
+    )
+    assert _counted(result) == {"leg-package-fill": 1}
+    assert left_by_hand(result) == []
+
+    own = _names(
+        """\
+        class Desk:
+            async def report_execution(self, *, package_execution_id=""):
+                return package_execution_id
+
+            async def leg(self, fill):
+                await self.report_execution(package_execution_id=fill.package_id)
+        """
+    )
+    assert own.files == {}
+    assert left_by_hand(own) == [("field-own-op", "src/p/x.py", 6)]
+
+
+def test_an_external_accounts_venue_account_type_is_dropped() -> None:
+    # Removed in contract 31: the argument goes, the last kept taking the
+    # last one's comma; one that said something is named for a person.
+    result = _names(
+        """\
+        import meridian
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        def accounts(row):
+            return [
+                meridian.ExternalAccount(external_account_id=A, venue_account_type="IRA"),
+                ops.ExternalAccount(
+                    external_account_id=row.id,
+                    venue_account_type="",
+                    name=row.name,
+                ),
+            ]
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        import meridian
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        def accounts(row):
+            return [
+                meridian.ExternalAccount(external_account_id=A),
+                ops.ExternalAccount(
+                    external_account_id=row.id,
+                    name=row.name,
+                ),
+            ]
+        """
+    )
+    assert _counted(result) == {"venue-account-type-removed": 2}
+    assert left_by_hand(result) == [("removed-field-said", "src/p/x.py", 7)]
+
+
+def test_a_holdings_and_a_statements_currency_assumed_is_dropped() -> None:
+    # On the typed ops on any receiver and on their Params; the statement's
+    # recorded event keeps its own currency_assumed, still read.
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(self, book, row):
+            await book.record_holding(source=S, currency_assumed=row.assumed, quantity=Q)
+            await self.record_holdings_statement(source=S, currency_assumed=False)
+            params = ops.RecordHoldingsStatementParams(currency_assumed=True)
+            heard = ops.StatementRecordedEvent(currency_assumed=True)
+            return params, heard
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(self, book, row):
+            await book.record_holding(source=S, quantity=Q)
+            await self.record_holdings_statement(source=S)
+            params = ops.RecordHoldingsStatementParams()
+            heard = ops.StatementRecordedEvent(currency_assumed=True)
+            return params, heard
+        """
+    )
+    assert _counted(result) == {"currency-assumed-removed": 3}
+    assert left_by_hand(result) == [
+        ("removed-field-said", "src/p/x.py", 5),
+        ("removed-field-said", "src/p/x.py", 7),
+    ]
+
+
+def test_a_holdings_also_counted_in_cash_is_dropped() -> None:
+    # The custodial position heard keeps its own, still read.
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(book):
+            await book.record_holding(source=S, also_counted_in_cash=True)
+            params = ops.RecordHoldingParams(source=S, also_counted_in_cash=False)
+            heard = ops.CustodialPosition(also_counted_in_cash=True)
+            return params, heard
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(book):
+            await book.record_holding(source=S)
+            params = ops.RecordHoldingParams(source=S)
+            heard = ops.CustodialPosition(also_counted_in_cash=True)
+            return params, heard
+        """
+    )
+    assert _counted(result) == {"counted-in-cash-removed": 2}
+    assert left_by_hand(result) == [("removed-field-said", "src/p/x.py", 5)]
+
+
+def test_a_removed_keyword_a_plugins_own_method_takes_is_left() -> None:
+    result = _names(
+        """\
+        class Stand:
+            async def record_holding(self, *, also_counted_in_cash=False):
+                return also_counted_in_cash
+
+
+        async def send(stand):
+            await stand.record_holding(also_counted_in_cash=True)
+        """
+    )
+    assert result.files == {}
+
+
+def test_the_removed_fields_are_gone_from_the_sdk() -> None:
+    import inspect
+
+    import meridian
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for name, removed in code.REMOVED.items():
+        made = getattr(ops, name, None) or getattr(meridian, name)
+        fields = (
+            set(made.DESCRIPTOR.fields_by_name)
+            if hasattr(made, "DESCRIPTOR")
+            else set(inspect.signature(made).parameters)
+        )
+        assert not fields & set(removed), name
+    for op, removed in code.REMOVED_OPS.items():
+        taken = set(inspect.signature(getattr(meridian.operations.Operations, op)).parameters)
+        assert not taken & set(removed), op
+
+
+def test_the_renamed_fields_are_the_sdks() -> None:
+    import inspect
+
+    import meridian
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for name, renamed in code.FIELDS.items():
+        for made in (getattr(ops, name, None), getattr(meridian, name, None)):
+            if made is None:
+                continue
+            fields = (
+                set(made.DESCRIPTOR.fields_by_name)
+                if hasattr(made, "DESCRIPTOR")
+                else set(inspect.signature(made).parameters)
+            )
+            for old, new in renamed.items():
+                assert new in fields and old not in fields, (name, new)
+    for op, renamed in code.OPS.items():
+        taken = set(inspect.signature(getattr(meridian.operations.Operations, op)).parameters)
+        for old, new in renamed.items():
+            # A leg's package_execution_id stays a field of the wire's
+            # request, which a book of contract 31 refuses (row 43).
+            kept = (op, old) == ("report_execution", "package_execution_id")
+            assert new in taken and (kept or old not in taken), (op, new)

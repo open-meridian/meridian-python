@@ -328,7 +328,7 @@ def test_commands_and_the_deployments_accounts_are_sent_for_a_person() -> None:
     """Reads carry no person (decisions/014): a plugin reads as itself. The one
     exception is the deployment's configuration, which a plugin reads only
     acting for a deployment admin (W4.9, W6.4)."""
-    for sent_for in ("record_holding", "link_external_account", "read_accounts_for_linking"):
+    for sent_for in ("record_holding", "link_external_account", "list_accounts"):
         assert "acting_for" in inspect.signature(getattr(Operations, sent_for)).parameters
     assert "acting_for" not in inspect.signature(Operations.resolve_identifier).parameters
     assert "acting_for" not in inspect.signature(Operations.report_sync_status).parameters
@@ -404,7 +404,7 @@ async def test_the_deployments_accounts_are_read_for_the_admin(sidecar) -> None:
     service, _ = sidecar
     plugin = await connected(sidecar)
     try:
-        read = await plugin._acts.read_accounts_for_linking(acting_for=header)
+        read = await plugin._acts.list_accounts(acting_for=header)
     finally:
         await plugin.leave()
     assert [(a.account_id, a.name) for a in read.accounts] == [("ACC-1", "Growth")]
@@ -449,11 +449,8 @@ async def test_what_the_venue_did_not_report_is_sent_unset_and_never_as_zero(
     assert zero.HasField("market_value") and zero.HasField("settle_date_quantity")
 
 
-async def test_a_holding_carries_its_side_its_settled_quantity_and_an_assumed_currency(
-    sidecar,
-) -> None:
-    """E*TRADE's shape: a signed short with a value in a currency the venue
-    did not state, so the connector says it assumed it."""
+async def test_a_holding_carries_its_side_and_its_settled_quantity(sidecar) -> None:
+    """E*TRADE's shape: a signed short, its settled quantity apart."""
     service, _ = sidecar
     plugin = await connected(sidecar)
     try:
@@ -463,7 +460,6 @@ async def test_a_holding_carries_its_side_its_settled_quantity_and_an_assumed_cu
             quantity=Decimal("-100"),
             settle_date_quantity=Decimal("-60"),
             market_value=Money(Decimal("-18250.00"), "USD"),
-            currency_assumed=True,
             external_account_id="84001234",
         )
     finally:
@@ -472,7 +468,6 @@ async def test_a_holding_carries_its_side_its_settled_quantity_and_an_assumed_cu
     assert sent.side == meridian.HoldingSide.HOLDING_SIDE_SHORT
     assert meridian.as_decimal(sent.quantity) == Decimal("-100")
     assert str(meridian.as_decimal(sent.settle_date_quantity)) == "-60"
-    assert sent.currency_assumed
 
 
 @pytest.mark.parametrize(
@@ -504,22 +499,28 @@ async def test_a_statement_carries_the_venues_figures_as_reported(sidecar) -> No
             source="etrade",
             external_statement_id="84001234/1757376000000000000",
             expected_rows=1,
-            buying_power=Money(Decimal("41250.00"), "USD"),
-            margin_requirement=Money(Decimal("18250.00"), "USD"),
-            currency_assumed=True,
+            figures=[
+                meridian.StatementFigures(
+                    segment="",
+                    buying_power=Money(Decimal("41250.00"), "USD"),
+                    margin_requirement=Money(Decimal("18250.00"), "USD"),
+                )
+            ],
         )
-        with pytest.raises(TypeError, match="maintenance_excess is a meridian.Money"):
+        with pytest.raises(
+            TypeError, match=r"figures\[0\]\.maintenance_excess is a meridian.Money"
+        ):
             await plugin._acts.record_holdings_statement(
                 source="etrade",
-                maintenance_excess=Decimal("1"),
+                figures=[meridian.StatementFigures(maintenance_excess=Decimal("1"))],
             )
     finally:
         await plugin.leave()
     (sent,) = service.operations.sent
-    assert str(meridian.as_money(sent.buying_power).amount) == "41250.00"
-    assert sent.HasField("margin_requirement")
-    assert not sent.HasField("maintenance_excess"), "not reported, so unset"
-    assert sent.currency_assumed
+    (figures,) = sent.figures
+    assert str(meridian.as_money(figures.buying_power).amount) == "41250.00"
+    assert figures.HasField("margin_requirement")
+    assert not figures.HasField("maintenance_excess"), "not reported, so unset"
 
 
 async def test_a_connector_reports_the_accounts_it_reaches(sidecar) -> None:
@@ -531,7 +532,6 @@ async def test_a_connector_reports_the_accounts_it_reaches(sidecar) -> None:
                 meridian.ExternalAccount(
                     external_account_id="SNAP-ACC-1",
                     name="Individual Brokerage 1234",
-                    venue_account_type="Individual",
                 )
             ]
         )
@@ -539,7 +539,7 @@ async def test_a_connector_reports_the_accounts_it_reaches(sidecar) -> None:
         await plugin.leave()
     assert published.message_id == "msg-0"
     (sent,) = service.operations.sent
-    assert [a.venue_account_type for a in sent.accounts] == ["Individual"]
+    assert [a.name for a in sent.accounts] == ["Individual Brokerage 1234"]
 
 
 async def test_a_sync_status_says_why_and_how_fresh(sidecar) -> None:
@@ -600,7 +600,6 @@ async def test_a_statement_names_its_account_and_its_figures_per_segment(sidecar
     assert integer_and_scale(collateral.haircut) == (2, 2)
     assert not collateral.HasField("value"), "not reported, so unset"
     assert not sent.figures[1].HasField("buying_power")
-    assert not sent.HasField("buying_power"), "nothing flat"
 
 
 async def test_a_holding_carries_its_cost_and_lots_as_reported(sidecar) -> None:
@@ -722,13 +721,6 @@ async def test_a_number_inside_a_lot_is_refused_naming_its_path(
                 ]
             },
             r"figures\[0\]\.collateral\[0\]\.direction is unspecified",
-        ),
-        (
-            {
-                "buying_power": Money(Decimal("25000.00"), "USD"),
-                "figures": [meridian.StatementFigures(segment="")],
-            },
-            "buying_power is read from a plugin before v7; send it in figures",
         ),
         (
             {

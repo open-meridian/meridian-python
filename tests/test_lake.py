@@ -245,7 +245,7 @@ async def test_a_close_is_recorded_its_money_resolved_dated_to_the_cash_instrume
         (kept,) = service.operations.lake.rows
         assert kept.price.currency_code == "USD"
         assert kept.price.instrument_id == "LCL-CASH-USD"
-        assert kept.meta.source.instance == INSTANCE  # the sidecar's, stamped
+        assert kept.meta.source.instance_id == INSTANCE  # the sidecar's, stamped
         assert kept.meta.business_date == "2026-10-08"  # a date, as its ISO text
         assert (kept.meta.version, kept.meta.sequence) == (1, 1)
         # A code that names a new instrument from a date resolves by the row's.
@@ -449,7 +449,7 @@ async def test_a_reader_reads_by_business_date_by_default_named_or_side_by_side(
         default = await plugin._acts.list_prices(subjects=subjects[:1])
         assert [p.meta.source.dataset for p in default.prices] == [LIVE]
         named = await plugin._acts.list_prices(
-            subjects=subjects[:1], sources=SourceChoice(named=[DAILY])
+            subjects=subjects[:1], sources=SourceChoice(named_datasets=[DAILY])
         )
         assert [p.meta.source.dataset for p in named.prices] == [DAILY]
         both = await plugin._acts.list_prices(
@@ -1443,10 +1443,12 @@ def test_a_case_every_data_plugin_answers_is_never_not_presented_and_one_that_is
         },
     )
     assert "required" in report.failures["a-subject-declined"]
-    assert "required" in report.failures["an-asset-that-does-not-resolve"]
     assert "says why" in report.failures["a-trade-recorded"]
+    # Contract 31: a case about source identifiers is not presented, with
+    # why, by a source whose every asset resolves.
     assert report.not_presented == {
-        "reads-its-datasets-licences": "this plugin never reads its datasets' licences"
+        "an-asset-that-does-not-resolve": "every asset this source names resolves",
+        "reads-its-datasets-licences": "this plugin never reads its datasets' licences",
     }
 
 

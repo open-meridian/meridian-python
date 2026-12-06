@@ -436,7 +436,7 @@ class TenorDateInputs:
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    pair: Sequence[str] = ()
+    pair_instrument_ids: Sequence[str] = ()
     tenor: Tenor | None = None
     trade_date: date | str = ""
 
@@ -446,7 +446,7 @@ def _tenor_date_inputs(value: TenorDateInputs, name: str) -> ops.TenorDateInputs
     if not isinstance(value, TenorDateInputs):
         raise TypeError(f"{name} is a meridian.TenorDateInputs, not {type(value).__name__}")
     return ops.TenorDateInputs(
-        pair=list(value.pair),
+        pair_instrument_ids=list(value.pair_instrument_ids),
         tenor=None if value.tenor is None else _tenor(value.tenor, f"{name}.tenor"),
         trade_date=_date(value.trade_date, f"{name}.trade_date"),
     )
@@ -2737,7 +2737,6 @@ class ExternalAccount:
 
     external_account_id: str = ""
     name: str = ""
-    venue_account_type: str = ""
     account_kind: ops.AccountKind | str | None = None
     account_kind_as_reported: ops.AsReported | None = None
 
@@ -2749,7 +2748,6 @@ def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
     return ops.ExternalAccount(
         external_account_id=value.external_account_id,
         name=value.name,
-        venue_account_type=value.venue_account_type,
         account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
         account_kind_as_reported=value.account_kind_as_reported,
     )
@@ -3163,7 +3161,7 @@ class Job:
     measures: Sequence[MeasureRef] = ()
     what_if: WhatIf | None = None
     business_date: date | str = ""
-    reporting_currency: str = ""
+    reporting_currency_instrument_id: str = ""
     chains: Sequence[ops.ChainRef] = ()
     scenario_set: ScenarioSet | None = None
     scenario_ref: ops.ScenarioRef | None = None
@@ -3180,7 +3178,7 @@ def _job(value: Job, name: str) -> ops.Job:
         measures=[_measure_ref(each, f"{name}.measures[{i}]") for i, each in enumerate(value.measures)],
         what_if=None if value.what_if is None else _what_if(value.what_if, f"{name}.what_if"),
         business_date=_date(value.business_date, f"{name}.business_date"),
-        reporting_currency=value.reporting_currency,
+        reporting_currency_instrument_id=value.reporting_currency_instrument_id,
         chains=list(value.chains),
         scenario_set=None if value.scenario_set is None else _scenario_set(value.scenario_set, f"{name}.scenario_set"),
         scenario_ref=value.scenario_ref,
@@ -3282,6 +3280,7 @@ class Operations:
         order_id: str | None = None,
         new_order: ops.NewOrderFromExecutions | None = None,
         note: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.AcceptExecutionResult:
         """W11.23: W11.23 (contract v23). By the `ems`, for a person or its service account: (stable)."""
@@ -3289,6 +3288,7 @@ class Operations:
             execution_ids=list(execution_ids),
             **_arm("matched_order", order_id=order_id, new_order=new_order),
             note=note,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().AcceptExecution, params)
@@ -3298,12 +3298,14 @@ class Operations:
         *,
         alert_id: str = "",
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.AcknowledgeAlertResult:
         """W11.34: W11.34: an alert acknowledged, for a person, with a reason (preview)."""
         params = ops.AcknowledgeAlertParams(
             alert_id=alert_id,
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().AcknowledgeAlert, params)
@@ -3351,6 +3353,7 @@ class Operations:
         execution_ids: Sequence[str] = (),
         allocations: Sequence[Allocation] = (),
         hand_off: bool = False,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.BookOrderResult:
         """W11.27: W11.27: book an explicit list of executions on one order (preview)."""
@@ -3359,6 +3362,7 @@ class Operations:
             execution_ids=list(execution_ids),
             allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
             hand_off=hand_off,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().BookOrder, params)
@@ -3409,6 +3413,7 @@ class Operations:
         allocations: Sequence[Allocation] = (),
         effective_date: date | str = "",
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.CorrectBookingResult:
         """W11.29: W11.29: cancel a booking before its hand-off, or replace its allocations (preview)."""
@@ -3418,6 +3423,7 @@ class Operations:
             allocations=[_allocation(each, f"allocations[{i}]") for i, each in enumerate(allocations)],
             effective_date=_date(effective_date, "effective_date"),
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().CorrectBooking, params)
@@ -3432,7 +3438,7 @@ class Operations:
         limit_price: Money | None = None,
         time_in_force: ops.TimeInForce | str | None = None,
         strategy: StrategyInstruction | None = None,
-        destination: str = "",
+        destination_venue_id: str = "",
         route_type: ops.RouteType | str | None = None,
         handling_instructions: Sequence[str] = (),
         rfq_id: str = "",
@@ -3454,7 +3460,7 @@ class Operations:
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
             time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
             strategy=None if strategy is None else _strategy_instruction(strategy, "strategy"),
-            destination=destination,
+            destination_venue_id=destination_venue_id,
             route_type=_enum(ops.RouteType, route_type, "route_type"),
             handling_instructions=list(handling_instructions),
             rfq_id=rfq_id,
@@ -3511,6 +3517,7 @@ class Operations:
         execution_ids: Sequence[str] = (),
         reason: ops.DkReason | str | None = None,
         text: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.DontKnowExecutionResult:
         """W11.24: W11.24 (contract v23). By the `ems`, for a person or its service account: (stable)."""
@@ -3518,6 +3525,7 @@ class Operations:
             execution_ids=list(execution_ids),
             reason=_enum(ops.DkReason, reason, "reason"),
             text=text,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().DontKnowExecution, params)
@@ -3527,12 +3535,14 @@ class Operations:
         *,
         booking_id: str = "",
         close: bool = False,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.HandOffBookingResult:
         """W11.28: W11.28: hand a booked or held booking off to `operations`, or close a (preview)."""
         params = ops.HandOffBookingParams(
             booking_id=booking_id,
             close=close,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().HandOffBooking, params)
@@ -3626,6 +3636,17 @@ class Operations:
             cursor=cursor,
         )
         return await self._operate(self._operations().ListAccountFigures, params)
+
+    async def list_accounts(
+        self: _Acting,
+        *,
+        acting_for: str | None = None,
+    ) -> ops.ListAccountsResult:
+        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
+        params = ops.ListAccountsParams(
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().ListAccounts, params)
 
     async def list_activities(
         self: _Acting,
@@ -4487,11 +4508,13 @@ class Operations:
         self: _Acting,
         *,
         events: Sequence[LifecycleEvent] = (),
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ProposeLifecycleEventsResult:
         """W9.17: Contract v28 (W9.17): ProposeLifecycleEvents's request (preview)."""
         params = ops.ProposeLifecycleEventsParams(
             events=[_lifecycle_event(each, f"events[{i}]") for i, each in enumerate(events)],
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ProposeLifecycleEvents, params)
@@ -4508,7 +4531,7 @@ class Operations:
         cash_quantity: Money | None = None,
         order_type: ops.OrderType | str | None = None,
         limit_price: Money | None = None,
-        dealt_currency: str = "",
+        dealt_currency_instrument_id: str = "",
         legs: Sequence[Leg] = (),
         allocation_instruction: AllocationInstruction | None = None,
         time_in_force: ops.TimeInForce | str | None = None,
@@ -4533,7 +4556,7 @@ class Operations:
         expire_date: date | str = "",
         expire_time_ns: int = 0,
         execution_instructions: Sequence[ops.ExecutionInstruction | str] = (),
-        quote_currency: str = "",
+        quote_currency_instrument_id: str = "",
         block_member_order_ids: Sequence[str] = (),
         net_member_order_ids: Sequence[str] = (),
         value_date: date | str = "",
@@ -4555,7 +4578,7 @@ class Operations:
             cash_quantity=None if cash_quantity is None else _money(cash_quantity, "cash_quantity"),
             order_type=_enum(ops.OrderType, order_type, "order_type"),
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
-            dealt_currency=dealt_currency,
+            dealt_currency_instrument_id=dealt_currency_instrument_id,
             legs=[_leg(each, f"legs[{i}]") for i, each in enumerate(legs)],
             allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
             time_in_force=_enum(ops.TimeInForce, time_in_force, "time_in_force"),
@@ -4580,7 +4603,7 @@ class Operations:
             expire_date=_date(expire_date, "expire_date"),
             expire_time_ns=expire_time_ns,
             execution_instructions=[_enum(ops.ExecutionInstruction, value, "execution_instructions") for value in execution_instructions],
-            quote_currency=quote_currency,
+            quote_currency_instrument_id=quote_currency_instrument_id,
             block_member_order_ids=list(block_member_order_ids),
             net_member_order_ids=list(net_member_order_ids),
             value_date=_date(value_date, "value_date"),
@@ -4629,6 +4652,7 @@ class Operations:
         kind: ops.AlertKind | str | None = None,
         reason: str = "",
         subject: AlertSubject | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.RaiseAlertResult:
         """W11.34: W11.34: `compliance`'s own alert (preview)."""
@@ -4637,6 +4661,7 @@ class Operations:
             kind=_enum(ops.AlertKind, kind, "kind"),
             reason=reason,
             subject=None if subject is None else _alert_subject(subject, "subject"),
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RaiseAlert, params)
@@ -4663,17 +4688,6 @@ class Operations:
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReResolveActivity, params)
-
-    async def read_accounts_for_linking(
-        self: _Acting,
-        *,
-        acting_for: str | None = None,
-    ) -> ops.ReadAccountsForLinkingResult:
-        """W6.4: The deployment's accounts, read by a plugin acting for its admin (stable)."""
-        params = ops.ReadAccountsForLinkingParams(
-            acting_for=_assertion(acting_for),
-        )
-        return await self._operate(self._operations().ReadAccountsForLinking, params)
 
     async def read_agent_orders_demo_only(
         self: _Acting,
@@ -4983,8 +4997,6 @@ class Operations:
         external_account_id: str = "",
         side: ops.HoldingSide | str | None = None,
         settle_date_quantity: Decimal | int | None = None,
-        currency_assumed: bool = False,
-        also_counted_in_cash: bool = False,
         cost_basis: Money | None = None,
         lots: Sequence[ReportedLot] = (),
         margin_requirement: Money | None = None,
@@ -5009,8 +5021,6 @@ class Operations:
             external_account_id=external_account_id,
             side=_enum(ops.HoldingSide, side, "side"),
             settle_date_quantity=None if settle_date_quantity is None else _decimal(settle_date_quantity, "settle_date_quantity"),
-            currency_assumed=currency_assumed,
-            also_counted_in_cash=also_counted_in_cash,
             cost_basis=None if cost_basis is None else _money(cost_basis, "cost_basis"),
             lots=[_reported_lot(each, f"lots[{i}]") for i, each in enumerate(lots)],
             margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
@@ -5067,10 +5077,6 @@ class Operations:
         as_of_date: date | str = "",
         read_at_ns: int = 0,
         expected_rows: int = 0,
-        buying_power: Money | None = None,
-        margin_requirement: Money | None = None,
-        maintenance_excess: Money | None = None,
-        currency_assumed: bool = False,
         external_account_id: str = "",
         figures: Sequence[StatementFigures] = (),
         institution: str = "",
@@ -5086,10 +5092,6 @@ class Operations:
             as_of_date=_date(as_of_date, "as_of_date"),
             read_at_ns=read_at_ns,
             expected_rows=expected_rows,
-            buying_power=None if buying_power is None else _money(buying_power, "buying_power"),
-            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
-            maintenance_excess=None if maintenance_excess is None else _money(maintenance_excess, "maintenance_excess"),
-            currency_assumed=currency_assumed,
             external_account_id=external_account_id,
             figures=[_statement_figures(each, f"figures[{i}]") for i, each in enumerate(figures)],
             institution=institution,
@@ -5370,11 +5372,13 @@ class Operations:
         self: _Acting,
         *,
         sleeve_cross: SleeveCross | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.RecordSleeveCrossResult:
         """W11.33: W11.33: a cross between two sleeves of one account, the `oms`'s (preview)."""
         params = ops.RecordSleeveCrossParams(
             sleeve_cross=None if sleeve_cross is None else _sleeve_cross(sleeve_cross, "sleeve_cross"),
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RecordSleeveCross, params)
@@ -5416,12 +5420,14 @@ class Operations:
         *,
         event_id: str = "",
         note: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReleaseLifecycleEventResult:
         """W9.18: Contract v28 (W9.18): ReleaseLifecycleEvent's request (preview)."""
         params = ops.ReleaseLifecycleEventParams(
             event_id=event_id,
             note=note,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReleaseLifecycleEvent, params)
@@ -5554,6 +5560,8 @@ class Operations:
         portfolio_trade: bool = False,
         special_price_reason: str = "",
         treasury_trade_modifier: ops.TreasuryTradeModifier | str | None = None,
+        execution_id_source: ops.ExecutionIdSource | str | None = None,
+        package_venue_execution_id: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportExecutionResult:
         """W11.11: W11.11. A fact by a connectivity plugin; or, for a person, a manual or (stable)."""
@@ -5614,6 +5622,8 @@ class Operations:
             portfolio_trade=portfolio_trade,
             special_price_reason=special_price_reason,
             treasury_trade_modifier=_enum(ops.TreasuryTradeModifier, treasury_trade_modifier, "treasury_trade_modifier"),
+            execution_id_source=_enum(ops.ExecutionIdSource, execution_id_source, "execution_id_source"),
+            package_venue_execution_id=package_venue_execution_id,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportExecution, params)
@@ -5638,6 +5648,7 @@ class Operations:
         prime_reference: str = "",
         reason: str = "",
         raw_record: ops.RawRecordRef | None = None,
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportGiveUpResult:
         """W11.32: W11.32: a prime's answer to a give-up, from `connectivity` or (preview)."""
@@ -5648,6 +5659,7 @@ class Operations:
             prime_reference=prime_reference,
             reason=reason,
             raw_record=raw_record,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportGiveUp, params)
@@ -5724,6 +5736,9 @@ class Operations:
         quantity: Decimal | int | None = None,
         limit_price: Money | None = None,
         raw_record: ops.RawRecordRef | None = None,
+        change_request_id: str = "",
+        venue_client_order_id: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.ReportPlacementResult:
         """W11.10: W11.10. A fact, each with the raw record it was converted from (stable)."""
@@ -5741,6 +5756,9 @@ class Operations:
             quantity=None if quantity is None else _decimal(quantity, "quantity"),
             limit_price=None if limit_price is None else _money(limit_price, "limit_price"),
             raw_record=raw_record,
+            change_request_id=change_request_id,
+            venue_client_order_id=venue_client_order_id,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().ReportPlacement, params)
@@ -5813,7 +5831,7 @@ class Operations:
         self: _Acting,
         *,
         venue_account_code: str = "",
-        pair: Sequence[str] = (),
+        pair_instrument_ids: Sequence[str] = (),
         from_value_date: date | str = "",
         to_value_date: date | str = "",
         value_date_basis: DateBasis | None = None,
@@ -5826,7 +5844,7 @@ class Operations:
         """W11.25: W11.25 (contract v23). By a connectivity plugin whose venue rolls a spot (preview)."""
         params = ops.ReportValueDateRollParams(
             venue_account_code=venue_account_code,
-            pair=list(pair),
+            pair_instrument_ids=list(pair_instrument_ids),
             from_value_date=_date(from_value_date, "from_value_date"),
             to_value_date=_date(to_value_date, "to_value_date"),
             value_date_basis=None if value_date_basis is None else _date_basis(value_date_basis, "value_date_basis"),
@@ -6017,6 +6035,7 @@ class Operations:
         order_id: str = "",
         allocation_instruction: AllocationInstruction | None = None,
         reason: str = "",
+        idempotency_key: str = "",
         acting_for: str | None = None,
     ) -> ops.SetAllocationInstructionResult:
         """W11.26: W11.26: an order's allocation instruction amended, with a reason; (preview)."""
@@ -6024,6 +6043,7 @@ class Operations:
             order_id=order_id,
             allocation_instruction=None if allocation_instruction is None else _allocation_instruction(allocation_instruction, "allocation_instruction"),
             reason=reason,
+            idempotency_key=idempotency_key,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().SetAllocationInstruction, params)
@@ -6095,10 +6115,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="CustodialPositionUpdated",
+        name="CustodialPositionChanged",
         step="W2.6",
-        arm="custodial_position_updated",
-        message=ops.CustodialPositionUpdatedEvent,
+        arm="custodial_position_changed",
+        message=ops.CustodialPositionChangedEvent,
         account=("position", "account_id"),
         caught_up_by="list_custodial_positions",
         account_param="account_id",
@@ -6199,10 +6219,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="OrderUpdated",
+        name="OrderChanged",
         step="W11.13",
-        arm="order_updated",
-        message=ops.OrderUpdatedEvent,
+        arm="order_changed",
+        message=ops.OrderChangedEvent,
         account=("order", "account_id"),
         caught_up_by="list_orders",
         account_param="account_id",
@@ -6212,10 +6232,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="PlacementUpdated",
+        name="PlacementChanged",
         step="W11.13",
-        arm="placement_updated",
-        message=ops.PlacementUpdatedEvent,
+        arm="placement_changed",
+        message=ops.PlacementChangedEvent,
         account=("placement", "account_id"),
         caught_up_by="list_orders",
         account_param="account_id",
@@ -6264,10 +6284,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=(),
     ),
     DeliveredRow(
-        name="LocateUpdated",
+        name="LocateChanged",
         step="W11.18",
-        arm="locate_updated",
-        message=ops.LocateUpdatedEvent,
+        arm="locate_changed",
+        message=ops.LocateChangedEvent,
         account=("locate", "account_id"),
         caught_up_by="list_locates",
         account_param="account_id",
@@ -6277,10 +6297,10 @@ DELIVERED: tuple[DeliveredRow, ...] = (
         record_account=("account_id",),
     ),
     DeliveredRow(
-        name="BookingUpdated",
+        name="BookingChanged",
         step="W11.30",
-        arm="booking_updated",
-        message=ops.BookingUpdatedEvent,
+        arm="booking_changed",
+        message=ops.BookingChangedEvent,
         account=("booking", "account_id"),
         caught_up_by="list_bookings",
         account_param="account_id",
@@ -6482,10 +6502,10 @@ CONFLATED: tuple[ConflatedRow, ...] = (
         within="series",
     ),
     ConflatedRow(
-        name="DerivedSeriesUpdated",
+        name="DerivedSeriesChanged",
         step="W12.4",
-        arm="derived_series_updated",
-        message=ops.DerivedSeriesUpdatedEvent,
+        arm="derived_series_changed",
+        message=ops.DerivedSeriesChangedEvent,
         caught_up_by="read_job_answer",
         records="",
         within="",

@@ -94,7 +94,7 @@ class Book:
             heads = {own: heads[own]} if own in heads else {}
         result = ops.ListPositionsResult(
             positions=answered,
-            as_of=ops.Watermark(
+            watermark=ops.Watermark(
                 partitions=[
                     ops.PartitionSequence(partition=partition, sequence=head)
                     for partition, head in sorted(heads.items())

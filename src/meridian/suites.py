@@ -106,7 +106,9 @@ its trade date or the fill's moment; a plugin sends whichever its market
 needs, named in full, and passes on any one:
 
     async def fills_with_its_settlement_date(recorder):
-        await recorder.compute_date(spot=SpotDateInputs(pair=[EUR, USD], at_ns=fill_ns))
+        await recorder.compute_date(
+            spot=SpotDateInputs(pair_instrument_ids=[EUR, USD], at_ns=fill_ns)
+        )
         ...
 
 From contract v24 the suites hold booking (the `oms`'s bookings, block,
@@ -521,8 +523,8 @@ def _ordinary(row: str, params: Any, n: int, *, provisional: bool = False) -> Me
                 found=True, instrument_id=f"LCL-suite-{n}", minted=True, provisional=True
             )
         return ops.ResolveIdentifierResult(found=True, instrument_id=f"INS-suite-{n}")
-    if row == "ReadAccountsForLinking":
-        return ops.ReadAccountsForLinkingResult()
+    if row == "ListAccounts":
+        return ops.ListAccountsResult()
     if row == "LinkExternalAccount":
         return ops.LinkExternalAccountResult(
             external_account_id=params.external_account_id, account_id=f"ACC-suite-{n}"

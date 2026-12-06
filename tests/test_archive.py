@@ -579,7 +579,7 @@ async def test_read_moves_answers_the_moves_newest_first_and_the_archives_spans(
     finally:
         await plugin.leave()
     read = service.read_moves(
-        config_pb2.ReadMovesRequest(plugin_instance_id="custody-snaptrade-1")
+        config_pb2.ListMovesRequest(plugin_instance_id="custody-snaptrade-1")
     )
     assert [m.move.outcome for m in read.moves] == [
         sidecar_pb2.MOVE_OUTCOME_RESTORED,

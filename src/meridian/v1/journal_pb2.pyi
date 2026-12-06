@@ -36,9 +36,13 @@ class Watermark(_message.Message):
     def __init__(self, partitions: _Optional[_Iterable[_Union[PartitionSequence, _Mapping]]] = ...) -> None: ...
 
 class PartitionSequence(_message.Message):
-    __slots__ = ("partition", "sequence")
+    __slots__ = ("partition", "sequence", "generation", "epoch")
     PARTITION_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
+    EPOCH_FIELD_NUMBER: _ClassVar[int]
     partition: str
     sequence: int
-    def __init__(self, partition: _Optional[str] = ..., sequence: _Optional[int] = ...) -> None: ...
+    generation: int
+    epoch: int
+    def __init__(self, partition: _Optional[str] = ..., sequence: _Optional[int] = ..., generation: _Optional[int] = ..., epoch: _Optional[int] = ...) -> None: ...

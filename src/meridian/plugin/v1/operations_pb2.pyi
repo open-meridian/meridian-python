@@ -202,6 +202,12 @@ class TreasuryTradeModifier(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TREASURY_TRADE_MODIFIER_NON_MARKET_SERIES: _ClassVar[TreasuryTradeModifier]
     TREASURY_TRADE_MODIFIER_HEDGED: _ClassVar[TreasuryTradeModifier]
 
+class ExecutionIdSource(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    EXECUTION_ID_SOURCE_UNSPECIFIED: _ClassVar[ExecutionIdSource]
+    EXECUTION_ID_SOURCE_VENUE: _ClassVar[ExecutionIdSource]
+    EXECUTION_ID_SOURCE_DERIVED: _ClassVar[ExecutionIdSource]
+
 class OrderType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ORDER_TYPE_UNSPECIFIED: _ClassVar[OrderType]
@@ -617,6 +623,12 @@ class UnansweredReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     UNANSWERED_REASON_NOT_KEPT: _ClassVar[UnansweredReason]
     UNANSWERED_REASON_QUARANTINED: _ClassVar[UnansweredReason]
 
+class AccountState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ACCOUNT_STATE_UNSPECIFIED: _ClassVar[AccountState]
+    ACCOUNT_STATE_OPEN: _ClassVar[AccountState]
+    ACCOUNT_STATE_CLOSED: _ClassVar[AccountState]
+
 class ActivityKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ACTIVITY_KIND_UNSPECIFIED: _ClassVar[ActivityKind]
@@ -960,6 +972,7 @@ class PlacementEvent(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PLACEMENT_EVENT_REJECTED: _ClassVar[PlacementEvent]
     PLACEMENT_EVENT_OUTCOME_UNKNOWN: _ClassVar[PlacementEvent]
     PLACEMENT_EVENT_OUTCOME_RESOLVED: _ClassVar[PlacementEvent]
+    PLACEMENT_EVENT_SEND_INTENDED: _ClassVar[PlacementEvent]
 
 class RestatementReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -1337,12 +1350,6 @@ class SetterLevel(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SETTER_LEVEL_DEPLOYMENT_ADMIN: _ClassVar[SetterLevel]
     SETTER_LEVEL_PLUGIN_ADMIN: _ClassVar[SetterLevel]
 
-class AccountState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    ACCOUNT_STATE_UNSPECIFIED: _ClassVar[AccountState]
-    ACCOUNT_STATE_OPEN: _ClassVar[AccountState]
-    ACCOUNT_STATE_CLOSED: _ClassVar[AccountState]
-
 class CalendarDayKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     CALENDAR_DAY_KIND_UNSPECIFIED: _ClassVar[CalendarDayKind]
@@ -1603,6 +1610,9 @@ TREASURY_TRADE_MODIFIER_UNSPECIFIED: TreasuryTradeModifier
 TREASURY_TRADE_MODIFIER_FUTURES_LEG: TreasuryTradeModifier
 TREASURY_TRADE_MODIFIER_NON_MARKET_SERIES: TreasuryTradeModifier
 TREASURY_TRADE_MODIFIER_HEDGED: TreasuryTradeModifier
+EXECUTION_ID_SOURCE_UNSPECIFIED: ExecutionIdSource
+EXECUTION_ID_SOURCE_VENUE: ExecutionIdSource
+EXECUTION_ID_SOURCE_DERIVED: ExecutionIdSource
 ORDER_TYPE_UNSPECIFIED: OrderType
 ORDER_TYPE_MARKET: OrderType
 ORDER_TYPE_LIMIT: OrderType
@@ -1868,6 +1878,9 @@ UNANSWERED_REASON_UNRESOLVED: UnansweredReason
 UNANSWERED_REASON_BEYOND_HISTORY: UnansweredReason
 UNANSWERED_REASON_NOT_KEPT: UnansweredReason
 UNANSWERED_REASON_QUARANTINED: UnansweredReason
+ACCOUNT_STATE_UNSPECIFIED: AccountState
+ACCOUNT_STATE_OPEN: AccountState
+ACCOUNT_STATE_CLOSED: AccountState
 ACTIVITY_KIND_UNSPECIFIED: ActivityKind
 ACTIVITY_KIND_PURCHASE: ActivityKind
 ACTIVITY_KIND_SALE: ActivityKind
@@ -2089,6 +2102,7 @@ PLACEMENT_EVENT_EXPIRED: PlacementEvent
 PLACEMENT_EVENT_REJECTED: PlacementEvent
 PLACEMENT_EVENT_OUTCOME_UNKNOWN: PlacementEvent
 PLACEMENT_EVENT_OUTCOME_RESOLVED: PlacementEvent
+PLACEMENT_EVENT_SEND_INTENDED: PlacementEvent
 RESTATEMENT_REASON_UNSPECIFIED: RestatementReason
 RESTATEMENT_REASON_CORPORATE_ACTION: RestatementReason
 RESTATEMENT_REASON_RENEWAL: RestatementReason
@@ -2336,9 +2350,6 @@ TRADING_INSTRUCTION_VALUE_STOP: TradingInstructionValue
 SETTER_LEVEL_UNSPECIFIED: SetterLevel
 SETTER_LEVEL_DEPLOYMENT_ADMIN: SetterLevel
 SETTER_LEVEL_PLUGIN_ADMIN: SetterLevel
-ACCOUNT_STATE_UNSPECIFIED: AccountState
-ACCOUNT_STATE_OPEN: AccountState
-ACCOUNT_STATE_CLOSED: AccountState
 CALENDAR_DAY_KIND_UNSPECIFIED: CalendarDayKind
 CALENDAR_DAY_KIND_CLOSED: CalendarDayKind
 CALENDAR_DAY_KIND_OPEN: CalendarDayKind
@@ -2434,18 +2445,20 @@ class Published(_message.Message):
     def __init__(self, message_id: _Optional[str] = ...) -> None: ...
 
 class AcceptExecutionParams(_message.Message):
-    __slots__ = ("execution_ids", "order_id", "new_order", "note", "acting_for")
+    __slots__ = ("execution_ids", "order_id", "new_order", "note", "idempotency_key", "acting_for")
     EXECUTION_IDS_FIELD_NUMBER: _ClassVar[int]
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     NEW_ORDER_FIELD_NUMBER: _ClassVar[int]
     NOTE_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     execution_ids: _containers.RepeatedScalarFieldContainer[str]
     order_id: str
     new_order: NewOrderFromExecutions
     note: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, execution_ids: _Optional[_Iterable[str]] = ..., order_id: _Optional[str] = ..., new_order: _Optional[_Union[NewOrderFromExecutions, _Mapping]] = ..., note: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, execution_ids: _Optional[_Iterable[str]] = ..., order_id: _Optional[str] = ..., new_order: _Optional[_Union[NewOrderFromExecutions, _Mapping]] = ..., note: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class AcceptExecutionResult(_message.Message):
     __slots__ = ("executions", "order", "placement", "journal")
@@ -2460,14 +2473,16 @@ class AcceptExecutionResult(_message.Message):
     def __init__(self, executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., order: _Optional[_Union[Order, _Mapping]] = ..., placement: _Optional[_Union[Placement, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class AcknowledgeAlertParams(_message.Message):
-    __slots__ = ("alert_id", "reason", "acting_for")
+    __slots__ = ("alert_id", "reason", "idempotency_key", "acting_for")
     ALERT_ID_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     alert_id: str
     reason: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, alert_id: _Optional[str] = ..., reason: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, alert_id: _Optional[str] = ..., reason: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class AcknowledgeAlertResult(_message.Message):
     __slots__ = ("alert", "journal")
@@ -2522,18 +2537,20 @@ class AnswerPriceBatchResult(_message.Message):
     def __init__(self, batch_id: _Optional[str] = ...) -> None: ...
 
 class BookOrderParams(_message.Message):
-    __slots__ = ("order_id", "execution_ids", "allocations", "hand_off", "acting_for")
+    __slots__ = ("order_id", "execution_ids", "allocations", "hand_off", "idempotency_key", "acting_for")
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     EXECUTION_IDS_FIELD_NUMBER: _ClassVar[int]
     ALLOCATIONS_FIELD_NUMBER: _ClassVar[int]
     HAND_OFF_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     order_id: str
     execution_ids: _containers.RepeatedScalarFieldContainer[str]
     allocations: _containers.RepeatedCompositeFieldContainer[Allocation]
     hand_off: bool
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, order_id: _Optional[str] = ..., execution_ids: _Optional[_Iterable[str]] = ..., allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., hand_off: bool = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, order_id: _Optional[str] = ..., execution_ids: _Optional[_Iterable[str]] = ..., allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., hand_off: bool = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class BookOrderResult(_message.Message):
     __slots__ = ("booking", "entry", "journal")
@@ -2606,20 +2623,22 @@ class ComputeDateResult(_message.Message):
     def __init__(self, date: _Optional[str] = ..., outcome: _Optional[_Union[DateOutcome, str]] = ..., basis: _Optional[_Union[DateBasis, _Mapping]] = ..., business_day: bool = ...) -> None: ...
 
 class CorrectBookingParams(_message.Message):
-    __slots__ = ("booking_id", "kind", "allocations", "effective_date", "reason", "acting_for")
+    __slots__ = ("booking_id", "kind", "allocations", "effective_date", "reason", "idempotency_key", "acting_for")
     BOOKING_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     ALLOCATIONS_FIELD_NUMBER: _ClassVar[int]
     EFFECTIVE_DATE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     booking_id: str
     kind: BookingCorrectionKind
     allocations: _containers.RepeatedCompositeFieldContainer[Allocation]
     effective_date: str
     reason: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, booking_id: _Optional[str] = ..., kind: _Optional[_Union[BookingCorrectionKind, str]] = ..., allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., effective_date: _Optional[str] = ..., reason: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, booking_id: _Optional[str] = ..., kind: _Optional[_Union[BookingCorrectionKind, str]] = ..., allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., effective_date: _Optional[str] = ..., reason: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class CorrectBookingResult(_message.Message):
     __slots__ = ("booking", "entry", "journal")
@@ -2632,7 +2651,7 @@ class CorrectBookingResult(_message.Message):
     def __init__(self, booking: _Optional[_Union[Booking, _Mapping]] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class CreatePlacementParams(_message.Message):
-    __slots__ = ("order_id", "connectivity_instance_id", "venue_account_code", "quantity", "limit_price", "time_in_force", "strategy", "destination", "route_type", "handling_instructions", "rfq_id", "axe_id", "idempotency_key", "placement_type", "counterparty_contact", "agreed_at_ns", "agreed_precision", "stale_reference", "acting_for")
+    __slots__ = ("order_id", "connectivity_instance_id", "venue_account_code", "quantity", "limit_price", "time_in_force", "strategy", "destination_venue_id", "route_type", "handling_instructions", "rfq_id", "axe_id", "idempotency_key", "placement_type", "counterparty_contact", "agreed_at_ns", "agreed_precision", "stale_reference", "acting_for")
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     CONNECTIVITY_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     VENUE_ACCOUNT_CODE_FIELD_NUMBER: _ClassVar[int]
@@ -2640,7 +2659,7 @@ class CreatePlacementParams(_message.Message):
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
     TIME_IN_FORCE_FIELD_NUMBER: _ClassVar[int]
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
-    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_VENUE_ID_FIELD_NUMBER: _ClassVar[int]
     ROUTE_TYPE_FIELD_NUMBER: _ClassVar[int]
     HANDLING_INSTRUCTIONS_FIELD_NUMBER: _ClassVar[int]
     RFQ_ID_FIELD_NUMBER: _ClassVar[int]
@@ -2659,7 +2678,7 @@ class CreatePlacementParams(_message.Message):
     limit_price: Money
     time_in_force: TimeInForce
     strategy: StrategyInstruction
-    destination: str
+    destination_venue_id: str
     route_type: RouteType
     handling_instructions: _containers.RepeatedScalarFieldContainer[str]
     rfq_id: str
@@ -2671,7 +2690,7 @@ class CreatePlacementParams(_message.Message):
     agreed_precision: TimePrecision
     stale_reference: StaleReference
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, order_id: _Optional[str] = ..., connectivity_instance_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., strategy: _Optional[_Union[StrategyInstruction, _Mapping]] = ..., destination: _Optional[str] = ..., route_type: _Optional[_Union[RouteType, str]] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., rfq_id: _Optional[str] = ..., axe_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., placement_type: _Optional[_Union[PlacementType, str]] = ..., counterparty_contact: _Optional[str] = ..., agreed_at_ns: _Optional[int] = ..., agreed_precision: _Optional[_Union[TimePrecision, str]] = ..., stale_reference: _Optional[_Union[StaleReference, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, order_id: _Optional[str] = ..., connectivity_instance_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., strategy: _Optional[_Union[StrategyInstruction, _Mapping]] = ..., destination_venue_id: _Optional[str] = ..., route_type: _Optional[_Union[RouteType, str]] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., rfq_id: _Optional[str] = ..., axe_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., placement_type: _Optional[_Union[PlacementType, str]] = ..., counterparty_contact: _Optional[str] = ..., agreed_at_ns: _Optional[int] = ..., agreed_precision: _Optional[_Union[TimePrecision, str]] = ..., stale_reference: _Optional[_Union[StaleReference, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class CreatePlacementResult(_message.Message):
     __slots__ = ("placement", "entry", "journal", "change_request_id")
@@ -2728,16 +2747,18 @@ class DeclineWantResult(_message.Message):
     def __init__(self) -> None: ...
 
 class DontKnowExecutionParams(_message.Message):
-    __slots__ = ("execution_ids", "reason", "text", "acting_for")
+    __slots__ = ("execution_ids", "reason", "text", "idempotency_key", "acting_for")
     EXECUTION_IDS_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     execution_ids: _containers.RepeatedScalarFieldContainer[str]
     reason: DkReason
     text: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, execution_ids: _Optional[_Iterable[str]] = ..., reason: _Optional[_Union[DkReason, str]] = ..., text: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, execution_ids: _Optional[_Iterable[str]] = ..., reason: _Optional[_Union[DkReason, str]] = ..., text: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class DontKnowExecutionResult(_message.Message):
     __slots__ = ("executions", "journal")
@@ -2748,14 +2769,16 @@ class DontKnowExecutionResult(_message.Message):
     def __init__(self, executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class HandOffBookingParams(_message.Message):
-    __slots__ = ("booking_id", "close", "acting_for")
+    __slots__ = ("booking_id", "close", "idempotency_key", "acting_for")
     BOOKING_ID_FIELD_NUMBER: _ClassVar[int]
     CLOSE_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     booking_id: str
     close: bool
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, booking_id: _Optional[str] = ..., close: bool = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, booking_id: _Optional[str] = ..., close: bool = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class HandOffBookingResult(_message.Message):
     __slots__ = ("booking", "entry", "journal")
@@ -2844,14 +2867,14 @@ class ListAccountAttributesParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListAccountAttributesResult(_message.Message):
-    __slots__ = ("attributes", "next_cursor", "as_of")
+    __slots__ = ("attributes", "next_cursor", "watermark")
     ATTRIBUTES_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     attributes: _containers.RepeatedCompositeFieldContainer[AccountAttributes]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, attributes: _Optional[_Iterable[_Union[AccountAttributes, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, attributes: _Optional[_Iterable[_Union[AccountAttributes, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListAccountFiguresParams(_message.Message):
     __slots__ = ("account_id", "agreement", "from_date", "to_date", "since", "at", "page_size", "cursor")
@@ -2874,14 +2897,26 @@ class ListAccountFiguresParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., agreement: _Optional[_Union[MarginAgreementRef, _Mapping]] = ..., from_date: _Optional[str] = ..., to_date: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., at: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListAccountFiguresResult(_message.Message):
-    __slots__ = ("figures", "next_cursor", "as_of")
+    __slots__ = ("figures", "next_cursor", "watermark")
     FIGURES_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     figures: _containers.RepeatedCompositeFieldContainer[AccountFigures]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, figures: _Optional[_Iterable[_Union[AccountFigures, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, figures: _Optional[_Iterable[_Union[AccountFigures, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+
+class ListAccountsParams(_message.Message):
+    __slots__ = ("acting_for",)
+    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
+    acting_for: _sidecar_pb2.CallerAssertion
+    def __init__(self, acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+
+class ListAccountsResult(_message.Message):
+    __slots__ = ("accounts",)
+    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    accounts: _containers.RepeatedCompositeFieldContainer[AccountRecord]
+    def __init__(self, accounts: _Optional[_Iterable[_Union[AccountRecord, _Mapping]]] = ...) -> None: ...
 
 class ListActivitiesParams(_message.Message):
     __slots__ = ("account_id", "trade_date_from", "trade_date_to", "since", "page_size", "cursor")
@@ -2900,18 +2935,18 @@ class ListActivitiesParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., trade_date_from: _Optional[str] = ..., trade_date_to: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListActivitiesResult(_message.Message):
-    __slots__ = ("activities", "next_cursor", "as_of", "history_from", "re_resolutions")
+    __slots__ = ("activities", "next_cursor", "watermark", "history_from", "re_resolutions")
     ACTIVITIES_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     HISTORY_FROM_FIELD_NUMBER: _ClassVar[int]
     RE_RESOLUTIONS_FIELD_NUMBER: _ClassVar[int]
     activities: _containers.RepeatedCompositeFieldContainer[ActivityRecordedEvent]
     next_cursor: str
-    as_of: Watermark
+    watermark: Watermark
     history_from: str
     re_resolutions: _containers.RepeatedCompositeFieldContainer[ActivityReResolution]
-    def __init__(self, activities: _Optional[_Iterable[_Union[ActivityRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., history_from: _Optional[str] = ..., re_resolutions: _Optional[_Iterable[_Union[ActivityReResolution, _Mapping]]] = ...) -> None: ...
+    def __init__(self, activities: _Optional[_Iterable[_Union[ActivityRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., history_from: _Optional[str] = ..., re_resolutions: _Optional[_Iterable[_Union[ActivityReResolution, _Mapping]]] = ...) -> None: ...
 
 class ListAlertsParams(_message.Message):
     __slots__ = ("account_id", "state", "since", "page_size", "cursor", "kind")
@@ -2930,14 +2965,14 @@ class ListAlertsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., state: _Optional[_Union[AlertState, str]] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ..., kind: _Optional[_Union[AlertKind, str]] = ...) -> None: ...
 
 class ListAlertsResult(_message.Message):
-    __slots__ = ("alerts", "as_of", "next_cursor")
+    __slots__ = ("alerts", "watermark", "next_cursor")
     ALERTS_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
     alerts: _containers.RepeatedCompositeFieldContainer[Alert]
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
-    def __init__(self, alerts: _Optional[_Iterable[_Union[Alert, _Mapping]]] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+    def __init__(self, alerts: _Optional[_Iterable[_Union[Alert, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class ListBarsParams(_message.Message):
     __slots__ = ("subjects", "interval_ns", "sources", "at_ns", "business_date", "valid_from_ns", "valid_until_ns", "as_of_ns", "page_size", "cursor")
@@ -2992,14 +3027,14 @@ class ListBookingsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., state: _Optional[_Union[BookingState, str]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListBookingsResult(_message.Message):
-    __slots__ = ("bookings", "as_of", "next_cursor")
+    __slots__ = ("bookings", "watermark", "next_cursor")
     BOOKINGS_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
     bookings: _containers.RepeatedCompositeFieldContainer[Booking]
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
-    def __init__(self, bookings: _Optional[_Iterable[_Union[Booking, _Mapping]]] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+    def __init__(self, bookings: _Optional[_Iterable[_Union[Booking, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class ListBreaksParams(_message.Message):
     __slots__ = ("account_id", "states", "since", "page_size", "cursor")
@@ -3016,14 +3051,14 @@ class ListBreaksParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., states: _Optional[_Iterable[_Union[BreakState, str]]] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListBreaksResult(_message.Message):
-    __slots__ = ("breaks", "next_cursor", "as_of")
+    __slots__ = ("breaks", "next_cursor", "watermark")
     BREAKS_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     breaks: _containers.RepeatedCompositeFieldContainer[Break]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, breaks: _Optional[_Iterable[_Union[Break, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, breaks: _Optional[_Iterable[_Union[Break, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListCorporateActionsParams(_message.Message):
     __slots__ = ("subjects", "from_date", "to_date", "kinds", "published_as_of_ns", "sources", "as_of_ns", "page_size", "cursor", "after_watermark")
@@ -3078,16 +3113,16 @@ class ListCustodialPositionsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., include_unresolved: bool = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListCustodialPositionsResult(_message.Message):
-    __slots__ = ("positions", "unresolved", "next_cursor", "as_of")
+    __slots__ = ("positions", "unresolved", "next_cursor", "watermark")
     POSITIONS_FIELD_NUMBER: _ClassVar[int]
     UNRESOLVED_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     positions: _containers.RepeatedCompositeFieldContainer[CustodialPosition]
     unresolved: _containers.RepeatedCompositeFieldContainer[UnresolvedHolding]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, positions: _Optional[_Iterable[_Union[CustodialPosition, _Mapping]]] = ..., unresolved: _Optional[_Iterable[_Union[UnresolvedHolding, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, positions: _Optional[_Iterable[_Union[CustodialPosition, _Mapping]]] = ..., unresolved: _Optional[_Iterable[_Union[UnresolvedHolding, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListDatasetsParams(_message.Message):
     __slots__ = ()
@@ -3344,14 +3379,14 @@ class ListLifecycleEventsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., kinds: _Optional[_Iterable[_Union[LifecycleEventKind, str]]] = ..., from_date: _Optional[str] = ..., to_date: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListLifecycleEventsResult(_message.Message):
-    __slots__ = ("events", "as_of", "next_cursor")
+    __slots__ = ("events", "watermark", "next_cursor")
     EVENTS_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
     events: _containers.RepeatedCompositeFieldContainer[LifecycleEvent]
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
-    def __init__(self, events: _Optional[_Iterable[_Union[LifecycleEvent, _Mapping]]] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+    def __init__(self, events: _Optional[_Iterable[_Union[LifecycleEvent, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class ListLocatesParams(_message.Message):
     __slots__ = ("account_id", "since", "page_size", "cursor")
@@ -3366,14 +3401,14 @@ class ListLocatesParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListLocatesResult(_message.Message):
-    __slots__ = ("locates", "as_of", "next_cursor")
+    __slots__ = ("locates", "watermark", "next_cursor")
     LOCATES_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
     locates: _containers.RepeatedCompositeFieldContainer[Locate]
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
-    def __init__(self, locates: _Optional[_Iterable[_Union[Locate, _Mapping]]] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+    def __init__(self, locates: _Optional[_Iterable[_Union[Locate, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class ListMeasureDefinitionsParams(_message.Message):
     __slots__ = ()
@@ -3400,20 +3435,20 @@ class ListOrdersParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ..., execution_state: _Optional[_Union[ExecutionState, str]] = ...) -> None: ...
 
 class ListOrdersResult(_message.Message):
-    __slots__ = ("orders", "as_of", "next_cursor", "placements", "executions", "unplaced_facts")
+    __slots__ = ("orders", "watermark", "next_cursor", "placements", "executions", "unplaced_facts")
     ORDERS_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
     PLACEMENTS_FIELD_NUMBER: _ClassVar[int]
     EXECUTIONS_FIELD_NUMBER: _ClassVar[int]
     UNPLACED_FACTS_FIELD_NUMBER: _ClassVar[int]
     orders: _containers.RepeatedCompositeFieldContainer[Order]
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
     placements: _containers.RepeatedCompositeFieldContainer[Placement]
     executions: _containers.RepeatedCompositeFieldContainer[Execution]
     unplaced_facts: _containers.RepeatedCompositeFieldContainer[UnplacedFact]
-    def __init__(self, orders: _Optional[_Iterable[_Union[Order, _Mapping]]] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ..., placements: _Optional[_Iterable[_Union[Placement, _Mapping]]] = ..., executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., unplaced_facts: _Optional[_Iterable[_Union[UnplacedFact, _Mapping]]] = ...) -> None: ...
+    def __init__(self, orders: _Optional[_Iterable[_Union[Order, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ..., placements: _Optional[_Iterable[_Union[Placement, _Mapping]]] = ..., executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., unplaced_facts: _Optional[_Iterable[_Union[UnplacedFact, _Mapping]]] = ...) -> None: ...
 
 class ListOutcomesParams(_message.Message):
     __slots__ = ("subjects", "after_watermark", "as_of_ns")
@@ -3450,14 +3485,14 @@ class ListPositionsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., business_date: _Optional[str] = ..., at: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListPositionsResult(_message.Message):
-    __slots__ = ("positions", "next_cursor", "as_of")
+    __slots__ = ("positions", "next_cursor", "watermark")
     POSITIONS_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     positions: _containers.RepeatedCompositeFieldContainer[BookPosition]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, positions: _Optional[_Iterable[_Union[BookPosition, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, positions: _Optional[_Iterable[_Union[BookPosition, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListPriceBatchesParams(_message.Message):
     __slots__ = ("after_sequence",)
@@ -3760,14 +3795,14 @@ class ListStatementsParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., as_of_date: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListStatementsResult(_message.Message):
-    __slots__ = ("statements", "next_cursor", "as_of")
+    __slots__ = ("statements", "next_cursor", "watermark")
     STATEMENTS_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     statements: _containers.RepeatedCompositeFieldContainer[StatementRecordedEvent]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, statements: _Optional[_Iterable[_Union[StatementRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, statements: _Optional[_Iterable[_Union[StatementRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListStatisticsParams(_message.Message):
     __slots__ = ("subjects", "kinds", "business_date", "from_date", "to_date", "series_keys", "all_series", "sources", "as_of_ns", "page_size", "cursor", "expiration_from", "expiration_to", "fields")
@@ -3828,14 +3863,14 @@ class ListSyncStatusesParams(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListSyncStatusesResult(_message.Message):
-    __slots__ = ("statuses", "next_cursor", "as_of")
+    __slots__ = ("statuses", "next_cursor", "watermark")
     STATUSES_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     statuses: _containers.RepeatedCompositeFieldContainer[SyncStatusRecordedEvent]
     next_cursor: str
-    as_of: Watermark
-    def __init__(self, statuses: _Optional[_Iterable[_Union[SyncStatusRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    watermark: Watermark
+    def __init__(self, statuses: _Optional[_Iterable[_Union[SyncStatusRecordedEvent, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
 
 class ListTemplatesParams(_message.Message):
     __slots__ = ("asset_class",)
@@ -3906,16 +3941,18 @@ class ListTradingInstructionsParams(_message.Message):
     def __init__(self, since: _Optional[_Union[Watermark, _Mapping]] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
 
 class ListTradingInstructionsResult(_message.Message):
-    __slots__ = ("instructions", "control_sequence", "as_of", "next_cursor")
+    __slots__ = ("instructions", "control_sequence", "watermark", "next_cursor", "restore_pause")
     INSTRUCTIONS_FIELD_NUMBER: _ClassVar[int]
     CONTROL_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
-    AS_OF_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
     NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
+    RESTORE_PAUSE_FIELD_NUMBER: _ClassVar[int]
     instructions: _containers.RepeatedCompositeFieldContainer[TradingInstruction]
     control_sequence: int
-    as_of: Watermark
+    watermark: Watermark
     next_cursor: str
-    def __init__(self, instructions: _Optional[_Iterable[_Union[TradingInstruction, _Mapping]]] = ..., control_sequence: _Optional[int] = ..., as_of: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+    restore_pause: RestorePause
+    def __init__(self, instructions: _Optional[_Iterable[_Union[TradingInstruction, _Mapping]]] = ..., control_sequence: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., next_cursor: _Optional[str] = ..., restore_pause: _Optional[_Union[RestorePause, _Mapping]] = ...) -> None: ...
 
 class MapVenueAccountParams(_message.Message):
     __slots__ = ("connectivity_instance_id", "venue_account_code", "account_id", "acting_for")
@@ -3984,12 +4021,14 @@ class PickPlacementQuoteResult(_message.Message):
     def __init__(self, placement: _Optional[_Union[Placement, _Mapping]] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., change_request_id: _Optional[str] = ...) -> None: ...
 
 class ProposeLifecycleEventsParams(_message.Message):
-    __slots__ = ("events", "acting_for")
+    __slots__ = ("events", "idempotency_key", "acting_for")
     EVENTS_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     events: _containers.RepeatedCompositeFieldContainer[LifecycleEvent]
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, events: _Optional[_Iterable[_Union[LifecycleEvent, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, events: _Optional[_Iterable[_Union[LifecycleEvent, _Mapping]]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ProposeLifecycleEventsResult(_message.Message):
     __slots__ = ("events",)
@@ -3998,7 +4037,7 @@ class ProposeLifecycleEventsResult(_message.Message):
     def __init__(self, events: _Optional[_Iterable[_Union[LifecycleEvent, _Mapping]]] = ...) -> None: ...
 
 class ProposeOrderParams(_message.Message):
-    __slots__ = ("account_id", "instrument_id", "sleeve", "side", "locate_id", "quantity", "cash_quantity", "order_type", "limit_price", "dealt_currency", "legs", "allocation_instruction", "time_in_force", "lot_relief_method", "relieve_lot_ids", "capacity", "direction", "parties", "decided_by", "customer_id", "firm_designated_id", "handling_instructions", "received_at_ns", "received_precision", "quote_at_receipt", "represents_order_ids", "axe_source", "axe_counterparty_id", "link", "idempotency_key", "stop_price", "expire_date", "expire_time_ns", "execution_instructions", "quote_currency", "block_member_order_ids", "net_member_order_ids", "value_date", "position_effect", "price_basis", "limit_yield", "limit_spread_bps", "benchmark_instrument_id", "acting_for")
+    __slots__ = ("account_id", "instrument_id", "sleeve", "side", "locate_id", "quantity", "cash_quantity", "order_type", "limit_price", "dealt_currency_instrument_id", "legs", "allocation_instruction", "time_in_force", "lot_relief_method", "relieve_lot_ids", "capacity", "direction", "parties", "decided_by", "customer_id", "firm_designated_id", "handling_instructions", "received_at_ns", "received_precision", "quote_at_receipt", "represents_order_ids", "axe_source", "axe_counterparty_id", "link", "idempotency_key", "stop_price", "expire_date", "expire_time_ns", "execution_instructions", "quote_currency_instrument_id", "block_member_order_ids", "net_member_order_ids", "value_date", "position_effect", "price_basis", "limit_yield", "limit_spread_bps", "benchmark_instrument_id", "acting_for")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     SLEEVE_FIELD_NUMBER: _ClassVar[int]
@@ -4008,7 +4047,7 @@ class ProposeOrderParams(_message.Message):
     CASH_QUANTITY_FIELD_NUMBER: _ClassVar[int]
     ORDER_TYPE_FIELD_NUMBER: _ClassVar[int]
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
-    DEALT_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    DEALT_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     LEGS_FIELD_NUMBER: _ClassVar[int]
     ALLOCATION_INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
     TIME_IN_FORCE_FIELD_NUMBER: _ClassVar[int]
@@ -4033,7 +4072,7 @@ class ProposeOrderParams(_message.Message):
     EXPIRE_DATE_FIELD_NUMBER: _ClassVar[int]
     EXPIRE_TIME_NS_FIELD_NUMBER: _ClassVar[int]
     EXECUTION_INSTRUCTIONS_FIELD_NUMBER: _ClassVar[int]
-    QUOTE_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     BLOCK_MEMBER_ORDER_IDS_FIELD_NUMBER: _ClassVar[int]
     NET_MEMBER_ORDER_IDS_FIELD_NUMBER: _ClassVar[int]
     VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
@@ -4052,7 +4091,7 @@ class ProposeOrderParams(_message.Message):
     cash_quantity: Money
     order_type: OrderType
     limit_price: Money
-    dealt_currency: str
+    dealt_currency_instrument_id: str
     legs: _containers.RepeatedCompositeFieldContainer[Leg]
     allocation_instruction: AllocationInstruction
     time_in_force: TimeInForce
@@ -4077,7 +4116,7 @@ class ProposeOrderParams(_message.Message):
     expire_date: str
     expire_time_ns: int
     execution_instructions: _containers.RepeatedScalarFieldContainer[ExecutionInstruction]
-    quote_currency: str
+    quote_currency_instrument_id: str
     block_member_order_ids: _containers.RepeatedScalarFieldContainer[str]
     net_member_order_ids: _containers.RepeatedScalarFieldContainer[str]
     value_date: str
@@ -4087,7 +4126,7 @@ class ProposeOrderParams(_message.Message):
     limit_spread_bps: Decimal
     benchmark_instrument_id: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., locate_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cash_quantity: _Optional[_Union[Money, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., dealt_currency: _Optional[str] = ..., legs: _Optional[_Iterable[_Union[Leg, _Mapping]]] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., lot_relief_method: _Optional[_Union[LotReliefMethod, str]] = ..., relieve_lot_ids: _Optional[_Iterable[str]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., direction: _Optional[_Union[OrderDirection, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., decided_by: _Optional[_Union[Actor, _Mapping]] = ..., customer_id: _Optional[str] = ..., firm_designated_id: _Optional[str] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., received_at_ns: _Optional[int] = ..., received_precision: _Optional[_Union[TimePrecision, str]] = ..., quote_at_receipt: _Optional[_Union[ReceiptQuote, _Mapping]] = ..., represents_order_ids: _Optional[_Iterable[str]] = ..., axe_source: _Optional[str] = ..., axe_counterparty_id: _Optional[str] = ..., link: _Optional[_Union[OrderLink, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., stop_price: _Optional[_Union[Money, _Mapping]] = ..., expire_date: _Optional[str] = ..., expire_time_ns: _Optional[int] = ..., execution_instructions: _Optional[_Iterable[_Union[ExecutionInstruction, str]]] = ..., quote_currency: _Optional[str] = ..., block_member_order_ids: _Optional[_Iterable[str]] = ..., net_member_order_ids: _Optional[_Iterable[str]] = ..., value_date: _Optional[str] = ..., position_effect: _Optional[_Union[PositionEffect, str]] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., limit_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., limit_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., benchmark_instrument_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., locate_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cash_quantity: _Optional[_Union[Money, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., dealt_currency_instrument_id: _Optional[str] = ..., legs: _Optional[_Iterable[_Union[Leg, _Mapping]]] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., lot_relief_method: _Optional[_Union[LotReliefMethod, str]] = ..., relieve_lot_ids: _Optional[_Iterable[str]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., direction: _Optional[_Union[OrderDirection, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., decided_by: _Optional[_Union[Actor, _Mapping]] = ..., customer_id: _Optional[str] = ..., firm_designated_id: _Optional[str] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., received_at_ns: _Optional[int] = ..., received_precision: _Optional[_Union[TimePrecision, str]] = ..., quote_at_receipt: _Optional[_Union[ReceiptQuote, _Mapping]] = ..., represents_order_ids: _Optional[_Iterable[str]] = ..., axe_source: _Optional[str] = ..., axe_counterparty_id: _Optional[str] = ..., link: _Optional[_Union[OrderLink, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., stop_price: _Optional[_Union[Money, _Mapping]] = ..., expire_date: _Optional[str] = ..., expire_time_ns: _Optional[int] = ..., execution_instructions: _Optional[_Iterable[_Union[ExecutionInstruction, str]]] = ..., quote_currency_instrument_id: _Optional[str] = ..., block_member_order_ids: _Optional[_Iterable[str]] = ..., net_member_order_ids: _Optional[_Iterable[str]] = ..., value_date: _Optional[str] = ..., position_effect: _Optional[_Union[PositionEffect, str]] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., limit_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., limit_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., benchmark_instrument_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ProposeOrderResult(_message.Message):
     __slots__ = ("order", "entry", "journal", "change_request_id")
@@ -4150,18 +4189,20 @@ class QueryLakeResult(_message.Message):
     def __init__(self, prices: _Optional[_Iterable[_Union[Price, _Mapping]]] = ..., bars: _Optional[_Iterable[_Union[Bar, _Mapping]]] = ..., trades: _Optional[_Iterable[_Union[Trade, _Mapping]]] = ..., quotes: _Optional[_Iterable[_Union[Quote, _Mapping]]] = ..., outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., unanswered: _Optional[_Iterable[_Union[Unanswered, _Mapping]]] = ..., datasets: _Optional[_Iterable[_Union[DatasetRef, _Mapping]]] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., truncated: bool = ..., rates: _Optional[_Iterable[_Union[Rate, _Mapping]]] = ...) -> None: ...
 
 class RaiseAlertParams(_message.Message):
-    __slots__ = ("account_id", "kind", "reason", "subject", "acting_for")
+    __slots__ = ("account_id", "kind", "reason", "subject", "idempotency_key", "acting_for")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     account_id: str
     kind: AlertKind
     reason: str
     subject: AlertSubject
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, account_id: _Optional[str] = ..., kind: _Optional[_Union[AlertKind, str]] = ..., reason: _Optional[str] = ..., subject: _Optional[_Union[AlertSubject, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., kind: _Optional[_Union[AlertKind, str]] = ..., reason: _Optional[str] = ..., subject: _Optional[_Union[AlertSubject, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RaiseAlertResult(_message.Message):
     __slots__ = ("alert", "journal")
@@ -4196,18 +4237,6 @@ class ReResolveActivityResult(_message.Message):
     activity_id: str
     already_recorded: bool
     def __init__(self, activity_id: _Optional[str] = ..., already_recorded: bool = ...) -> None: ...
-
-class ReadAccountsForLinkingParams(_message.Message):
-    __slots__ = ("acting_for",)
-    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
-    acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
-
-class ReadAccountsForLinkingResult(_message.Message):
-    __slots__ = ("accounts",)
-    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
-    accounts: _containers.RepeatedCompositeFieldContainer[AccountRecord]
-    def __init__(self, accounts: _Optional[_Iterable[_Union[AccountRecord, _Mapping]]] = ...) -> None: ...
 
 class ReadAgentOrdersDemoOnlyParams(_message.Message):
     __slots__ = ()
@@ -4416,16 +4445,18 @@ class RecordBarsParams(_message.Message):
     def __init__(self, bars: _Optional[_Iterable[_Union[Bar, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordBarsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordBreakParams(_message.Message):
     __slots__ = ("account_id", "break_id", "position", "figure", "category", "differences", "book_watermark", "street", "business_date", "candidate_causes", "idempotency_key", "unresolved_identifiers", "acting_for")
@@ -4516,16 +4547,18 @@ class RecordCorporateActionsParams(_message.Message):
     def __init__(self, actions: _Optional[_Iterable[_Union[CorporateActionAnnounced, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordCorporateActionsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordDerivedSeriesParams(_message.Message):
     __slots__ = ("values", "acting_for")
@@ -4536,16 +4569,18 @@ class RecordDerivedSeriesParams(_message.Message):
     def __init__(self, values: _Optional[_Iterable[_Union[DerivedSeries, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordDerivedSeriesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordEncumbrancesParams(_message.Message):
     __slots__ = ("account_id", "business_date", "source", "positions", "idempotency_key", "acting_for")
@@ -4590,16 +4625,18 @@ class RecordFactorsParams(_message.Message):
     def __init__(self, factors: _Optional[_Iterable[_Union[Factor, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordFactorsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordFilingsParams(_message.Message):
     __slots__ = ("filings", "want_id", "acting_for")
@@ -4612,19 +4649,21 @@ class RecordFilingsParams(_message.Message):
     def __init__(self, filings: _Optional[_Iterable[_Union[Filing, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordFilingsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordHoldingParams(_message.Message):
-    __slots__ = ("statement_id", "instrument_id", "unresolved_identifiers", "quantity", "market_value", "external_account_id", "side", "settle_date_quantity", "currency_assumed", "also_counted_in_cash", "cost_basis", "lots", "margin_requirement", "average_cost", "available_quantity", "not_available_quantity", "available_basis", "encumbrances", "raw_record", "provenance", "pending", "backfill", "acting_for")
+    __slots__ = ("statement_id", "instrument_id", "unresolved_identifiers", "quantity", "market_value", "external_account_id", "side", "settle_date_quantity", "cost_basis", "lots", "margin_requirement", "average_cost", "available_quantity", "not_available_quantity", "available_basis", "encumbrances", "raw_record", "provenance", "pending", "backfill", "acting_for")
     STATEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     UNRESOLVED_IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
@@ -4633,8 +4672,6 @@ class RecordHoldingParams(_message.Message):
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     SIDE_FIELD_NUMBER: _ClassVar[int]
     SETTLE_DATE_QUANTITY_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_ASSUMED_FIELD_NUMBER: _ClassVar[int]
-    ALSO_COUNTED_IN_CASH_FIELD_NUMBER: _ClassVar[int]
     COST_BASIS_FIELD_NUMBER: _ClassVar[int]
     LOTS_FIELD_NUMBER: _ClassVar[int]
     MARGIN_REQUIREMENT_FIELD_NUMBER: _ClassVar[int]
@@ -4656,8 +4693,6 @@ class RecordHoldingParams(_message.Message):
     external_account_id: str
     side: HoldingSide
     settle_date_quantity: Decimal
-    currency_assumed: bool
-    also_counted_in_cash: bool
     cost_basis: Money
     lots: _containers.RepeatedCompositeFieldContainer[ReportedLot]
     margin_requirement: Money
@@ -4671,7 +4706,7 @@ class RecordHoldingParams(_message.Message):
     pending: _containers.RepeatedCompositeFieldContainer[ReportedPending]
     backfill: Backfill
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, statement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., unresolved_identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., market_value: _Optional[_Union[Money, _Mapping]] = ..., external_account_id: _Optional[str] = ..., side: _Optional[_Union[HoldingSide, str]] = ..., settle_date_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., currency_assumed: bool = ..., also_counted_in_cash: bool = ..., cost_basis: _Optional[_Union[Money, _Mapping]] = ..., lots: _Optional[_Iterable[_Union[ReportedLot, _Mapping]]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., average_cost: _Optional[_Union[Money, _Mapping]] = ..., available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., not_available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., available_basis: _Optional[_Union[AvailableBasis, str]] = ..., encumbrances: _Optional[_Iterable[_Union[ReportedEncumbrance, _Mapping]]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., pending: _Optional[_Iterable[_Union[ReportedPending, _Mapping]]] = ..., backfill: _Optional[_Union[Backfill, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, statement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., unresolved_identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., market_value: _Optional[_Union[Money, _Mapping]] = ..., external_account_id: _Optional[str] = ..., side: _Optional[_Union[HoldingSide, str]] = ..., settle_date_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cost_basis: _Optional[_Union[Money, _Mapping]] = ..., lots: _Optional[_Iterable[_Union[ReportedLot, _Mapping]]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., average_cost: _Optional[_Union[Money, _Mapping]] = ..., available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., not_available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., available_basis: _Optional[_Union[AvailableBasis, str]] = ..., encumbrances: _Optional[_Iterable[_Union[ReportedEncumbrance, _Mapping]]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., pending: _Optional[_Iterable[_Union[ReportedPending, _Mapping]]] = ..., backfill: _Optional[_Union[Backfill, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingResult(_message.Message):
     __slots__ = ("holding_id", "resolved")
@@ -4692,16 +4727,18 @@ class RecordHoldingsParams(_message.Message):
     def __init__(self, holdings: _Optional[_Iterable[_Union[Holding, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordHoldingsReportsParams(_message.Message):
     __slots__ = ("reports", "want_id", "acting_for")
@@ -4714,28 +4751,26 @@ class RecordHoldingsReportsParams(_message.Message):
     def __init__(self, reports: _Optional[_Iterable[_Union[HoldingsReport, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingsReportsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordHoldingsStatementParams(_message.Message):
-    __slots__ = ("source", "external_statement_id", "as_of_date", "read_at_ns", "expected_rows", "buying_power", "margin_requirement", "maintenance_excess", "currency_assumed", "external_account_id", "figures", "institution", "security_interest", "raw_record", "provenance", "acting_for")
+    __slots__ = ("source", "external_statement_id", "as_of_date", "read_at_ns", "expected_rows", "external_account_id", "figures", "institution", "security_interest", "raw_record", "provenance", "acting_for")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     EXTERNAL_STATEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     AS_OF_DATE_FIELD_NUMBER: _ClassVar[int]
     READ_AT_NS_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_ROWS_FIELD_NUMBER: _ClassVar[int]
-    BUYING_POWER_FIELD_NUMBER: _ClassVar[int]
-    MARGIN_REQUIREMENT_FIELD_NUMBER: _ClassVar[int]
-    MAINTENANCE_EXCESS_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_ASSUMED_FIELD_NUMBER: _ClassVar[int]
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     FIGURES_FIELD_NUMBER: _ClassVar[int]
     INSTITUTION_FIELD_NUMBER: _ClassVar[int]
@@ -4748,10 +4783,6 @@ class RecordHoldingsStatementParams(_message.Message):
     as_of_date: str
     read_at_ns: int
     expected_rows: int
-    buying_power: Money
-    margin_requirement: Money
-    maintenance_excess: Money
-    currency_assumed: bool
     external_account_id: str
     figures: _containers.RepeatedCompositeFieldContainer[StatementFigures]
     institution: str
@@ -4759,7 +4790,7 @@ class RecordHoldingsStatementParams(_message.Message):
     raw_record: RawRecordRef
     provenance: _containers.RepeatedCompositeFieldContainer[Provenance]
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, source: _Optional[str] = ..., external_statement_id: _Optional[str] = ..., as_of_date: _Optional[str] = ..., read_at_ns: _Optional[int] = ..., expected_rows: _Optional[int] = ..., buying_power: _Optional[_Union[Money, _Mapping]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., maintenance_excess: _Optional[_Union[Money, _Mapping]] = ..., currency_assumed: bool = ..., external_account_id: _Optional[str] = ..., figures: _Optional[_Iterable[_Union[StatementFigures, _Mapping]]] = ..., institution: _Optional[str] = ..., security_interest: bool = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, source: _Optional[str] = ..., external_statement_id: _Optional[str] = ..., as_of_date: _Optional[str] = ..., read_at_ns: _Optional[int] = ..., expected_rows: _Optional[int] = ..., external_account_id: _Optional[str] = ..., figures: _Optional[_Iterable[_Union[StatementFigures, _Mapping]]] = ..., institution: _Optional[str] = ..., security_interest: bool = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingsStatementResult(_message.Message):
     __slots__ = ("statement_id", "already_recorded")
@@ -4794,10 +4825,14 @@ class RecordLivenessParams(_message.Message):
     def __init__(self, liveness: _Optional[_Iterable[_Union[DatasetLiveness, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordLivenessResult(_message.Message):
-    __slots__ = ("kept",)
+    __slots__ = ("kept", "watermark", "already_recorded")
     KEPT_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     kept: int
-    def __init__(self, kept: _Optional[int] = ...) -> None: ...
+    watermark: Watermark
+    already_recorded: bool
+    def __init__(self, kept: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordLocateParams(_message.Message):
     __slots__ = ("venue_account_code", "instrument_id", "quantity_requested", "answer", "locate_record_id", "raw_record", "idempotency_key", "acting_for")
@@ -4936,16 +4971,18 @@ class RecordOutcomesParams(_message.Message):
     def __init__(self, outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordOutcomesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordPricesParams(_message.Message):
     __slots__ = ("prices", "want_id", "acting_for")
@@ -4958,16 +4995,18 @@ class RecordPricesParams(_message.Message):
     def __init__(self, prices: _Optional[_Iterable[_Union[Price, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordPricesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordQualityAssessmentsParams(_message.Message):
     __slots__ = ("assessments", "acting_for")
@@ -4978,10 +5017,14 @@ class RecordQualityAssessmentsParams(_message.Message):
     def __init__(self, assessments: _Optional[_Iterable[_Union[QualityAssessment, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordQualityAssessmentsResult(_message.Message):
-    __slots__ = ("recorded",)
+    __slots__ = ("recorded", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
+    WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
-    def __init__(self, recorded: _Optional[int] = ...) -> None: ...
+    watermark: Watermark
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordQuotesParams(_message.Message):
     __slots__ = ("quotes", "want_id", "acting_for")
@@ -4994,16 +5037,18 @@ class RecordQuotesParams(_message.Message):
     def __init__(self, quotes: _Optional[_Iterable[_Union[Quote, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordQuotesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordRatesParams(_message.Message):
     __slots__ = ("rates", "want_id", "acting_for")
@@ -5016,16 +5061,18 @@ class RecordRatesParams(_message.Message):
     def __init__(self, rates: _Optional[_Iterable[_Union[Rate, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordRatesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordRatingActionsParams(_message.Message):
     __slots__ = ("actions", "want_id", "acting_for")
@@ -5038,16 +5085,18 @@ class RecordRatingActionsParams(_message.Message):
     def __init__(self, actions: _Optional[_Iterable[_Union[RatingAction, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordRatingActionsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordReportedFactsParams(_message.Message):
     __slots__ = ("facts", "want_id", "acting_for")
@@ -5060,16 +5109,18 @@ class RecordReportedFactsParams(_message.Message):
     def __init__(self, facts: _Optional[_Iterable[_Union[ReportedFact, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordReportedFactsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordScenariosParams(_message.Message):
     __slots__ = ("scenarios", "acting_for")
@@ -5080,16 +5131,18 @@ class RecordScenariosParams(_message.Message):
     def __init__(self, scenarios: _Optional[_Iterable[_Union[SavedScenario, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordScenariosResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordSeriesParams(_message.Message):
     __slots__ = ("series", "want_id", "acting_for")
@@ -5102,24 +5155,28 @@ class RecordSeriesParams(_message.Message):
     def __init__(self, series: _Optional[_Iterable[_Union[ListedSeries, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordSeriesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordSleeveCrossParams(_message.Message):
-    __slots__ = ("sleeve_cross", "acting_for")
+    __slots__ = ("sleeve_cross", "idempotency_key", "acting_for")
     SLEEVE_CROSS_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     sleeve_cross: SleeveCross
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, sleeve_cross: _Optional[_Union[SleeveCross, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, sleeve_cross: _Optional[_Union[SleeveCross, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordSleeveCrossResult(_message.Message):
     __slots__ = ("sleeve_cross", "journal")
@@ -5140,16 +5197,18 @@ class RecordStatisticsParams(_message.Message):
     def __init__(self, statistics: _Optional[_Iterable[_Union[Statistic, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordStatisticsResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordTradesParams(_message.Message):
     __slots__ = ("trades", "want_id", "acting_for")
@@ -5162,26 +5221,30 @@ class RecordTradesParams(_message.Message):
     def __init__(self, trades: _Optional[_Iterable[_Union[Trade, _Mapping]]] = ..., want_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordTradesResult(_message.Message):
-    __slots__ = ("recorded", "restated", "unchanged", "watermark")
+    __slots__ = ("recorded", "restated", "unchanged", "watermark", "already_recorded")
     RECORDED_FIELD_NUMBER: _ClassVar[int]
     RESTATED_FIELD_NUMBER: _ClassVar[int]
     UNCHANGED_FIELD_NUMBER: _ClassVar[int]
     WATERMARK_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_RECORDED_FIELD_NUMBER: _ClassVar[int]
     recorded: int
     restated: int
     unchanged: int
     watermark: Watermark
-    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+    already_recorded: bool
+    def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class ReleaseLifecycleEventParams(_message.Message):
-    __slots__ = ("event_id", "note", "acting_for")
+    __slots__ = ("event_id", "note", "idempotency_key", "acting_for")
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     NOTE_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     event_id: str
     note: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, event_id: _Optional[str] = ..., note: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, event_id: _Optional[str] = ..., note: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ReleaseLifecycleEventResult(_message.Message):
     __slots__ = ("event",)
@@ -5282,7 +5345,7 @@ class ReportEventGroupResult(_message.Message):
     def __init__(self, event_group: _Optional[_Union[EventGroup, _Mapping]] = ..., pending_review: bool = ...) -> None: ...
 
 class ReportExecutionParams(_message.Message):
-    __slots__ = ("placement_id", "order_id", "account_id", "venue_account_code", "venue_execution_id", "kind", "source", "quantity", "price", "trade_time_ns", "trade_date", "finality", "settlement_date", "computed_settlement_date", "settlement_date_basis", "fees", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "raw_record", "idempotency_key", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "instrument_id", "side", "venue_order_id", "venue_client_order_id", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier", "acting_for")
+    __slots__ = ("placement_id", "order_id", "account_id", "venue_account_code", "venue_execution_id", "kind", "source", "quantity", "price", "trade_time_ns", "trade_date", "finality", "settlement_date", "computed_settlement_date", "settlement_date_basis", "fees", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "raw_record", "idempotency_key", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "instrument_id", "side", "venue_order_id", "venue_client_order_id", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier", "execution_id_source", "package_venue_execution_id", "acting_for")
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -5339,6 +5402,8 @@ class ReportExecutionParams(_message.Message):
     PORTFOLIO_TRADE_FIELD_NUMBER: _ClassVar[int]
     SPECIAL_PRICE_REASON_FIELD_NUMBER: _ClassVar[int]
     TREASURY_TRADE_MODIFIER_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_VENUE_EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     placement_id: str
     order_id: str
@@ -5395,8 +5460,10 @@ class ReportExecutionParams(_message.Message):
     portfolio_trade: bool
     special_price_reason: str
     treasury_trade_modifier: TreasuryTradeModifier
+    execution_id_source: ExecutionIdSource
+    package_venue_execution_id: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., instrument_id: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., venue_order_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ..., **kwargs) -> None: ...
+    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., instrument_id: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., venue_order_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., execution_id_source: _Optional[_Union[ExecutionIdSource, str]] = ..., package_venue_execution_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ..., **kwargs) -> None: ...
 
 class ReportExecutionResult(_message.Message):
     __slots__ = ("placement", "execution", "order", "charge", "unplaced", "entry", "journal")
@@ -5423,13 +5490,14 @@ class ReportExternalAccountsParams(_message.Message):
     def __init__(self, accounts: _Optional[_Iterable[_Union[ExternalAccount, _Mapping]]] = ...) -> None: ...
 
 class ReportGiveUpParams(_message.Message):
-    __slots__ = ("execution_id", "allocation_id", "answer", "prime_reference", "reason", "raw_record", "acting_for")
+    __slots__ = ("execution_id", "allocation_id", "answer", "prime_reference", "reason", "raw_record", "idempotency_key", "acting_for")
     EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     ALLOCATION_ID_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     PRIME_REFERENCE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     RAW_RECORD_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     execution_id: str
     allocation_id: str
@@ -5437,8 +5505,9 @@ class ReportGiveUpParams(_message.Message):
     prime_reference: str
     reason: str
     raw_record: RawRecordRef
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, execution_id: _Optional[str] = ..., allocation_id: _Optional[str] = ..., answer: _Optional[_Union[GiveUpAnswer, str]] = ..., prime_reference: _Optional[str] = ..., reason: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, execution_id: _Optional[str] = ..., allocation_id: _Optional[str] = ..., answer: _Optional[_Union[GiveUpAnswer, str]] = ..., prime_reference: _Optional[str] = ..., reason: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ReportGiveUpResult(_message.Message):
     __slots__ = ("placement", "execution", "order", "charge", "unplaced", "entry", "journal")
@@ -5505,7 +5574,7 @@ class ReportMissingVenueParams(_message.Message):
     def __init__(self, source: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., as_of_ns: _Optional[int] = ..., reason: _Optional[_Union[MissReason, str]] = ..., observed_at_ns: _Optional[int] = ...) -> None: ...
 
 class ReportPlacementParams(_message.Message):
-    __slots__ = ("placement_id", "event", "venue_order_id", "routed_at_ns", "routed_precision", "rejection_reason", "rejection_as_reported", "unknown_reason", "status_as_reported", "restatement_reason", "quantity", "limit_price", "raw_record", "acting_for")
+    __slots__ = ("placement_id", "event", "venue_order_id", "routed_at_ns", "routed_precision", "rejection_reason", "rejection_as_reported", "unknown_reason", "status_as_reported", "restatement_reason", "quantity", "limit_price", "raw_record", "change_request_id", "venue_client_order_id", "idempotency_key", "acting_for")
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_FIELD_NUMBER: _ClassVar[int]
     VENUE_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
@@ -5519,6 +5588,9 @@ class ReportPlacementParams(_message.Message):
     QUANTITY_FIELD_NUMBER: _ClassVar[int]
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
     RAW_RECORD_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    VENUE_CLIENT_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     placement_id: str
     event: PlacementEvent
@@ -5533,8 +5605,11 @@ class ReportPlacementParams(_message.Message):
     quantity: Decimal
     limit_price: Money
     raw_record: RawRecordRef
+    change_request_id: str
+    venue_client_order_id: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, placement_id: _Optional[str] = ..., event: _Optional[_Union[PlacementEvent, str]] = ..., venue_order_id: _Optional[str] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., unknown_reason: _Optional[_Union[UnknownReason, str]] = ..., status_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., restatement_reason: _Optional[_Union[RestatementReason, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, placement_id: _Optional[str] = ..., event: _Optional[_Union[PlacementEvent, str]] = ..., venue_order_id: _Optional[str] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., unknown_reason: _Optional[_Union[UnknownReason, str]] = ..., status_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., restatement_reason: _Optional[_Union[RestatementReason, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., change_request_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ReportPlacementResult(_message.Message):
     __slots__ = ("placement", "execution", "order", "charge", "unplaced", "entry", "journal")
@@ -5621,9 +5696,9 @@ class ReportSyncStatusParams(_message.Message):
     def __init__(self, source: _Optional[str] = ..., last_synced_at_ns: _Optional[int] = ..., connection_healthy: bool = ..., status_detail: _Optional[str] = ..., observed_at_ns: _Optional[int] = ..., external_account_id: _Optional[str] = ..., state: _Optional[_Union[SyncState, str]] = ..., holdings_as_of_ns: _Optional[int] = ..., history_as_of_ns: _Optional[int] = ..., history_from: _Optional[str] = ...) -> None: ...
 
 class ReportValueDateRollParams(_message.Message):
-    __slots__ = ("venue_account_code", "pair", "from_value_date", "to_value_date", "value_date_basis", "rolled_at_ns", "charge_ids", "raw_record", "idempotency_key", "acting_for")
+    __slots__ = ("venue_account_code", "pair_instrument_ids", "from_value_date", "to_value_date", "value_date_basis", "rolled_at_ns", "charge_ids", "raw_record", "idempotency_key", "acting_for")
     VENUE_ACCOUNT_CODE_FIELD_NUMBER: _ClassVar[int]
-    PAIR_FIELD_NUMBER: _ClassVar[int]
+    PAIR_INSTRUMENT_IDS_FIELD_NUMBER: _ClassVar[int]
     FROM_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
     TO_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
     VALUE_DATE_BASIS_FIELD_NUMBER: _ClassVar[int]
@@ -5633,7 +5708,7 @@ class ReportValueDateRollParams(_message.Message):
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     venue_account_code: str
-    pair: _containers.RepeatedScalarFieldContainer[str]
+    pair_instrument_ids: _containers.RepeatedScalarFieldContainer[str]
     from_value_date: str
     to_value_date: str
     value_date_basis: DateBasis
@@ -5642,7 +5717,7 @@ class ReportValueDateRollParams(_message.Message):
     raw_record: RawRecordRef
     idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, venue_account_code: _Optional[str] = ..., pair: _Optional[_Iterable[str]] = ..., from_value_date: _Optional[str] = ..., to_value_date: _Optional[str] = ..., value_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., rolled_at_ns: _Optional[int] = ..., charge_ids: _Optional[_Iterable[str]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, venue_account_code: _Optional[str] = ..., pair_instrument_ids: _Optional[_Iterable[str]] = ..., from_value_date: _Optional[str] = ..., to_value_date: _Optional[str] = ..., value_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., rolled_at_ns: _Optional[int] = ..., charge_ids: _Optional[_Iterable[str]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class ReportValueDateRollResult(_message.Message):
     __slots__ = ("placement", "execution", "order", "charge", "unplaced", "entry", "journal")
@@ -5891,16 +5966,18 @@ class RunJobResult(_message.Message):
     def __init__(self, answered_inline: bool = ..., job_id: _Optional[str] = ..., answer: _Optional[_Union[JobAnswer, _Mapping]] = ...) -> None: ...
 
 class SetAllocationInstructionParams(_message.Message):
-    __slots__ = ("order_id", "allocation_instruction", "reason", "acting_for")
+    __slots__ = ("order_id", "allocation_instruction", "reason", "idempotency_key", "acting_for")
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ALLOCATION_INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     order_id: str
     allocation_instruction: AllocationInstruction
     reason: str
+    idempotency_key: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, order_id: _Optional[str] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., reason: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, order_id: _Optional[str] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., reason: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class SetAllocationInstructionResult(_message.Message):
     __slots__ = ("order", "entry", "journal", "change_request_id")
@@ -5955,11 +6032,11 @@ class ReceiveRequest(_message.Message):
     def __init__(self, rows: _Optional[_Iterable[str]] = ..., subjects: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Delivery(_message.Message):
-    __slots__ = ("meta", "lost", "statement_recorded", "custodial_position_updated", "position_changed", "break_changed", "account_figures_recorded", "account_attribute_changed", "activity_recorded", "sync_status_recorded", "activity_re_resolved", "prices_recorded", "bars_recorded", "observations_wanted", "want_withdrawn", "trades_recorded", "quotes_recorded", "order_updated", "placement_updated", "execution_recorded", "unplaced_fact_recorded", "trading_instruction_changed", "locate_updated", "report_venue_catalogue", "outcomes_recorded", "replace_merged_instrument", "booking_updated", "alert_changed", "price_batch", "job_finished", "event_group_changed", "rates_recorded", "liveness_recorded", "statistics_recorded", "lifecycle_event_recorded", "filings_recorded", "corporate_actions_recorded", "series_recorded", "factors_recorded", "derived_series_updated")
+    __slots__ = ("meta", "lost", "statement_recorded", "custodial_position_changed", "position_changed", "break_changed", "account_figures_recorded", "account_attribute_changed", "activity_recorded", "sync_status_recorded", "activity_re_resolved", "prices_recorded", "bars_recorded", "observations_wanted", "want_withdrawn", "trades_recorded", "quotes_recorded", "order_changed", "placement_changed", "execution_recorded", "unplaced_fact_recorded", "trading_instruction_changed", "locate_changed", "report_venue_catalogue", "outcomes_recorded", "replace_merged_instrument", "booking_changed", "alert_changed", "price_batch", "job_finished", "event_group_changed", "rates_recorded", "liveness_recorded", "statistics_recorded", "lifecycle_event_recorded", "filings_recorded", "corporate_actions_recorded", "series_recorded", "factors_recorded", "derived_series_changed")
     META_FIELD_NUMBER: _ClassVar[int]
     LOST_FIELD_NUMBER: _ClassVar[int]
     STATEMENT_RECORDED_FIELD_NUMBER: _ClassVar[int]
-    CUSTODIAL_POSITION_UPDATED_FIELD_NUMBER: _ClassVar[int]
+    CUSTODIAL_POSITION_CHANGED_FIELD_NUMBER: _ClassVar[int]
     POSITION_CHANGED_FIELD_NUMBER: _ClassVar[int]
     BREAK_CHANGED_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_FIGURES_RECORDED_FIELD_NUMBER: _ClassVar[int]
@@ -5973,16 +6050,16 @@ class Delivery(_message.Message):
     WANT_WITHDRAWN_FIELD_NUMBER: _ClassVar[int]
     TRADES_RECORDED_FIELD_NUMBER: _ClassVar[int]
     QUOTES_RECORDED_FIELD_NUMBER: _ClassVar[int]
-    ORDER_UPDATED_FIELD_NUMBER: _ClassVar[int]
-    PLACEMENT_UPDATED_FIELD_NUMBER: _ClassVar[int]
+    ORDER_CHANGED_FIELD_NUMBER: _ClassVar[int]
+    PLACEMENT_CHANGED_FIELD_NUMBER: _ClassVar[int]
     EXECUTION_RECORDED_FIELD_NUMBER: _ClassVar[int]
     UNPLACED_FACT_RECORDED_FIELD_NUMBER: _ClassVar[int]
     TRADING_INSTRUCTION_CHANGED_FIELD_NUMBER: _ClassVar[int]
-    LOCATE_UPDATED_FIELD_NUMBER: _ClassVar[int]
+    LOCATE_CHANGED_FIELD_NUMBER: _ClassVar[int]
     REPORT_VENUE_CATALOGUE_FIELD_NUMBER: _ClassVar[int]
     OUTCOMES_RECORDED_FIELD_NUMBER: _ClassVar[int]
     REPLACE_MERGED_INSTRUMENT_FIELD_NUMBER: _ClassVar[int]
-    BOOKING_UPDATED_FIELD_NUMBER: _ClassVar[int]
+    BOOKING_CHANGED_FIELD_NUMBER: _ClassVar[int]
     ALERT_CHANGED_FIELD_NUMBER: _ClassVar[int]
     PRICE_BATCH_FIELD_NUMBER: _ClassVar[int]
     JOB_FINISHED_FIELD_NUMBER: _ClassVar[int]
@@ -5995,11 +6072,11 @@ class Delivery(_message.Message):
     CORPORATE_ACTIONS_RECORDED_FIELD_NUMBER: _ClassVar[int]
     SERIES_RECORDED_FIELD_NUMBER: _ClassVar[int]
     FACTORS_RECORDED_FIELD_NUMBER: _ClassVar[int]
-    DERIVED_SERIES_UPDATED_FIELD_NUMBER: _ClassVar[int]
+    DERIVED_SERIES_CHANGED_FIELD_NUMBER: _ClassVar[int]
     meta: DeliveryMeta
     lost: Lost
     statement_recorded: StatementRecordedEvent
-    custodial_position_updated: CustodialPositionUpdatedEvent
+    custodial_position_changed: CustodialPositionChangedEvent
     position_changed: PositionChangedEvent
     break_changed: BreakChangedEvent
     account_figures_recorded: AccountFiguresRecordedEvent
@@ -6013,16 +6090,16 @@ class Delivery(_message.Message):
     want_withdrawn: WantWithdrawnEvent
     trades_recorded: TradesRecordedEvent
     quotes_recorded: QuotesRecordedEvent
-    order_updated: OrderUpdatedEvent
-    placement_updated: PlacementUpdatedEvent
+    order_changed: OrderChangedEvent
+    placement_changed: PlacementChangedEvent
     execution_recorded: ExecutionRecordedEvent
     unplaced_fact_recorded: UnplacedFactRecordedEvent
     trading_instruction_changed: TradingInstructionChangedEvent
-    locate_updated: LocateUpdatedEvent
+    locate_changed: LocateChangedEvent
     report_venue_catalogue: VenueCatalogueEvent
     outcomes_recorded: OutcomesRecordedEvent
     replace_merged_instrument: InstrumentReplacedEvent
-    booking_updated: BookingUpdatedEvent
+    booking_changed: BookingChangedEvent
     alert_changed: AlertChangedEvent
     price_batch: PriceBatchRequest
     job_finished: JobFinishedEvent
@@ -6035,8 +6112,8 @@ class Delivery(_message.Message):
     corporate_actions_recorded: CorporateActionsRecordedEvent
     series_recorded: SeriesRecordedEvent
     factors_recorded: FactorsRecordedEvent
-    derived_series_updated: DerivedSeriesUpdatedEvent
-    def __init__(self, meta: _Optional[_Union[DeliveryMeta, _Mapping]] = ..., lost: _Optional[_Union[Lost, _Mapping]] = ..., statement_recorded: _Optional[_Union[StatementRecordedEvent, _Mapping]] = ..., custodial_position_updated: _Optional[_Union[CustodialPositionUpdatedEvent, _Mapping]] = ..., position_changed: _Optional[_Union[PositionChangedEvent, _Mapping]] = ..., break_changed: _Optional[_Union[BreakChangedEvent, _Mapping]] = ..., account_figures_recorded: _Optional[_Union[AccountFiguresRecordedEvent, _Mapping]] = ..., account_attribute_changed: _Optional[_Union[AccountAttributeChangedEvent, _Mapping]] = ..., activity_recorded: _Optional[_Union[ActivityRecordedEvent, _Mapping]] = ..., sync_status_recorded: _Optional[_Union[SyncStatusRecordedEvent, _Mapping]] = ..., activity_re_resolved: _Optional[_Union[ActivityReResolvedEvent, _Mapping]] = ..., prices_recorded: _Optional[_Union[PricesRecordedEvent, _Mapping]] = ..., bars_recorded: _Optional[_Union[BarsRecordedEvent, _Mapping]] = ..., observations_wanted: _Optional[_Union[ObservationsWantedEvent, _Mapping]] = ..., want_withdrawn: _Optional[_Union[WantWithdrawnEvent, _Mapping]] = ..., trades_recorded: _Optional[_Union[TradesRecordedEvent, _Mapping]] = ..., quotes_recorded: _Optional[_Union[QuotesRecordedEvent, _Mapping]] = ..., order_updated: _Optional[_Union[OrderUpdatedEvent, _Mapping]] = ..., placement_updated: _Optional[_Union[PlacementUpdatedEvent, _Mapping]] = ..., execution_recorded: _Optional[_Union[ExecutionRecordedEvent, _Mapping]] = ..., unplaced_fact_recorded: _Optional[_Union[UnplacedFactRecordedEvent, _Mapping]] = ..., trading_instruction_changed: _Optional[_Union[TradingInstructionChangedEvent, _Mapping]] = ..., locate_updated: _Optional[_Union[LocateUpdatedEvent, _Mapping]] = ..., report_venue_catalogue: _Optional[_Union[VenueCatalogueEvent, _Mapping]] = ..., outcomes_recorded: _Optional[_Union[OutcomesRecordedEvent, _Mapping]] = ..., replace_merged_instrument: _Optional[_Union[InstrumentReplacedEvent, _Mapping]] = ..., booking_updated: _Optional[_Union[BookingUpdatedEvent, _Mapping]] = ..., alert_changed: _Optional[_Union[AlertChangedEvent, _Mapping]] = ..., price_batch: _Optional[_Union[PriceBatchRequest, _Mapping]] = ..., job_finished: _Optional[_Union[JobFinishedEvent, _Mapping]] = ..., event_group_changed: _Optional[_Union[EventGroup, _Mapping]] = ..., rates_recorded: _Optional[_Union[RatesRecordedEvent, _Mapping]] = ..., liveness_recorded: _Optional[_Union[LivenessRecordedEvent, _Mapping]] = ..., statistics_recorded: _Optional[_Union[StatisticsRecordedEvent, _Mapping]] = ..., lifecycle_event_recorded: _Optional[_Union[LifecycleEventRecordedEvent, _Mapping]] = ..., filings_recorded: _Optional[_Union[FilingsRecordedEvent, _Mapping]] = ..., corporate_actions_recorded: _Optional[_Union[CorporateActionsRecordedEvent, _Mapping]] = ..., series_recorded: _Optional[_Union[SeriesRecordedEvent, _Mapping]] = ..., factors_recorded: _Optional[_Union[FactorsRecordedEvent, _Mapping]] = ..., derived_series_updated: _Optional[_Union[DerivedSeriesUpdatedEvent, _Mapping]] = ...) -> None: ...
+    derived_series_changed: DerivedSeriesChangedEvent
+    def __init__(self, meta: _Optional[_Union[DeliveryMeta, _Mapping]] = ..., lost: _Optional[_Union[Lost, _Mapping]] = ..., statement_recorded: _Optional[_Union[StatementRecordedEvent, _Mapping]] = ..., custodial_position_changed: _Optional[_Union[CustodialPositionChangedEvent, _Mapping]] = ..., position_changed: _Optional[_Union[PositionChangedEvent, _Mapping]] = ..., break_changed: _Optional[_Union[BreakChangedEvent, _Mapping]] = ..., account_figures_recorded: _Optional[_Union[AccountFiguresRecordedEvent, _Mapping]] = ..., account_attribute_changed: _Optional[_Union[AccountAttributeChangedEvent, _Mapping]] = ..., activity_recorded: _Optional[_Union[ActivityRecordedEvent, _Mapping]] = ..., sync_status_recorded: _Optional[_Union[SyncStatusRecordedEvent, _Mapping]] = ..., activity_re_resolved: _Optional[_Union[ActivityReResolvedEvent, _Mapping]] = ..., prices_recorded: _Optional[_Union[PricesRecordedEvent, _Mapping]] = ..., bars_recorded: _Optional[_Union[BarsRecordedEvent, _Mapping]] = ..., observations_wanted: _Optional[_Union[ObservationsWantedEvent, _Mapping]] = ..., want_withdrawn: _Optional[_Union[WantWithdrawnEvent, _Mapping]] = ..., trades_recorded: _Optional[_Union[TradesRecordedEvent, _Mapping]] = ..., quotes_recorded: _Optional[_Union[QuotesRecordedEvent, _Mapping]] = ..., order_changed: _Optional[_Union[OrderChangedEvent, _Mapping]] = ..., placement_changed: _Optional[_Union[PlacementChangedEvent, _Mapping]] = ..., execution_recorded: _Optional[_Union[ExecutionRecordedEvent, _Mapping]] = ..., unplaced_fact_recorded: _Optional[_Union[UnplacedFactRecordedEvent, _Mapping]] = ..., trading_instruction_changed: _Optional[_Union[TradingInstructionChangedEvent, _Mapping]] = ..., locate_changed: _Optional[_Union[LocateChangedEvent, _Mapping]] = ..., report_venue_catalogue: _Optional[_Union[VenueCatalogueEvent, _Mapping]] = ..., outcomes_recorded: _Optional[_Union[OutcomesRecordedEvent, _Mapping]] = ..., replace_merged_instrument: _Optional[_Union[InstrumentReplacedEvent, _Mapping]] = ..., booking_changed: _Optional[_Union[BookingChangedEvent, _Mapping]] = ..., alert_changed: _Optional[_Union[AlertChangedEvent, _Mapping]] = ..., price_batch: _Optional[_Union[PriceBatchRequest, _Mapping]] = ..., job_finished: _Optional[_Union[JobFinishedEvent, _Mapping]] = ..., event_group_changed: _Optional[_Union[EventGroup, _Mapping]] = ..., rates_recorded: _Optional[_Union[RatesRecordedEvent, _Mapping]] = ..., liveness_recorded: _Optional[_Union[LivenessRecordedEvent, _Mapping]] = ..., statistics_recorded: _Optional[_Union[StatisticsRecordedEvent, _Mapping]] = ..., lifecycle_event_recorded: _Optional[_Union[LifecycleEventRecordedEvent, _Mapping]] = ..., filings_recorded: _Optional[_Union[FilingsRecordedEvent, _Mapping]] = ..., corporate_actions_recorded: _Optional[_Union[CorporateActionsRecordedEvent, _Mapping]] = ..., series_recorded: _Optional[_Union[SeriesRecordedEvent, _Mapping]] = ..., factors_recorded: _Optional[_Union[FactorsRecordedEvent, _Mapping]] = ..., derived_series_changed: _Optional[_Union[DerivedSeriesChangedEvent, _Mapping]] = ...) -> None: ...
 
 class DeliveryMeta(_message.Message):
     __slots__ = ("message_id", "correlation_id", "causation_id", "published_at_ns", "row", "journal", "cause", "own", "subscription_ids")
@@ -6113,7 +6190,7 @@ class NewOrderFromExecutions(_message.Message):
     def __init__(self, sleeve: _Optional[str] = ..., note: _Optional[str] = ...) -> None: ...
 
 class Execution(_message.Message):
-    __slots__ = ("execution_id", "order_id", "placement_id", "account_id", "instrument_id", "sleeve", "side", "quantity", "price", "trade_time_ns", "trade_date", "venue_execution_id", "kind", "source", "finality", "fees", "settlement_date", "computed_settlement_date", "settlement_date_basis", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "person_roles", "raw_record", "last_change", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "state", "venue_order_id", "dk_reason", "dk_text", "venue_client_order_id", "give_up_answers", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier", "factor_taken", "factor_month_awaited")
+    __slots__ = ("execution_id", "order_id", "placement_id", "account_id", "instrument_id", "sleeve", "side", "quantity", "price", "trade_time_ns", "trade_date", "venue_execution_id", "kind", "source", "finality", "fees", "settlement_date", "computed_settlement_date", "settlement_date_basis", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "person_roles", "raw_record", "last_change", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "state", "venue_order_id", "dk_reason", "dk_text", "venue_client_order_id", "give_up_answers", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier", "factor_taken", "factor_month_awaited", "execution_id_source", "package_venue_execution_id")
     EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -6178,6 +6255,8 @@ class Execution(_message.Message):
     TREASURY_TRADE_MODIFIER_FIELD_NUMBER: _ClassVar[int]
     FACTOR_TAKEN_FIELD_NUMBER: _ClassVar[int]
     FACTOR_MONTH_AWAITED_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_VENUE_EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     execution_id: str
     order_id: str
     placement_id: str
@@ -6241,7 +6320,9 @@ class Execution(_message.Message):
     treasury_trade_modifier: TreasuryTradeModifier
     factor_taken: Decimal
     factor_month_awaited: str
-    def __init__(self, execution_id: _Optional[str] = ..., order_id: _Optional[str] = ..., placement_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., state: _Optional[_Union[ExecutionState, str]] = ..., venue_order_id: _Optional[str] = ..., dk_reason: _Optional[_Union[DkReason, str]] = ..., dk_text: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., give_up_answers: _Optional[_Iterable[_Union[GiveUpRecord, _Mapping]]] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., factor_taken: _Optional[_Union[Decimal, _Mapping]] = ..., factor_month_awaited: _Optional[str] = ..., **kwargs) -> None: ...
+    execution_id_source: ExecutionIdSource
+    package_venue_execution_id: str
+    def __init__(self, execution_id: _Optional[str] = ..., order_id: _Optional[str] = ..., placement_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., state: _Optional[_Union[ExecutionState, str]] = ..., venue_order_id: _Optional[str] = ..., dk_reason: _Optional[_Union[DkReason, str]] = ..., dk_text: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., give_up_answers: _Optional[_Iterable[_Union[GiveUpRecord, _Mapping]]] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., factor_taken: _Optional[_Union[Decimal, _Mapping]] = ..., factor_month_awaited: _Optional[str] = ..., execution_id_source: _Optional[_Union[ExecutionIdSource, str]] = ..., package_venue_execution_id: _Optional[str] = ..., **kwargs) -> None: ...
 
 class Decimal(_message.Message):
     __slots__ = ("high", "low", "scale")
@@ -6424,11 +6505,11 @@ class GiveUpRecord(_message.Message):
     def __init__(self, answer: _Optional[_Union[GiveUpAnswer, str]] = ..., prime_reference: _Optional[str] = ..., reason: _Optional[str] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ...) -> None: ...
 
 class EntryMeta(_message.Message):
-    __slots__ = ("entry_id", "kind", "actor", "event_time_ns", "received_at_ns", "effective_date", "control_sequence", "reference_versions", "reason", "break_ids", "idempotency_key")
+    __slots__ = ("entry_id", "kind", "actor", "published_at_ns", "received_at_ns", "effective_date", "control_sequence", "reference_versions", "reason", "break_ids", "idempotency_key", "preparer")
     ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     ACTOR_FIELD_NUMBER: _ClassVar[int]
-    EVENT_TIME_NS_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     RECEIVED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     EFFECTIVE_DATE_FIELD_NUMBER: _ClassVar[int]
     CONTROL_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
@@ -6436,10 +6517,11 @@ class EntryMeta(_message.Message):
     REASON_FIELD_NUMBER: _ClassVar[int]
     BREAK_IDS_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    PREPARER_FIELD_NUMBER: _ClassVar[int]
     entry_id: str
     kind: str
     actor: Actor
-    event_time_ns: int
+    published_at_ns: int
     received_at_ns: int
     effective_date: str
     control_sequence: int
@@ -6447,7 +6529,8 @@ class EntryMeta(_message.Message):
     reason: str
     break_ids: _containers.RepeatedScalarFieldContainer[str]
     idempotency_key: str
-    def __init__(self, entry_id: _Optional[str] = ..., kind: _Optional[str] = ..., actor: _Optional[_Union[Actor, _Mapping]] = ..., event_time_ns: _Optional[int] = ..., received_at_ns: _Optional[int] = ..., effective_date: _Optional[str] = ..., control_sequence: _Optional[int] = ..., reference_versions: _Optional[_Iterable[_Union[ReferenceVersion, _Mapping]]] = ..., reason: _Optional[str] = ..., break_ids: _Optional[_Iterable[str]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    preparer: Actor
+    def __init__(self, entry_id: _Optional[str] = ..., kind: _Optional[str] = ..., actor: _Optional[_Union[Actor, _Mapping]] = ..., published_at_ns: _Optional[int] = ..., received_at_ns: _Optional[int] = ..., effective_date: _Optional[str] = ..., control_sequence: _Optional[int] = ..., reference_versions: _Optional[_Iterable[_Union[ReferenceVersion, _Mapping]]] = ..., reason: _Optional[str] = ..., break_ids: _Optional[_Iterable[str]] = ..., idempotency_key: _Optional[str] = ..., preparer: _Optional[_Union[Actor, _Mapping]] = ...) -> None: ...
 
 class ReferenceVersion(_message.Message):
     __slots__ = ("instrument_id", "version")
@@ -6492,7 +6575,7 @@ class RateConvention(_message.Message):
     def __init__(self, day_count: _Optional[_Union[DayCount, str]] = ..., compounding: _Optional[_Union[Compounding, str]] = ..., periods_per_year: _Optional[int] = ...) -> None: ...
 
 class Order(_message.Message):
-    __slots__ = ("order_id", "account_id", "instrument_id", "sleeve", "side", "locate_id", "quantity", "cash_quantity", "order_type", "limit_price", "stop_price", "dealt_currency", "quote_currency", "legs", "allocation_instruction", "time_in_force", "expire_date", "expire_time_ns", "execution_instructions", "lot_relief_method", "relieve_lot_ids", "capacity", "direction", "parties", "person_roles", "customer_id", "firm_designated_id", "handling_instructions", "received_at_ns", "received_precision", "quote_at_receipt", "represents_order_ids", "axe_source", "axe_counterparty_id", "link", "origin", "venue_order_id", "status", "checks", "change_requests", "placements", "executions", "charges", "last_change", "block_member_order_ids", "sleeve_cross_ids", "net_member_order_ids", "value_date", "position_effect", "price_basis", "limit_yield", "limit_spread_bps", "benchmark_instrument_id")
+    __slots__ = ("order_id", "account_id", "instrument_id", "sleeve", "side", "locate_id", "quantity", "cash_quantity", "order_type", "limit_price", "stop_price", "dealt_currency_instrument_id", "quote_currency_instrument_id", "legs", "allocation_instruction", "time_in_force", "expire_date", "expire_time_ns", "execution_instructions", "lot_relief_method", "relieve_lot_ids", "capacity", "direction", "parties", "person_roles", "customer_id", "firm_designated_id", "handling_instructions", "received_at_ns", "received_precision", "quote_at_receipt", "represents_order_ids", "axe_source", "axe_counterparty_id", "link", "origin", "venue_order_id", "status", "checks", "change_requests", "placements", "executions", "charges", "last_change", "block_member_order_ids", "sleeve_cross_ids", "net_member_order_ids", "value_date", "position_effect", "price_basis", "limit_yield", "limit_spread_bps", "benchmark_instrument_id")
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -6504,8 +6587,8 @@ class Order(_message.Message):
     ORDER_TYPE_FIELD_NUMBER: _ClassVar[int]
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
     STOP_PRICE_FIELD_NUMBER: _ClassVar[int]
-    DEALT_CURRENCY_FIELD_NUMBER: _ClassVar[int]
-    QUOTE_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    DEALT_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     LEGS_FIELD_NUMBER: _ClassVar[int]
     ALLOCATION_INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
     TIME_IN_FORCE_FIELD_NUMBER: _ClassVar[int]
@@ -6557,8 +6640,8 @@ class Order(_message.Message):
     order_type: OrderType
     limit_price: Money
     stop_price: Money
-    dealt_currency: str
-    quote_currency: str
+    dealt_currency_instrument_id: str
+    quote_currency_instrument_id: str
     legs: _containers.RepeatedCompositeFieldContainer[Leg]
     allocation_instruction: AllocationInstruction
     time_in_force: TimeInForce
@@ -6599,7 +6682,7 @@ class Order(_message.Message):
     limit_yield: QuotedYield
     limit_spread_bps: Decimal
     benchmark_instrument_id: str
-    def __init__(self, order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., locate_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cash_quantity: _Optional[_Union[Money, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., stop_price: _Optional[_Union[Money, _Mapping]] = ..., dealt_currency: _Optional[str] = ..., quote_currency: _Optional[str] = ..., legs: _Optional[_Iterable[_Union[Leg, _Mapping]]] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., expire_date: _Optional[str] = ..., expire_time_ns: _Optional[int] = ..., execution_instructions: _Optional[_Iterable[_Union[ExecutionInstruction, str]]] = ..., lot_relief_method: _Optional[_Union[LotReliefMethod, str]] = ..., relieve_lot_ids: _Optional[_Iterable[str]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., direction: _Optional[_Union[OrderDirection, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., customer_id: _Optional[str] = ..., firm_designated_id: _Optional[str] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., received_at_ns: _Optional[int] = ..., received_precision: _Optional[_Union[TimePrecision, str]] = ..., quote_at_receipt: _Optional[_Union[ReceiptQuote, _Mapping]] = ..., represents_order_ids: _Optional[_Iterable[str]] = ..., axe_source: _Optional[str] = ..., axe_counterparty_id: _Optional[str] = ..., link: _Optional[_Union[OrderLink, _Mapping]] = ..., origin: _Optional[_Union[OrderOrigin, str]] = ..., venue_order_id: _Optional[str] = ..., status: _Optional[_Union[OrderStatus, _Mapping]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., change_requests: _Optional[_Iterable[_Union[ChangeRequest, _Mapping]]] = ..., placements: _Optional[_Iterable[_Union[Placement, _Mapping]]] = ..., executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., charges: _Optional[_Iterable[_Union[Charge, _Mapping]]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., block_member_order_ids: _Optional[_Iterable[str]] = ..., sleeve_cross_ids: _Optional[_Iterable[str]] = ..., net_member_order_ids: _Optional[_Iterable[str]] = ..., value_date: _Optional[str] = ..., position_effect: _Optional[_Union[PositionEffect, str]] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., limit_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., limit_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., benchmark_instrument_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., locate_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cash_quantity: _Optional[_Union[Money, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., stop_price: _Optional[_Union[Money, _Mapping]] = ..., dealt_currency_instrument_id: _Optional[str] = ..., quote_currency_instrument_id: _Optional[str] = ..., legs: _Optional[_Iterable[_Union[Leg, _Mapping]]] = ..., allocation_instruction: _Optional[_Union[AllocationInstruction, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., expire_date: _Optional[str] = ..., expire_time_ns: _Optional[int] = ..., execution_instructions: _Optional[_Iterable[_Union[ExecutionInstruction, str]]] = ..., lot_relief_method: _Optional[_Union[LotReliefMethod, str]] = ..., relieve_lot_ids: _Optional[_Iterable[str]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., direction: _Optional[_Union[OrderDirection, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., customer_id: _Optional[str] = ..., firm_designated_id: _Optional[str] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., received_at_ns: _Optional[int] = ..., received_precision: _Optional[_Union[TimePrecision, str]] = ..., quote_at_receipt: _Optional[_Union[ReceiptQuote, _Mapping]] = ..., represents_order_ids: _Optional[_Iterable[str]] = ..., axe_source: _Optional[str] = ..., axe_counterparty_id: _Optional[str] = ..., link: _Optional[_Union[OrderLink, _Mapping]] = ..., origin: _Optional[_Union[OrderOrigin, str]] = ..., venue_order_id: _Optional[str] = ..., status: _Optional[_Union[OrderStatus, _Mapping]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., change_requests: _Optional[_Iterable[_Union[ChangeRequest, _Mapping]]] = ..., placements: _Optional[_Iterable[_Union[Placement, _Mapping]]] = ..., executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., charges: _Optional[_Iterable[_Union[Charge, _Mapping]]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., block_member_order_ids: _Optional[_Iterable[str]] = ..., sleeve_cross_ids: _Optional[_Iterable[str]] = ..., net_member_order_ids: _Optional[_Iterable[str]] = ..., value_date: _Optional[str] = ..., position_effect: _Optional[_Union[PositionEffect, str]] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., limit_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., limit_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., benchmark_instrument_id: _Optional[str] = ...) -> None: ...
 
 class Leg(_message.Message):
     __slots__ = ("instrument_id", "side", "ratio", "position_effect")
@@ -6794,7 +6877,7 @@ class PlacementChange(_message.Message):
     def __init__(self, kind: _Optional[_Union[PlacementChangeKind, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ...) -> None: ...
 
 class Placement(_message.Message):
-    __slots__ = ("placement_id", "order_id", "account_id", "ems_instance_id", "connectivity_instance_id", "venue_account_code", "quantity", "limit_price", "time_in_force", "strategy", "destination", "route_type", "routed_at_ns", "routed_precision", "handling_instructions", "rfq_id", "axe_id", "venue_order_id", "status", "person_roles", "checks", "rejection_reason", "rejection_as_reported", "last_change", "venue_order_ids", "change_requests", "placement_type", "counterparty_contact", "agreed_at_ns", "agreed_precision", "quotes", "picked_quote_id")
+    __slots__ = ("placement_id", "order_id", "account_id", "ems_instance_id", "connectivity_instance_id", "venue_account_code", "quantity", "limit_price", "time_in_force", "strategy", "destination_venue_id", "route_type", "routed_at_ns", "routed_precision", "handling_instructions", "rfq_id", "axe_id", "venue_order_id", "status", "person_roles", "checks", "rejection_reason", "rejection_as_reported", "last_change", "venue_order_ids", "change_requests", "placement_type", "counterparty_contact", "agreed_at_ns", "agreed_precision", "quotes", "picked_quote_id")
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -6805,7 +6888,7 @@ class Placement(_message.Message):
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
     TIME_IN_FORCE_FIELD_NUMBER: _ClassVar[int]
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
-    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_VENUE_ID_FIELD_NUMBER: _ClassVar[int]
     ROUTE_TYPE_FIELD_NUMBER: _ClassVar[int]
     ROUTED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     ROUTED_PRECISION_FIELD_NUMBER: _ClassVar[int]
@@ -6837,7 +6920,7 @@ class Placement(_message.Message):
     limit_price: Money
     time_in_force: TimeInForce
     strategy: StrategyInstruction
-    destination: str
+    destination_venue_id: str
     route_type: RouteType
     routed_at_ns: int
     routed_precision: TimePrecision
@@ -6859,7 +6942,7 @@ class Placement(_message.Message):
     agreed_precision: TimePrecision
     quotes: _containers.RepeatedCompositeFieldContainer[PlacementQuote]
     picked_quote_id: str
-    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., ems_instance_id: _Optional[str] = ..., connectivity_instance_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., strategy: _Optional[_Union[StrategyInstruction, _Mapping]] = ..., destination: _Optional[str] = ..., route_type: _Optional[_Union[RouteType, str]] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., rfq_id: _Optional[str] = ..., axe_id: _Optional[str] = ..., venue_order_id: _Optional[str] = ..., status: _Optional[_Union[PlacementStatus, _Mapping]] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., venue_order_ids: _Optional[_Iterable[str]] = ..., change_requests: _Optional[_Iterable[_Union[ChangeRequest, _Mapping]]] = ..., placement_type: _Optional[_Union[PlacementType, str]] = ..., counterparty_contact: _Optional[str] = ..., agreed_at_ns: _Optional[int] = ..., agreed_precision: _Optional[_Union[TimePrecision, str]] = ..., quotes: _Optional[_Iterable[_Union[PlacementQuote, _Mapping]]] = ..., picked_quote_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., ems_instance_id: _Optional[str] = ..., connectivity_instance_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., strategy: _Optional[_Union[StrategyInstruction, _Mapping]] = ..., destination_venue_id: _Optional[str] = ..., route_type: _Optional[_Union[RouteType, str]] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., handling_instructions: _Optional[_Iterable[str]] = ..., rfq_id: _Optional[str] = ..., axe_id: _Optional[str] = ..., venue_order_id: _Optional[str] = ..., status: _Optional[_Union[PlacementStatus, _Mapping]] = ..., person_roles: _Optional[_Union[PersonRoles, _Mapping]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ..., venue_order_ids: _Optional[_Iterable[str]] = ..., change_requests: _Optional[_Iterable[_Union[ChangeRequest, _Mapping]]] = ..., placement_type: _Optional[_Union[PlacementType, str]] = ..., counterparty_contact: _Optional[str] = ..., agreed_at_ns: _Optional[int] = ..., agreed_precision: _Optional[_Union[TimePrecision, str]] = ..., quotes: _Optional[_Iterable[_Union[PlacementQuote, _Mapping]]] = ..., picked_quote_id: _Optional[str] = ...) -> None: ...
 
 class StrategyInstruction(_message.Message):
     __slots__ = ("kind", "start_ns", "end_ns", "participation", "urgency", "max_participation", "price_limit")
@@ -6958,14 +7041,14 @@ class Charge(_message.Message):
     def __init__(self, charge_id: _Optional[str] = ..., placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., fee: _Optional[_Union[Fee, _Mapping]] = ..., trade_date: _Optional[str] = ..., settlement_date: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ...) -> None: ...
 
 class Alert(_message.Message):
-    __slots__ = ("alert_id", "account_id", "kind", "state", "reason", "subject", "due_by", "last_change")
+    __slots__ = ("alert_id", "account_id", "kind", "state", "reason", "subject", "due_by_ns", "last_change")
     ALERT_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
-    DUE_BY_FIELD_NUMBER: _ClassVar[int]
+    DUE_BY_NS_FIELD_NUMBER: _ClassVar[int]
     LAST_CHANGE_FIELD_NUMBER: _ClassVar[int]
     alert_id: str
     account_id: str
@@ -6973,9 +7056,9 @@ class Alert(_message.Message):
     state: AlertState
     reason: str
     subject: AlertSubject
-    due_by: int
+    due_by_ns: int
     last_change: JournalRef
-    def __init__(self, alert_id: _Optional[str] = ..., account_id: _Optional[str] = ..., kind: _Optional[_Union[AlertKind, str]] = ..., state: _Optional[_Union[AlertState, str]] = ..., reason: _Optional[str] = ..., subject: _Optional[_Union[AlertSubject, _Mapping]] = ..., due_by: _Optional[int] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
+    def __init__(self, alert_id: _Optional[str] = ..., account_id: _Optional[str] = ..., kind: _Optional[_Union[AlertKind, str]] = ..., state: _Optional[_Union[AlertState, str]] = ..., reason: _Optional[str] = ..., subject: _Optional[_Union[AlertSubject, _Mapping]] = ..., due_by_ns: _Optional[int] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class AlertSubject(_message.Message):
     __slots__ = ("order_id", "booking_id", "allocation_id", "position")
@@ -7370,12 +7453,16 @@ class Watermark(_message.Message):
     def __init__(self, partitions: _Optional[_Iterable[_Union[PartitionSequence, _Mapping]]] = ...) -> None: ...
 
 class PartitionSequence(_message.Message):
-    __slots__ = ("partition", "sequence")
+    __slots__ = ("partition", "sequence", "generation", "epoch")
     PARTITION_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
+    EPOCH_FIELD_NUMBER: _ClassVar[int]
     partition: str
     sequence: int
-    def __init__(self, partition: _Optional[str] = ..., sequence: _Optional[int] = ...) -> None: ...
+    generation: int
+    epoch: int
+    def __init__(self, partition: _Optional[str] = ..., sequence: _Optional[int] = ..., generation: _Optional[int] = ..., epoch: _Optional[int] = ...) -> None: ...
 
 class BreakCause(_message.Message):
     __slots__ = ("category", "street_record", "book_entry", "pending_settlement", "event_reference", "none_found", "activity", "date_check", "note")
@@ -7574,24 +7661,24 @@ class SettlementDateInputs(_message.Message):
     def __init__(self, instrument_id: _Optional[str] = ..., trade_date: _Optional[str] = ...) -> None: ...
 
 class SpotDateInputs(_message.Message):
-    __slots__ = ("pair", "trade_date", "at_ns")
-    PAIR_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("pair_instrument_ids", "trade_date", "at_ns")
+    PAIR_INSTRUMENT_IDS_FIELD_NUMBER: _ClassVar[int]
     TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
     AT_NS_FIELD_NUMBER: _ClassVar[int]
-    pair: _containers.RepeatedScalarFieldContainer[str]
+    pair_instrument_ids: _containers.RepeatedScalarFieldContainer[str]
     trade_date: str
     at_ns: int
-    def __init__(self, pair: _Optional[_Iterable[str]] = ..., trade_date: _Optional[str] = ..., at_ns: _Optional[int] = ...) -> None: ...
+    def __init__(self, pair_instrument_ids: _Optional[_Iterable[str]] = ..., trade_date: _Optional[str] = ..., at_ns: _Optional[int] = ...) -> None: ...
 
 class TenorDateInputs(_message.Message):
-    __slots__ = ("pair", "tenor", "trade_date")
-    PAIR_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("pair_instrument_ids", "tenor", "trade_date")
+    PAIR_INSTRUMENT_IDS_FIELD_NUMBER: _ClassVar[int]
     TENOR_FIELD_NUMBER: _ClassVar[int]
     TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
-    pair: _containers.RepeatedScalarFieldContainer[str]
+    pair_instrument_ids: _containers.RepeatedScalarFieldContainer[str]
     tenor: Tenor
     trade_date: str
-    def __init__(self, pair: _Optional[_Iterable[str]] = ..., tenor: _Optional[_Union[Tenor, _Mapping]] = ..., trade_date: _Optional[str] = ...) -> None: ...
+    def __init__(self, pair_instrument_ids: _Optional[_Iterable[str]] = ..., tenor: _Optional[_Union[Tenor, _Mapping]] = ..., trade_date: _Optional[str] = ...) -> None: ...
 
 class Tenor(_message.Message):
     __slots__ = ("count", "unit")
@@ -7626,6 +7713,26 @@ class SubjectRef(_message.Message):
     entity_id: str
     role: SubjectRole
     def __init__(self, entity_id: _Optional[str] = ..., role: _Optional[_Union[SubjectRole, str]] = ...) -> None: ...
+
+class AccountRecord(_message.Message):
+    __slots__ = ("account_id", "name", "state", "created_at_ns", "custodian", "account_type", "owner", "note")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    CUSTODIAN_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    name: str
+    state: AccountState
+    created_at_ns: int
+    custodian: str
+    account_type: str
+    owner: str
+    note: str
+    def __init__(self, account_id: _Optional[str] = ..., name: _Optional[str] = ..., state: _Optional[_Union[AccountState, str]] = ..., created_at_ns: _Optional[int] = ..., custodian: _Optional[str] = ..., account_type: _Optional[str] = ..., owner: _Optional[str] = ..., note: _Optional[str] = ...) -> None: ...
 
 class ActivityRecordedEvent(_message.Message):
     __slots__ = ("activity_id", "account_id", "external_account_id", "source", "activity", "recorded_at_ns", "journal", "cause")
@@ -7728,16 +7835,16 @@ class ActivityReResolution(_message.Message):
     def __init__(self, activity_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., resolved_at_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class SourceChoice(_message.Message):
-    __slots__ = ("default", "named", "side_by_side", "include_quarantined")
+    __slots__ = ("default", "named_datasets", "side_by_side", "include_quarantined")
     DEFAULT_FIELD_NUMBER: _ClassVar[int]
-    NAMED_FIELD_NUMBER: _ClassVar[int]
+    NAMED_DATASETS_FIELD_NUMBER: _ClassVar[int]
     SIDE_BY_SIDE_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_QUARANTINED_FIELD_NUMBER: _ClassVar[int]
     default: bool
-    named: _containers.RepeatedScalarFieldContainer[str]
+    named_datasets: _containers.RepeatedScalarFieldContainer[str]
     side_by_side: bool
     include_quarantined: bool
-    def __init__(self, default: bool = ..., named: _Optional[_Iterable[str]] = ..., side_by_side: bool = ..., include_quarantined: bool = ...) -> None: ...
+    def __init__(self, default: bool = ..., named_datasets: _Optional[_Iterable[str]] = ..., side_by_side: bool = ..., include_quarantined: bool = ...) -> None: ...
 
 class Bar(_message.Message):
     __slots__ = ("meta", "open", "high", "low", "close", "volume", "vwap", "trade_count")
@@ -7800,16 +7907,16 @@ class ObservationMeta(_message.Message):
     def __init__(self, row_key: _Optional[str] = ..., subjects: _Optional[_Iterable[_Union[SubjectRef, _Mapping]]] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., valid_from_ns: _Optional[int] = ..., valid_until_ns: _Optional[int] = ..., business_date: _Optional[str] = ..., source_times: _Optional[_Iterable[_Union[SourceTime, _Mapping]]] = ..., sent_at_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., version: _Optional[int] = ..., sequence: _Optional[int] = ..., previous_sequence: _Optional[int] = ..., raw: _Optional[_Union[RawRecordRef, _Mapping]] = ..., unconverted: _Optional[_Iterable[_Union[AsReported, _Mapping]]] = ..., closed_day: _Optional[_Union[DateCheck, _Mapping]] = ..., series_key: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quality: _Optional[_Union[QualityState, str]] = ..., quality_reasons: _Optional[_Iterable[_Union[QualityReason, str]]] = ...) -> None: ...
 
 class Source(_message.Message):
-    __slots__ = ("instance", "plugin_version", "dataset", "venue_id")
-    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("instance_id", "plugin_version", "dataset", "venue_id")
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     PLUGIN_VERSION_FIELD_NUMBER: _ClassVar[int]
     DATASET_FIELD_NUMBER: _ClassVar[int]
     VENUE_ID_FIELD_NUMBER: _ClassVar[int]
-    instance: str
+    instance_id: str
     plugin_version: str
     dataset: str
     venue_id: str
-    def __init__(self, instance: _Optional[str] = ..., plugin_version: _Optional[str] = ..., dataset: _Optional[str] = ..., venue_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, instance_id: _Optional[str] = ..., plugin_version: _Optional[str] = ..., dataset: _Optional[str] = ..., venue_id: _Optional[str] = ...) -> None: ...
 
 class SourceTime(_message.Message):
     __slots__ = ("kind", "at_ns")
@@ -7820,21 +7927,23 @@ class SourceTime(_message.Message):
     def __init__(self, kind: _Optional[_Union[SourceTimeKind, str]] = ..., at_ns: _Optional[int] = ...) -> None: ...
 
 class Unanswered(_message.Message):
-    __slots__ = ("subject", "dataset", "field", "reason")
+    __slots__ = ("subject", "dataset", "field", "reason", "askable")
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
     DATASET_FIELD_NUMBER: _ClassVar[int]
     FIELD_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    ASKABLE_FIELD_NUMBER: _ClassVar[int]
     subject: SubjectRef
     dataset: str
     field: str
     reason: UnansweredReason
-    def __init__(self, subject: _Optional[_Union[SubjectRef, _Mapping]] = ..., dataset: _Optional[str] = ..., field: _Optional[str] = ..., reason: _Optional[_Union[UnansweredReason, str]] = ...) -> None: ...
+    askable: bool
+    def __init__(self, subject: _Optional[_Union[SubjectRef, _Mapping]] = ..., dataset: _Optional[str] = ..., field: _Optional[str] = ..., reason: _Optional[_Union[UnansweredReason, str]] = ..., askable: bool = ...) -> None: ...
 
 class DatasetRef(_message.Message):
-    __slots__ = ("dataset", "instance", "vendor", "aggregator", "declaration", "unconverted_count", "miss_count", "closed_day_count", "outside_coverage_count", "declared_delay_ns", "stale_after_ns", "liveness", "valid_count", "suspicious_count", "invalid_count")
+    __slots__ = ("dataset", "instance_id", "vendor", "aggregator", "declaration", "unconverted_count", "miss_count", "closed_day_count", "outside_coverage_count", "declared_delay_ns", "stale_after_ns", "liveness", "valid_count", "suspicious_count", "invalid_count")
     DATASET_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     VENDOR_FIELD_NUMBER: _ClassVar[int]
     AGGREGATOR_FIELD_NUMBER: _ClassVar[int]
     DECLARATION_FIELD_NUMBER: _ClassVar[int]
@@ -7849,7 +7958,7 @@ class DatasetRef(_message.Message):
     SUSPICIOUS_COUNT_FIELD_NUMBER: _ClassVar[int]
     INVALID_COUNT_FIELD_NUMBER: _ClassVar[int]
     dataset: str
-    instance: str
+    instance_id: str
     vendor: str
     aggregator: str
     declaration: DatasetDeclaration
@@ -7863,7 +7972,7 @@ class DatasetRef(_message.Message):
     valid_count: int
     suspicious_count: int
     invalid_count: int
-    def __init__(self, dataset: _Optional[str] = ..., instance: _Optional[str] = ..., vendor: _Optional[str] = ..., aggregator: _Optional[str] = ..., declaration: _Optional[_Union[DatasetDeclaration, _Mapping]] = ..., unconverted_count: _Optional[int] = ..., miss_count: _Optional[int] = ..., closed_day_count: _Optional[int] = ..., outside_coverage_count: _Optional[int] = ..., declared_delay_ns: _Optional[int] = ..., stale_after_ns: _Optional[int] = ..., liveness: _Optional[_Iterable[_Union[DatasetLiveness, _Mapping]]] = ..., valid_count: _Optional[int] = ..., suspicious_count: _Optional[int] = ..., invalid_count: _Optional[int] = ...) -> None: ...
+    def __init__(self, dataset: _Optional[str] = ..., instance_id: _Optional[str] = ..., vendor: _Optional[str] = ..., aggregator: _Optional[str] = ..., declaration: _Optional[_Union[DatasetDeclaration, _Mapping]] = ..., unconverted_count: _Optional[int] = ..., miss_count: _Optional[int] = ..., closed_day_count: _Optional[int] = ..., outside_coverage_count: _Optional[int] = ..., declared_delay_ns: _Optional[int] = ..., stale_after_ns: _Optional[int] = ..., liveness: _Optional[_Iterable[_Union[DatasetLiveness, _Mapping]]] = ..., valid_count: _Optional[int] = ..., suspicious_count: _Optional[int] = ..., invalid_count: _Optional[int] = ...) -> None: ...
 
 class DatasetDeclaration(_message.Message):
     __slots__ = ("key", "vendor", "aggregator", "data_types", "modes", "cadence", "history", "day_time_zone", "day_end_minute", "venue_id", "calendar_id", "declared_delay_ns", "price_source_class", "terms_and_pricing", "sessions_calendar_id", "gap_recovery")
@@ -7902,16 +8011,16 @@ class DatasetDeclaration(_message.Message):
     def __init__(self, key: _Optional[str] = ..., vendor: _Optional[str] = ..., aggregator: _Optional[str] = ..., data_types: _Optional[_Iterable[str]] = ..., modes: _Optional[_Iterable[_Union[ObservationMode, str]]] = ..., cadence: _Optional[int] = ..., history: _Optional[int] = ..., day_time_zone: _Optional[str] = ..., day_end_minute: _Optional[int] = ..., venue_id: _Optional[str] = ..., calendar_id: _Optional[str] = ..., declared_delay_ns: _Optional[int] = ..., price_source_class: _Optional[_Union[PriceSourceClass, str]] = ..., terms_and_pricing: _Optional[str] = ..., sessions_calendar_id: _Optional[str] = ..., gap_recovery: _Optional[_Union[GapRecovery, str]] = ...) -> None: ...
 
 class DatasetLiveness(_message.Message):
-    __slots__ = ("dataset", "venue_id", "alive_at_ns", "instance")
+    __slots__ = ("dataset", "venue_id", "alive_at_ns", "instance_id")
     DATASET_FIELD_NUMBER: _ClassVar[int]
     VENUE_ID_FIELD_NUMBER: _ClassVar[int]
     ALIVE_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     dataset: str
     venue_id: str
     alive_at_ns: int
-    instance: str
-    def __init__(self, dataset: _Optional[str] = ..., venue_id: _Optional[str] = ..., alive_at_ns: _Optional[int] = ..., instance: _Optional[str] = ...) -> None: ...
+    instance_id: str
+    def __init__(self, dataset: _Optional[str] = ..., venue_id: _Optional[str] = ..., alive_at_ns: _Optional[int] = ..., instance_id: _Optional[str] = ...) -> None: ...
 
 class CorporateActionAnnounced(_message.Message):
     __slots__ = ("meta", "kind", "amount_per_share", "declared_date", "ex_date", "record_date", "payment_date", "rule", "filing")
@@ -8196,9 +8305,9 @@ class DataEligibility(_message.Message):
     def __init__(self, uses: _Optional[_Iterable[_Union[DataUse, str]]] = ..., buyer_revenue_below: _Optional[_Union[Decimal, _Mapping]] = ..., buyer_revenue_at_least: _Optional[_Union[Decimal, _Mapping]] = ..., buyer_revenue_currency_code: _Optional[str] = ...) -> None: ...
 
 class DatasetEntitlement(_message.Message):
-    __slots__ = ("dataset", "instance", "allowed", "fields", "updated_by", "updated_at_ns", "acting_through_delegation", "client_name", "note", "prepared_call_id")
+    __slots__ = ("dataset", "instance_id", "allowed", "fields", "updated_by", "updated_at_ns", "acting_through_delegation", "client_name", "note", "prepared_call_id")
     DATASET_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     ALLOWED_FIELD_NUMBER: _ClassVar[int]
     FIELDS_FIELD_NUMBER: _ClassVar[int]
     UPDATED_BY_FIELD_NUMBER: _ClassVar[int]
@@ -8208,7 +8317,7 @@ class DatasetEntitlement(_message.Message):
     NOTE_FIELD_NUMBER: _ClassVar[int]
     PREPARED_CALL_ID_FIELD_NUMBER: _ClassVar[int]
     dataset: str
-    instance: str
+    instance_id: str
     allowed: bool
     fields: _containers.RepeatedScalarFieldContainer[str]
     updated_by: str
@@ -8217,7 +8326,7 @@ class DatasetEntitlement(_message.Message):
     client_name: str
     note: str
     prepared_call_id: str
-    def __init__(self, dataset: _Optional[str] = ..., instance: _Optional[str] = ..., allowed: bool = ..., fields: _Optional[_Iterable[str]] = ..., updated_by: _Optional[str] = ..., updated_at_ns: _Optional[int] = ..., acting_through_delegation: _Optional[str] = ..., client_name: _Optional[str] = ..., note: _Optional[str] = ..., prepared_call_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, dataset: _Optional[str] = ..., instance_id: _Optional[str] = ..., allowed: bool = ..., fields: _Optional[_Iterable[str]] = ..., updated_by: _Optional[str] = ..., updated_at_ns: _Optional[int] = ..., acting_through_delegation: _Optional[str] = ..., client_name: _Optional[str] = ..., note: _Optional[str] = ..., prepared_call_id: _Optional[str] = ...) -> None: ...
 
 class DerivedSeries(_message.Message):
     __slots__ = ("meta", "series", "value", "rule", "inputs", "published_by", "money_value")
@@ -8246,7 +8355,7 @@ class DerivedInput(_message.Message):
     def __init__(self, dataset: _Optional[str] = ..., as_of_ns: _Optional[int] = ...) -> None: ...
 
 class EventGroup(_message.Message):
-    __slots__ = ("event_group_id", "venue_id", "venue_event_ref", "title", "member_instrument_ids", "mutually_exclusive", "exhaustive", "series_id", "version", "valid_from_ns", "record_time_ns", "provisional", "sequence")
+    __slots__ = ("event_group_id", "venue_id", "venue_event_ref", "title", "member_instrument_ids", "mutually_exclusive", "exhaustive", "series_id", "version", "valid_from_ns", "recorded_at_ns", "provisional", "sequence")
     EVENT_GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     VENUE_ID_FIELD_NUMBER: _ClassVar[int]
     VENUE_EVENT_REF_FIELD_NUMBER: _ClassVar[int]
@@ -8257,7 +8366,7 @@ class EventGroup(_message.Message):
     SERIES_ID_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     VALID_FROM_NS_FIELD_NUMBER: _ClassVar[int]
-    RECORD_TIME_NS_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     PROVISIONAL_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     event_group_id: str
@@ -8270,10 +8379,10 @@ class EventGroup(_message.Message):
     series_id: str
     version: int
     valid_from_ns: int
-    record_time_ns: int
+    recorded_at_ns: int
     provisional: bool
     sequence: int
-    def __init__(self, event_group_id: _Optional[str] = ..., venue_id: _Optional[str] = ..., venue_event_ref: _Optional[str] = ..., title: _Optional[str] = ..., member_instrument_ids: _Optional[_Iterable[str]] = ..., mutually_exclusive: _Optional[_Union[EventGroupFlag, str]] = ..., exhaustive: _Optional[_Union[EventGroupFlag, str]] = ..., series_id: _Optional[str] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., record_time_ns: _Optional[int] = ..., provisional: bool = ..., sequence: _Optional[int] = ...) -> None: ...
+    def __init__(self, event_group_id: _Optional[str] = ..., venue_id: _Optional[str] = ..., venue_event_ref: _Optional[str] = ..., title: _Optional[str] = ..., member_instrument_ids: _Optional[_Iterable[str]] = ..., mutually_exclusive: _Optional[_Union[EventGroupFlag, str]] = ..., exhaustive: _Optional[_Union[EventGroupFlag, str]] = ..., series_id: _Optional[str] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., provisional: bool = ..., sequence: _Optional[int] = ...) -> None: ...
 
 class ExecutionCost(_message.Message):
     __slots__ = ("meta", "execution_id", "order_id", "placement_id", "account_id", "benchmark", "benchmark_price", "benchmark_at_ns", "benchmark_dataset", "benchmark_row_key", "fixing_id", "execution_price", "side", "notional", "cost_bps", "fees_bps", "financing_bps", "liquidity_indicator", "venue_id", "unanswered", "staleness_bound_ns", "time_precision", "reject_count", "time_to_fill_ns")
@@ -8582,7 +8691,7 @@ class UnplacedFact(_message.Message):
     def __init__(self, unplaced_id: _Optional[str] = ..., account_id: _Optional[str] = ..., fact_kind: _Optional[str] = ..., reason: _Optional[_Union[UnplacedReason, str]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., venue_account_code: _Optional[str] = ..., execution: _Optional[_Union[ReportExecutionRequest, _Mapping]] = ..., placement: _Optional[_Union[ReportPlacementRequest, _Mapping]] = ..., charge: _Optional[_Union[ReportChargeRequest, _Mapping]] = ..., locate: _Optional[_Union[RecordLocateRequest, _Mapping]] = ..., value_date_roll: _Optional[_Union[ReportValueDateRollRequest, _Mapping]] = ..., give_up: _Optional[_Union[ReportGiveUpRequest, _Mapping]] = ..., placed_by: _Optional[_Union[JournalRef, _Mapping]] = ..., last_change: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
 class ReportExecutionRequest(_message.Message):
-    __slots__ = ("placement_id", "order_id", "account_id", "venue_account_code", "venue_execution_id", "kind", "source", "quantity", "price", "trade_time_ns", "trade_date", "finality", "settlement_date", "computed_settlement_date", "settlement_date_basis", "fees", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "raw_record", "idempotency_key", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "instrument_id", "side", "venue_order_id", "venue_client_order_id", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier")
+    __slots__ = ("placement_id", "order_id", "account_id", "venue_account_code", "venue_execution_id", "kind", "source", "quantity", "price", "trade_time_ns", "trade_date", "finality", "settlement_date", "computed_settlement_date", "settlement_date_basis", "fees", "supersedes", "venue_id", "uti", "prior_uti", "upi", "given_up_to", "trade_chain_reference", "settlement_counterparty", "raw_record", "idempotency_key", "effective_date", "counterparty", "liquidity_indicator", "uti_generated_by", "instrument_id", "side", "venue_order_id", "venue_client_order_id", "cross_rate_source", "multi_leg_reporting_type", "package_execution_id", "price_basis", "trade_time_precision", "factor_used", "settlement_date_unknown", "contra_party_type", "parties", "capacity", "no_remuneration", "affiliate_back_to_back", "special_price", "weighted_average_price", "primary_market", "list_offering_price_takedown", "traded_flat", "stipulated", "portfolio_trade", "special_price_reason", "treasury_trade_modifier", "execution_id_source", "package_venue_execution_id")
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -8639,6 +8748,8 @@ class ReportExecutionRequest(_message.Message):
     PORTFOLIO_TRADE_FIELD_NUMBER: _ClassVar[int]
     SPECIAL_PRICE_REASON_FIELD_NUMBER: _ClassVar[int]
     TREASURY_TRADE_MODIFIER_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_VENUE_EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     placement_id: str
     order_id: str
     account_id: str
@@ -8694,10 +8805,12 @@ class ReportExecutionRequest(_message.Message):
     portfolio_trade: bool
     special_price_reason: str
     treasury_trade_modifier: TreasuryTradeModifier
-    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., instrument_id: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., venue_order_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., **kwargs) -> None: ...
+    execution_id_source: ExecutionIdSource
+    package_venue_execution_id: str
+    def __init__(self, placement_id: _Optional[str] = ..., order_id: _Optional[str] = ..., account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., venue_execution_id: _Optional[str] = ..., kind: _Optional[_Union[ExecutionKind, str]] = ..., source: _Optional[_Union[ExecutionSource, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., trade_time_ns: _Optional[int] = ..., trade_date: _Optional[str] = ..., finality: _Optional[_Union[Finality, _Mapping]] = ..., settlement_date: _Optional[str] = ..., computed_settlement_date: _Optional[str] = ..., settlement_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., fees: _Optional[_Iterable[_Union[Fee, _Mapping]]] = ..., supersedes: _Optional[str] = ..., venue_id: _Optional[str] = ..., uti: _Optional[str] = ..., prior_uti: _Optional[str] = ..., upi: _Optional[str] = ..., given_up_to: _Optional[str] = ..., trade_chain_reference: _Optional[str] = ..., settlement_counterparty: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ..., effective_date: _Optional[str] = ..., counterparty: _Optional[_Union[Party, _Mapping]] = ..., liquidity_indicator: _Optional[_Union[LiquidityIndicator, str]] = ..., uti_generated_by: _Optional[str] = ..., instrument_id: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., venue_order_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., cross_rate_source: _Optional[_Union[CrossRateSource, str]] = ..., multi_leg_reporting_type: _Optional[_Union[MultiLegReportingType, str]] = ..., package_execution_id: _Optional[str] = ..., price_basis: _Optional[_Union[PriceBasis, str]] = ..., trade_time_precision: _Optional[_Union[TimePrecision, str]] = ..., factor_used: _Optional[_Union[Decimal, _Mapping]] = ..., settlement_date_unknown: bool = ..., contra_party_type: _Optional[_Union[ContraPartyType, str]] = ..., parties: _Optional[_Iterable[_Union[Party, _Mapping]]] = ..., capacity: _Optional[_Union[Capacity, str]] = ..., no_remuneration: bool = ..., affiliate_back_to_back: bool = ..., special_price: bool = ..., weighted_average_price: bool = ..., primary_market: bool = ..., list_offering_price_takedown: bool = ..., traded_flat: bool = ..., stipulated: bool = ..., portfolio_trade: bool = ..., special_price_reason: _Optional[str] = ..., treasury_trade_modifier: _Optional[_Union[TreasuryTradeModifier, str]] = ..., execution_id_source: _Optional[_Union[ExecutionIdSource, str]] = ..., package_venue_execution_id: _Optional[str] = ..., **kwargs) -> None: ...
 
 class ReportPlacementRequest(_message.Message):
-    __slots__ = ("placement_id", "event", "venue_order_id", "routed_at_ns", "routed_precision", "rejection_reason", "rejection_as_reported", "unknown_reason", "status_as_reported", "restatement_reason", "quantity", "limit_price", "raw_record")
+    __slots__ = ("placement_id", "event", "venue_order_id", "routed_at_ns", "routed_precision", "rejection_reason", "rejection_as_reported", "unknown_reason", "status_as_reported", "restatement_reason", "quantity", "limit_price", "raw_record", "change_request_id", "venue_client_order_id", "idempotency_key")
     PLACEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_FIELD_NUMBER: _ClassVar[int]
     VENUE_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
@@ -8711,6 +8824,9 @@ class ReportPlacementRequest(_message.Message):
     QUANTITY_FIELD_NUMBER: _ClassVar[int]
     LIMIT_PRICE_FIELD_NUMBER: _ClassVar[int]
     RAW_RECORD_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    VENUE_CLIENT_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     placement_id: str
     event: PlacementEvent
     venue_order_id: str
@@ -8724,7 +8840,10 @@ class ReportPlacementRequest(_message.Message):
     quantity: Decimal
     limit_price: Money
     raw_record: RawRecordRef
-    def __init__(self, placement_id: _Optional[str] = ..., event: _Optional[_Union[PlacementEvent, str]] = ..., venue_order_id: _Optional[str] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., unknown_reason: _Optional[_Union[UnknownReason, str]] = ..., status_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., restatement_reason: _Optional[_Union[RestatementReason, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ...) -> None: ...
+    change_request_id: str
+    venue_client_order_id: str
+    idempotency_key: str
+    def __init__(self, placement_id: _Optional[str] = ..., event: _Optional[_Union[PlacementEvent, str]] = ..., venue_order_id: _Optional[str] = ..., routed_at_ns: _Optional[int] = ..., routed_precision: _Optional[_Union[TimePrecision, str]] = ..., rejection_reason: _Optional[_Union[RejectionReason, str]] = ..., rejection_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., unknown_reason: _Optional[_Union[UnknownReason, str]] = ..., status_as_reported: _Optional[_Union[AsReported, _Mapping]] = ..., restatement_reason: _Optional[_Union[RestatementReason, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., change_request_id: _Optional[str] = ..., venue_client_order_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class ReportChargeRequest(_message.Message):
     __slots__ = ("placement_id", "fee", "trade_date", "settlement_date", "raw_record", "idempotency_key")
@@ -8763,10 +8882,10 @@ class RecordLocateRequest(_message.Message):
     def __init__(self, account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., instrument_id: _Optional[str] = ..., quantity_requested: _Optional[_Union[Decimal, _Mapping]] = ..., answer: _Optional[_Union[LocateAnswer, _Mapping]] = ..., locate_record_id: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class ReportValueDateRollRequest(_message.Message):
-    __slots__ = ("account_id", "venue_account_code", "pair", "from_value_date", "to_value_date", "value_date_basis", "rolled_at_ns", "charge_ids", "raw_record", "idempotency_key")
+    __slots__ = ("account_id", "venue_account_code", "pair_instrument_ids", "from_value_date", "to_value_date", "value_date_basis", "rolled_at_ns", "charge_ids", "raw_record", "idempotency_key")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     VENUE_ACCOUNT_CODE_FIELD_NUMBER: _ClassVar[int]
-    PAIR_FIELD_NUMBER: _ClassVar[int]
+    PAIR_INSTRUMENT_IDS_FIELD_NUMBER: _ClassVar[int]
     FROM_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
     TO_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
     VALUE_DATE_BASIS_FIELD_NUMBER: _ClassVar[int]
@@ -8776,7 +8895,7 @@ class ReportValueDateRollRequest(_message.Message):
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     account_id: str
     venue_account_code: str
-    pair: _containers.RepeatedScalarFieldContainer[str]
+    pair_instrument_ids: _containers.RepeatedScalarFieldContainer[str]
     from_value_date: str
     to_value_date: str
     value_date_basis: DateBasis
@@ -8784,23 +8903,25 @@ class ReportValueDateRollRequest(_message.Message):
     charge_ids: _containers.RepeatedScalarFieldContainer[str]
     raw_record: RawRecordRef
     idempotency_key: str
-    def __init__(self, account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., pair: _Optional[_Iterable[str]] = ..., from_value_date: _Optional[str] = ..., to_value_date: _Optional[str] = ..., value_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., rolled_at_ns: _Optional[int] = ..., charge_ids: _Optional[_Iterable[str]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., pair_instrument_ids: _Optional[_Iterable[str]] = ..., from_value_date: _Optional[str] = ..., to_value_date: _Optional[str] = ..., value_date_basis: _Optional[_Union[DateBasis, _Mapping]] = ..., rolled_at_ns: _Optional[int] = ..., charge_ids: _Optional[_Iterable[str]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class ReportGiveUpRequest(_message.Message):
-    __slots__ = ("execution_id", "allocation_id", "answer", "prime_reference", "reason", "raw_record")
+    __slots__ = ("execution_id", "allocation_id", "answer", "prime_reference", "reason", "raw_record", "idempotency_key")
     EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     ALLOCATION_ID_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     PRIME_REFERENCE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     RAW_RECORD_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     execution_id: str
     allocation_id: str
     answer: GiveUpAnswer
     prime_reference: str
     reason: str
     raw_record: RawRecordRef
-    def __init__(self, execution_id: _Optional[str] = ..., allocation_id: _Optional[str] = ..., answer: _Optional[_Union[GiveUpAnswer, str]] = ..., prime_reference: _Optional[str] = ..., reason: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ...) -> None: ...
+    idempotency_key: str
+    def __init__(self, execution_id: _Optional[str] = ..., allocation_id: _Optional[str] = ..., answer: _Optional[_Union[GiveUpAnswer, str]] = ..., prime_reference: _Optional[str] = ..., reason: _Optional[str] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class Outcome(_message.Message):
     __slots__ = ("meta", "determination", "stage", "settlement_value", "settled_at_ns", "determination_as_reported", "challenge_ends_at_ns")
@@ -8974,7 +9095,7 @@ class InstrumentReplacedEvent(_message.Message):
     def __init__(self, replaced_instrument_id: _Optional[str] = ..., instrument: _Optional[_Union[InstrumentRecord, _Mapping]] = ..., replaced_at_ns: _Optional[int] = ..., cause: _Optional[_Union[ReplacementCause, str]] = ..., sequence: _Optional[int] = ...) -> None: ...
 
 class InstrumentRecord(_message.Message):
-    __slots__ = ("instrument_id", "identifiers", "asset_class", "currency", "exchange_mic", "description", "lifecycle_state", "version", "valid_from_ns", "record_time_ns", "sources", "offers", "instrument_type", "money_market_fund", "listing_venue_id", "binary_event_contract", "provisional", "template_id", "template_version", "missing_fields", "listed_option", "future", "bond", "mbs_pool", "tba", "cmo_tranche", "certificate_of_deposit")
+    __slots__ = ("instrument_id", "identifiers", "asset_class", "currency", "exchange_mic", "description", "lifecycle_state", "version", "valid_from_ns", "recorded_at_ns", "sources", "offers", "instrument_type", "money_market_fund", "listing_venue_id", "binary_event_contract", "provisional", "template_id", "template_version", "missing_fields", "listed_option", "future", "bond", "mbs_pool", "tba", "cmo_tranche", "certificate_of_deposit")
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
     ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
@@ -8984,7 +9105,7 @@ class InstrumentRecord(_message.Message):
     LIFECYCLE_STATE_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     VALID_FROM_NS_FIELD_NUMBER: _ClassVar[int]
-    RECORD_TIME_NS_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     SOURCES_FIELD_NUMBER: _ClassVar[int]
     OFFERS_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_TYPE_FIELD_NUMBER: _ClassVar[int]
@@ -9011,7 +9132,7 @@ class InstrumentRecord(_message.Message):
     lifecycle_state: InstrumentLifecycleState
     version: int
     valid_from_ns: int
-    record_time_ns: int
+    recorded_at_ns: int
     sources: _containers.RepeatedCompositeFieldContainer[InstrumentValueSource]
     offers: _containers.RepeatedCompositeFieldContainer[OfferedValue]
     instrument_type: InstrumentType
@@ -9029,7 +9150,7 @@ class InstrumentRecord(_message.Message):
     tba: Tba
     cmo_tranche: CmoTranche
     certificate_of_deposit: CertificateOfDeposit
-    def __init__(self, instrument_id: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., exchange_mic: _Optional[str] = ..., description: _Optional[str] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., record_time_ns: _Optional[int] = ..., sources: _Optional[_Iterable[_Union[InstrumentValueSource, _Mapping]]] = ..., offers: _Optional[_Iterable[_Union[OfferedValue, _Mapping]]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., listing_venue_id: _Optional[str] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., provisional: bool = ..., template_id: _Optional[str] = ..., template_version: _Optional[str] = ..., missing_fields: _Optional[_Iterable[str]] = ..., listed_option: _Optional[_Union[ListedOption, _Mapping]] = ..., future: _Optional[_Union[FutureContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., mbs_pool: _Optional[_Union[MbsPool, _Mapping]] = ..., tba: _Optional[_Union[Tba, _Mapping]] = ..., cmo_tranche: _Optional[_Union[CmoTranche, _Mapping]] = ..., certificate_of_deposit: _Optional[_Union[CertificateOfDeposit, _Mapping]] = ...) -> None: ...
+    def __init__(self, instrument_id: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., exchange_mic: _Optional[str] = ..., description: _Optional[str] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., sources: _Optional[_Iterable[_Union[InstrumentValueSource, _Mapping]]] = ..., offers: _Optional[_Iterable[_Union[OfferedValue, _Mapping]]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., listing_venue_id: _Optional[str] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., provisional: bool = ..., template_id: _Optional[str] = ..., template_version: _Optional[str] = ..., missing_fields: _Optional[_Iterable[str]] = ..., listed_option: _Optional[_Union[ListedOption, _Mapping]] = ..., future: _Optional[_Union[FutureContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., mbs_pool: _Optional[_Union[MbsPool, _Mapping]] = ..., tba: _Optional[_Union[Tba, _Mapping]] = ..., cmo_tranche: _Optional[_Union[CmoTranche, _Mapping]] = ..., certificate_of_deposit: _Optional[_Union[CertificateOfDeposit, _Mapping]] = ...) -> None: ...
 
 class InstrumentValueSource(_message.Message):
     __slots__ = ("field", "identifier", "source", "person", "instance_id", "recorded_at_ns", "note", "acting_through_delegation", "client_name", "prepared_call_id")
@@ -9124,7 +9245,7 @@ class EventContractBound(_message.Message):
     def __init__(self, value: _Optional[_Union[Decimal, _Mapping]] = ..., inclusive: bool = ...) -> None: ...
 
 class Bond(_message.Message):
-    __slots__ = ("security_type", "issuer_company_id", "issuer_type", "guarantor_company_id", "governing_law", "country_of_issue", "state_or_province_of_issue", "issue_date", "dated_date", "first_coupon_date", "maturity_date", "coupon_rate", "coupon_type", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "end_of_month", "record_date_rule", "record_date_days", "minimum_denomination", "denomination_increment", "original_issue_amount", "seniority", "rule_144a", "reg_s", "floating", "inflation_index_instrument_id", "base_index_level", "coupon_steps", "calls", "puts", "sinking_funds", "municipal", "stripped_from")
+    __slots__ = ("security_type", "issuer_company_id", "issuer_type", "guarantor_company_id", "governing_law", "country_of_issue", "state_or_province_of_issue", "issue_date", "dated_date", "first_coupon_date", "maturity_date", "coupon_rate", "coupon_type", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "end_of_month", "record_date_rule", "record_date_days", "minimum_denomination", "denomination_increment", "original_issue_amount", "seniority", "rule_144a", "reg_s", "floating", "inflation_index_instrument_id", "base_index_level", "coupon_steps", "calls", "puts", "sinking_funds", "municipal", "stripped_from_instrument_id")
     SECURITY_TYPE_FIELD_NUMBER: _ClassVar[int]
     ISSUER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
     ISSUER_TYPE_FIELD_NUMBER: _ClassVar[int]
@@ -9159,7 +9280,7 @@ class Bond(_message.Message):
     PUTS_FIELD_NUMBER: _ClassVar[int]
     SINKING_FUNDS_FIELD_NUMBER: _ClassVar[int]
     MUNICIPAL_FIELD_NUMBER: _ClassVar[int]
-    STRIPPED_FROM_FIELD_NUMBER: _ClassVar[int]
+    STRIPPED_FROM_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     security_type: DebtSecurityType
     issuer_company_id: str
     issuer_type: IssuerType
@@ -9194,8 +9315,8 @@ class Bond(_message.Message):
     puts: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
     sinking_funds: _containers.RepeatedCompositeFieldContainer[SinkingFundPayment]
     municipal: MunicipalTerms
-    stripped_from: str
-    def __init__(self, security_type: _Optional[_Union[DebtSecurityType, str]] = ..., issuer_company_id: _Optional[str] = ..., issuer_type: _Optional[_Union[IssuerType, str]] = ..., guarantor_company_id: _Optional[str] = ..., governing_law: _Optional[str] = ..., country_of_issue: _Optional[str] = ..., state_or_province_of_issue: _Optional[str] = ..., issue_date: _Optional[str] = ..., dated_date: _Optional[str] = ..., first_coupon_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_type: _Optional[_Union[CouponType, str]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., end_of_month: bool = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., denomination_increment: _Optional[_Union[Decimal, _Mapping]] = ..., original_issue_amount: _Optional[_Union[Decimal, _Mapping]] = ..., seniority: _Optional[_Union[Seniority, str]] = ..., rule_144a: bool = ..., reg_s: bool = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., inflation_index_instrument_id: _Optional[str] = ..., base_index_level: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_steps: _Optional[_Iterable[_Union[CouponStep, _Mapping]]] = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., puts: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., sinking_funds: _Optional[_Iterable[_Union[SinkingFundPayment, _Mapping]]] = ..., municipal: _Optional[_Union[MunicipalTerms, _Mapping]] = ..., stripped_from: _Optional[str] = ...) -> None: ...
+    stripped_from_instrument_id: str
+    def __init__(self, security_type: _Optional[_Union[DebtSecurityType, str]] = ..., issuer_company_id: _Optional[str] = ..., issuer_type: _Optional[_Union[IssuerType, str]] = ..., guarantor_company_id: _Optional[str] = ..., governing_law: _Optional[str] = ..., country_of_issue: _Optional[str] = ..., state_or_province_of_issue: _Optional[str] = ..., issue_date: _Optional[str] = ..., dated_date: _Optional[str] = ..., first_coupon_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_type: _Optional[_Union[CouponType, str]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., end_of_month: bool = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., denomination_increment: _Optional[_Union[Decimal, _Mapping]] = ..., original_issue_amount: _Optional[_Union[Decimal, _Mapping]] = ..., seniority: _Optional[_Union[Seniority, str]] = ..., rule_144a: bool = ..., reg_s: bool = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., inflation_index_instrument_id: _Optional[str] = ..., base_index_level: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_steps: _Optional[_Iterable[_Union[CouponStep, _Mapping]]] = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., puts: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., sinking_funds: _Optional[_Iterable[_Union[SinkingFundPayment, _Mapping]]] = ..., municipal: _Optional[_Union[MunicipalTerms, _Mapping]] = ..., stripped_from_instrument_id: _Optional[str] = ...) -> None: ...
 
 class FloatingRateTerms(_message.Message):
     __slots__ = ("index_instrument_id", "spread_bps", "multiplier", "cap_rate", "floor_rate", "reset_frequency", "lookback_days", "in_arrears")
@@ -9854,6 +9975,14 @@ class TradingInstructionTarget(_message.Message):
     user_group_id: str
     def __init__(self, all_accounts: bool = ..., account_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., subject: _Optional[str] = ..., service_account_id: _Optional[str] = ..., user_group_id: _Optional[str] = ...) -> None: ...
 
+class RestorePause(_message.Message):
+    __slots__ = ("restore_id", "marked_by")
+    RESTORE_ID_FIELD_NUMBER: _ClassVar[int]
+    MARKED_BY_FIELD_NUMBER: _ClassVar[int]
+    restore_id: str
+    marked_by: JournalRef
+    def __init__(self, restore_id: _Optional[str] = ..., marked_by: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
+
 class VenueAccountMapping(_message.Message):
     __slots__ = ("connectivity_instance_id", "venue_account_code", "account_id")
     CONNECTIVITY_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -9863,26 +9992,6 @@ class VenueAccountMapping(_message.Message):
     venue_account_code: str
     account_id: str
     def __init__(self, connectivity_instance_id: _Optional[str] = ..., venue_account_code: _Optional[str] = ..., account_id: _Optional[str] = ...) -> None: ...
-
-class AccountRecord(_message.Message):
-    __slots__ = ("account_id", "name", "state", "created_at_ns", "custodian", "account_type", "owner", "note")
-    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    STATE_FIELD_NUMBER: _ClassVar[int]
-    CREATED_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    CUSTODIAN_FIELD_NUMBER: _ClassVar[int]
-    ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
-    OWNER_FIELD_NUMBER: _ClassVar[int]
-    NOTE_FIELD_NUMBER: _ClassVar[int]
-    account_id: str
-    name: str
-    state: AccountState
-    created_at_ns: int
-    custodian: str
-    account_type: str
-    owner: str
-    note: str
-    def __init__(self, account_id: _Optional[str] = ..., name: _Optional[str] = ..., state: _Optional[_Union[AccountState, str]] = ..., created_at_ns: _Optional[int] = ..., custodian: _Optional[str] = ..., account_type: _Optional[str] = ..., owner: _Optional[str] = ..., note: _Optional[str] = ...) -> None: ...
 
 class CalendarDay(_message.Message):
     __slots__ = ("date", "kind", "name", "source")
@@ -10077,20 +10186,20 @@ class EventGroupInput(_message.Message):
     def __init__(self, event_group_id: _Optional[str] = ..., version: _Optional[int] = ...) -> None: ...
 
 class InputPrice(_message.Message):
-    __slots__ = ("instrument_id", "price", "dataset", "row_key", "version", "source_ns")
+    __slots__ = ("instrument_id", "price", "dataset", "row_key", "version", "source_time_ns")
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     PRICE_FIELD_NUMBER: _ClassVar[int]
     DATASET_FIELD_NUMBER: _ClassVar[int]
     ROW_KEY_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
-    SOURCE_NS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_TIME_NS_FIELD_NUMBER: _ClassVar[int]
     instrument_id: str
     price: Money
     dataset: str
     row_key: str
     version: int
-    source_ns: int
-    def __init__(self, instrument_id: _Optional[str] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., dataset: _Optional[str] = ..., row_key: _Optional[str] = ..., version: _Optional[int] = ..., source_ns: _Optional[int] = ...) -> None: ...
+    source_time_ns: int
+    def __init__(self, instrument_id: _Optional[str] = ..., price: _Optional[_Union[Money, _Mapping]] = ..., dataset: _Optional[str] = ..., row_key: _Optional[str] = ..., version: _Optional[int] = ..., source_time_ns: _Optional[int] = ...) -> None: ...
 
 class ConversionLeg(_message.Message):
     __slots__ = ("from_instrument_id", "to_instrument_id", "rate", "derivation", "via_instrument_id", "dataset")
@@ -10237,22 +10346,22 @@ class OpeningLot(_message.Message):
     def __init__(self, quantity: _Optional[_Union[Decimal, _Mapping]] = ..., terms: _Optional[_Union[LotTerms, _Mapping]] = ...) -> None: ...
 
 class QualityAssessment(_message.Message):
-    __slots__ = ("dataset", "row_key", "version", "state", "reasons", "assessed_by_instance", "data_type")
+    __slots__ = ("dataset", "row_key", "version", "state", "reasons", "assessed_by_instance_id", "data_type")
     DATASET_FIELD_NUMBER: _ClassVar[int]
     ROW_KEY_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     REASONS_FIELD_NUMBER: _ClassVar[int]
-    ASSESSED_BY_INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    ASSESSED_BY_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     DATA_TYPE_FIELD_NUMBER: _ClassVar[int]
     dataset: str
     row_key: str
     version: int
     state: QualityState
     reasons: _containers.RepeatedScalarFieldContainer[QualityReason]
-    assessed_by_instance: str
+    assessed_by_instance_id: str
     data_type: str
-    def __init__(self, dataset: _Optional[str] = ..., row_key: _Optional[str] = ..., version: _Optional[int] = ..., state: _Optional[_Union[QualityState, str]] = ..., reasons: _Optional[_Iterable[_Union[QualityReason, str]]] = ..., assessed_by_instance: _Optional[str] = ..., data_type: _Optional[str] = ...) -> None: ...
+    def __init__(self, dataset: _Optional[str] = ..., row_key: _Optional[str] = ..., version: _Optional[int] = ..., state: _Optional[_Union[QualityState, str]] = ..., reasons: _Optional[_Iterable[_Union[QualityReason, str]]] = ..., assessed_by_instance_id: _Optional[str] = ..., data_type: _Optional[str] = ...) -> None: ...
 
 class SleeveCross(_message.Message):
     __slots__ = ("sleeve_cross_id", "account_id", "instrument_id", "giving_sleeve", "receiving_sleeve", "quantity", "cross_price", "price_source", "order_ids", "reason")
@@ -10291,18 +10400,16 @@ class EventGroupMemberBound(_message.Message):
     def __init__(self, instrument_id: _Optional[str] = ..., floor: _Optional[_Union[EventContractBound, _Mapping]] = ..., cap: _Optional[_Union[EventContractBound, _Mapping]] = ..., bound_unit: _Optional[str] = ...) -> None: ...
 
 class ExternalAccount(_message.Message):
-    __slots__ = ("external_account_id", "name", "venue_account_type", "account_kind", "account_kind_as_reported")
+    __slots__ = ("external_account_id", "name", "account_kind", "account_kind_as_reported")
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
-    VENUE_ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_KIND_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_KIND_AS_REPORTED_FIELD_NUMBER: _ClassVar[int]
     external_account_id: str
     name: str
-    venue_account_type: str
     account_kind: AccountKind
     account_kind_as_reported: AsReported
-    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., venue_account_type: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
+    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
 
 class LatencySnapshot(_message.Message):
     __slots__ = ("interval_start_ns", "interval_ns", "session", "dataset", "hop", "metric", "histogram", "counters", "clock_skew_ns", "alive_at_ns", "ceilings", "instance_id")
@@ -10481,7 +10588,7 @@ class FormerName(_message.Message):
     def __init__(self, name: _Optional[str] = ..., valid_from: _Optional[str] = ..., valid_until: _Optional[str] = ...) -> None: ...
 
 class VenueRecord(_message.Message):
-    __slots__ = ("venue_id", "name", "country_code", "kind", "identifiers", "operating_venue_id", "time_zone", "version", "valid_from_ns", "record_time_ns", "lifecycle_state")
+    __slots__ = ("venue_id", "name", "country_code", "kind", "identifiers", "operating_venue_id", "time_zone", "version", "valid_from_ns", "recorded_at_ns", "lifecycle_state")
     VENUE_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     COUNTRY_CODE_FIELD_NUMBER: _ClassVar[int]
@@ -10491,7 +10598,7 @@ class VenueRecord(_message.Message):
     TIME_ZONE_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     VALID_FROM_NS_FIELD_NUMBER: _ClassVar[int]
-    RECORD_TIME_NS_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
     LIFECYCLE_STATE_FIELD_NUMBER: _ClassVar[int]
     venue_id: str
     name: str
@@ -10502,18 +10609,18 @@ class VenueRecord(_message.Message):
     time_zone: str
     version: int
     valid_from_ns: int
-    record_time_ns: int
+    recorded_at_ns: int
     lifecycle_state: InstrumentLifecycleState
-    def __init__(self, venue_id: _Optional[str] = ..., name: _Optional[str] = ..., country_code: _Optional[str] = ..., kind: _Optional[_Union[VenueKind, str]] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., operating_venue_id: _Optional[str] = ..., time_zone: _Optional[str] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., record_time_ns: _Optional[int] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ...) -> None: ...
+    def __init__(self, venue_id: _Optional[str] = ..., name: _Optional[str] = ..., country_code: _Optional[str] = ..., kind: _Optional[_Union[VenueKind, str]] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., operating_venue_id: _Optional[str] = ..., time_zone: _Optional[str] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ...) -> None: ...
 
 class Job(_message.Message):
-    __slots__ = ("account_ids", "inputs", "measures", "what_if", "business_date", "reporting_currency", "chains", "scenario_set", "scenario_ref", "standing")
+    __slots__ = ("account_ids", "inputs", "measures", "what_if", "business_date", "reporting_currency_instrument_id", "chains", "scenario_set", "scenario_ref", "standing")
     ACCOUNT_IDS_FIELD_NUMBER: _ClassVar[int]
     INPUTS_FIELD_NUMBER: _ClassVar[int]
     MEASURES_FIELD_NUMBER: _ClassVar[int]
     WHAT_IF_FIELD_NUMBER: _ClassVar[int]
     BUSINESS_DATE_FIELD_NUMBER: _ClassVar[int]
-    REPORTING_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    REPORTING_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     CHAINS_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_SET_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_REF_FIELD_NUMBER: _ClassVar[int]
@@ -10523,12 +10630,12 @@ class Job(_message.Message):
     measures: _containers.RepeatedCompositeFieldContainer[MeasureRef]
     what_if: WhatIf
     business_date: str
-    reporting_currency: str
+    reporting_currency_instrument_id: str
     chains: _containers.RepeatedCompositeFieldContainer[ChainRef]
     scenario_set: ScenarioSet
     scenario_ref: ScenarioRef
     standing: bool
-    def __init__(self, account_ids: _Optional[_Iterable[str]] = ..., inputs: _Optional[_Union[InputRefs, _Mapping]] = ..., measures: _Optional[_Iterable[_Union[MeasureRef, _Mapping]]] = ..., what_if: _Optional[_Union[WhatIf, _Mapping]] = ..., business_date: _Optional[str] = ..., reporting_currency: _Optional[str] = ..., chains: _Optional[_Iterable[_Union[ChainRef, _Mapping]]] = ..., scenario_set: _Optional[_Union[ScenarioSet, _Mapping]] = ..., scenario_ref: _Optional[_Union[ScenarioRef, _Mapping]] = ..., standing: bool = ...) -> None: ...
+    def __init__(self, account_ids: _Optional[_Iterable[str]] = ..., inputs: _Optional[_Union[InputRefs, _Mapping]] = ..., measures: _Optional[_Iterable[_Union[MeasureRef, _Mapping]]] = ..., what_if: _Optional[_Union[WhatIf, _Mapping]] = ..., business_date: _Optional[str] = ..., reporting_currency_instrument_id: _Optional[str] = ..., chains: _Optional[_Iterable[_Union[ChainRef, _Mapping]]] = ..., scenario_set: _Optional[_Union[ScenarioSet, _Mapping]] = ..., scenario_ref: _Optional[_Union[ScenarioRef, _Mapping]] = ..., standing: bool = ...) -> None: ...
 
 class InputRefs(_message.Message):
     __slots__ = ("book_at", "lake_as_of_ns", "sources")
@@ -10598,7 +10705,7 @@ class JobAnswer(_message.Message):
     values: _containers.RepeatedCompositeFieldContainer[DerivedSeries]
     def __init__(self, job_id: _Optional[str] = ..., figures: _Optional[_Iterable[_Union[Figure, _Mapping]]] = ..., not_evaluated: _Optional[_Iterable[_Union[NotEvaluated, _Mapping]]] = ..., provenance: _Optional[_Union[AnswerProvenance, _Mapping]] = ..., next_cursor: _Optional[str] = ..., values: _Optional[_Iterable[_Union[DerivedSeries, _Mapping]]] = ...) -> None: ...
 
-class CustodialPositionUpdatedEvent(_message.Message):
+class CustodialPositionChangedEvent(_message.Message):
     __slots__ = ("position", "statement_id", "previous_quantity", "journal", "cause")
     POSITION_FIELD_NUMBER: _ClassVar[int]
     STATEMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -10740,7 +10847,7 @@ class QuotesRecordedEvent(_message.Message):
     quote: Quote
     def __init__(self, quote: _Optional[_Union[Quote, _Mapping]] = ...) -> None: ...
 
-class OrderUpdatedEvent(_message.Message):
+class OrderChangedEvent(_message.Message):
     __slots__ = ("order", "changed", "entry", "journal", "cause")
     ORDER_FIELD_NUMBER: _ClassVar[int]
     CHANGED_FIELD_NUMBER: _ClassVar[int]
@@ -10754,7 +10861,7 @@ class OrderUpdatedEvent(_message.Message):
     cause: ChangeCause
     def __init__(self, order: _Optional[_Union[Order, _Mapping]] = ..., changed: _Optional[_Iterable[str]] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., cause: _Optional[_Union[ChangeCause, _Mapping]] = ...) -> None: ...
 
-class PlacementUpdatedEvent(_message.Message):
+class PlacementChangedEvent(_message.Message):
     __slots__ = ("placement", "changed", "entry", "journal", "cause")
     PLACEMENT_FIELD_NUMBER: _ClassVar[int]
     CHANGED_FIELD_NUMBER: _ClassVar[int]
@@ -10802,7 +10909,7 @@ class TradingInstructionChangedEvent(_message.Message):
     cause: ChangeCause
     def __init__(self, instruction: _Optional[_Union[TradingInstruction, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., cause: _Optional[_Union[ChangeCause, _Mapping]] = ...) -> None: ...
 
-class LocateUpdatedEvent(_message.Message):
+class LocateChangedEvent(_message.Message):
     __slots__ = ("locate", "entry", "journal", "cause")
     LOCATE_FIELD_NUMBER: _ClassVar[int]
     ENTRY_FIELD_NUMBER: _ClassVar[int]
@@ -10828,7 +10935,7 @@ class OutcomesRecordedEvent(_message.Message):
     outcome: Outcome
     def __init__(self, outcome: _Optional[_Union[Outcome, _Mapping]] = ...) -> None: ...
 
-class BookingUpdatedEvent(_message.Message):
+class BookingChangedEvent(_message.Message):
     __slots__ = ("booking", "entry", "journal", "cause")
     BOOKING_FIELD_NUMBER: _ClassVar[int]
     ENTRY_FIELD_NUMBER: _ClassVar[int]
@@ -10902,7 +11009,7 @@ class FactorsRecordedEvent(_message.Message):
     factor: Factor
     def __init__(self, factor: _Optional[_Union[Factor, _Mapping]] = ...) -> None: ...
 
-class DerivedSeriesUpdatedEvent(_message.Message):
+class DerivedSeriesChangedEvent(_message.Message):
     __slots__ = ("job_id", "client_instance_id", "values", "figures", "not_evaluated", "sequence")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     CLIENT_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]

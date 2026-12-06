@@ -69,8 +69,8 @@ def client(**caller: Any) -> tuple[PageClient, Recorder]:
         pages, Source, what="This plugin brings brokerage accounts in", role=lambda: held
     )
     recorder.answer(
-        "ReadAccountsForLinking",
-        lambda _: ops.ReadAccountsForLinkingResult(
+        "ListAccounts",
+        lambda _: ops.ListAccountsResult(
             accounts=[ops.AccountRecord(account_id=ACCOUNT, name="Growth")]
         ),
     )

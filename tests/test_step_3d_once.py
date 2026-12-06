@@ -1003,7 +1003,7 @@ def _paged(rig: Any, after: Any = lambda: True) -> None:
         whole = rig._listed(params)
         if not after() or params.cursor == "2":
             return whole
-        return ops.ListOrdersResult(orders=others, next_cursor="2", as_of=whole.as_of)
+        return ops.ListOrdersResult(orders=others, next_cursor="2", watermark=whole.watermark)
 
     rig.recorder.answer("ListOrders", listed)
 

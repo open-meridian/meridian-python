@@ -1,0 +1,215 @@
+# open-meridian 0.37.2 to 0.38.0: contract 31's names (ruling 601: a break
+# `meridian plugin migrate` rewrites, every first-party plugin moved in the
+# same contract revision).
+from = "0.37.2"
+to = "0.38.0"
+summary = """
+Contract 31's names. The six events a record's change sends are named for
+the change: OrderChangedEvent, PlacementChangedEvent, BookingChangedEvent,
+LocateChangedEvent, CustodialPositionChangedEvent and
+DerivedSeriesChangedEvent, their rows OrderChanged and the rest, their
+Delivery arms order_changed and the rest, and the role classes' handlers
+on_order_changed and the rest. ReadAccountsForLinking and
+ReadAccountsForPlacement are one row, ListAccounts (the typed op
+list_accounts, ListAccountsParams and ListAccountsResult). A field naming
+another record by its ID says so: dealt_currency_instrument_id,
+quote_currency_instrument_id, reporting_currency_instrument_id,
+pair_instrument_ids, destination_venue_id, stripped_from_instrument_id and
+named_datasets; Alert's due_by_ns and EntryMeta's published_at_ns; and
+meridian.bounds' counts follow them. The rows ReadMoves, ListUsageReports,
+SetReportsUsage and WithdrawPermission are ListMoves,
+ListInstrumentUsageReports, SetReportsInstrumentUsage and RevokePermission.
+Contract 31 removes three request fields deprecated since contract v11:
+an ExternalAccount's venue_account_type, and a holding's or a statement's
+currency_assumed and a holding's also_counted_in_cash. A keyword spelling one
+is dropped, and named for a person where it said something. A leg's fill
+names its package's fill by package_venue_execution_id: the book sets a
+leg's package_execution_id itself, and refuses a request carrying one.
+Breaking: a plugin spelling an old name fails to import, is refused, or is
+never called.
+"""
+breaking = true
+rewrite = "rewrite.py"
+
+[[rewrites]]
+rule = "changed-event-classes"
+what = """the six events a record's change sends, wherever a name spells one -- an \
+import, `ops.OrderUpdatedEvent(...)`, an annotation: OrderUpdatedEvent, \
+PlacementUpdatedEvent, BookingUpdatedEvent, LocateUpdatedEvent, \
+CustodialPositionUpdatedEvent and DerivedSeriesUpdatedEvent become OrderChangedEvent \
+and the rest; a string or a comment naming one is left as it is"""
+
+[[rewrites]]
+rule = "bounds-counts"
+what = """meridian.bounds' counts that follow a renamed field, wherever a name spells \
+one: DERIVED_SERIES_UPDATED_EVENT_VALUES_COUNT, _FIGURES_COUNT and \
+_NOT_EVALUATED_COUNT become DERIVED_SERIES_CHANGED_EVENT_...; \
+REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_COUNT, SPOT_DATE_INPUTS_PAIR_COUNT, \
+TENOR_DATE_INPUTS_PAIR_COUNT and SPOT_DATE_RULE_PAIR_COUNT become \
+..._PAIR_INSTRUMENT_IDS_COUNT; SOURCE_CHOICE_NAMED_COUNT becomes \
+SOURCE_CHOICE_NAMED_DATASETS_COUNT"""
+
+[[rewrites]]
+rule = "changed-rows"
+what = """a row a record's change is heard by, as a string whose whole value is its \
+name -- in a row list, a subscription, a delivery's name, a dict's key: \
+"OrderUpdated", "PlacementUpdated", "BookingUpdated", "LocateUpdated", \
+"CustodialPositionUpdated" and "DerivedSeriesUpdated" become "OrderChanged" and the \
+rest; a string only holding one ("an OrderUpdated row", an f-string, a docstring, a \
+part of a joined string) is left"""
+
+[[rewrites]]
+rule = "n2-rows"
+what = """the four rows renamed with their messages, as a string whose whole value is \
+the name: "ReadMoves", "ListUsageReports", "SetReportsUsage" and "WithdrawPermission" \
+become "ListMoves", "ListInstrumentUsageReports", "SetReportsInstrumentUsage" and \
+"RevokePermission""""
+
+[[rewrites]]
+rule = "delivery-arms"
+what = """a Delivery's arm, renamed with its event: `.order_updated`, \
+`.placement_updated`, `.booking_updated`, `.locate_updated`, \
+`.custodial_position_updated` and `.derived_series_updated` become `.order_changed` \
+and the rest as an attribute and as a keyword of the SDK's `Delivery(...)`, and as a \
+string only where the wire's oneof is meant: HasField's or ClearField's argument, \
+or compared with (==, !=, in) or matched on a `WhichOneof(...)`"""
+
+[[rewrites]]
+rule = "changed-handlers"
+what = """a role class's handler, following its arm: a method defined in a class as \
+`on_order_updated`, `on_placement_updated`, `on_booking_updated`, \
+`on_locate_updated`, `on_custodial_position_updated` or \
+`on_derived_series_updated`, and an attribute so named (`super().on_order_updated`, \
+`trader.on_placement_updated`), become `on_order_changed` and the rest; a function \
+of the name outside a class is left"""
+
+[[rewrites]]
+rule = "list-accounts-rows"
+what = """the account reads, one row in contract 31 (N5): a string whose whole value is \
+"ReadAccountsForLinking" or "ReadAccountsForPlacement" becomes "ListAccounts"; a list, \
+tuple or set the rewrite leaves naming it twice keeps the first"""
+
+[[rewrites]]
+rule = "list-accounts-op"
+what = """the custody role's typed op: a method defined in a class as \
+`read_accounts_for_linking` (a test's stand-in) and an attribute so named \
+(`book.read_accounts_for_linking(...)`) become `list_accounts`"""
+
+[[rewrites]]
+rule = "list-accounts-classes"
+what = """the op's value classes, wherever a name spells one: \
+ReadAccountsForLinkingParams and ReadAccountsForLinkingResult become \
+ListAccountsParams and ListAccountsResult"""
+
+[[rewrites]]
+rule = "field-keywords"
+what = """a field that names another record by its ID, as a keyword of the SDK's own \
+class -- `Order`, `ProposeOrderParams` (dealt_currency, quote_currency), `Job` \
+(reporting_currency), `ReportValueDateRollParams`, `SpotDateInputs`, \
+`TenorDateInputs` (pair), `Placement`, `CreatePlacementParams` (destination), `Bond` \
+(stripped_from), `SourceChoice` (named), `Alert` (due_by) and `EntryMeta` \
+(event_time_ns), each imported from a meridian module or reached through one -- and \
+of the typed ops `.propose_order(...)`, `.create_placement(...)` and \
+`.report_value_date_roll(...)` on any receiver: they become \
+dealt_currency_instrument_id, quote_currency_instrument_id, \
+reporting_currency_instrument_id, pair_instrument_ids, destination_venue_id, \
+stripped_from_instrument_id, named_datasets, due_by_ns and published_at_ns; a keyword \
+of a class or function of the plugin's own, or of `analytics.job(...)`, is left"""
+
+[[rewrites]]
+rule = "field-has-field"
+what = """HasField's or ClearField's argument naming one of those fields no other \
+message spells: "dealt_currency", "quote_currency", "reporting_currency", \
+"stripped_from", "due_by" and "event_time_ns" become the new names; "pair", "named" \
+and "destination" are left (`field-key`)"""
+
+[[rewrites]]
+rule = "venue-account-type-removed"
+what = """an ExternalAccount's `venue_account_type=`, which contract 31 removes \
+(deprecated since contract v11; a sidecar of 31 reads none), as a keyword of the SDK's \
+`ExternalAccount` or the wire's: the argument goes"""
+
+[[rewrites]]
+rule = "currency-assumed-removed"
+what = """a holding's or a statement's `currency_assumed=`, which contract 31 removes \
+(deprecated since contract v11; a sidecar of 31 reads none), as a keyword of the typed \
+ops `.record_holding(...)` and `.record_holdings_statement(...)` on any receiver, or of \
+their Params: the argument goes; a method of the plugin's own \
+of the name taking it keeps it"""
+
+[[rewrites]]
+rule = "counted-in-cash-removed"
+what = """a holding's `also_counted_in_cash=`, which contract 31 removes (deprecated \
+since contract v11; a sidecar of 31 reads none), as a keyword of the typed op \
+`.record_holding(...)` on any receiver, or of its Params: the argument goes; a \
+method of the plugin's own of the name taking it keeps it"""
+
+[[rewrites]]
+rule = "leg-package-fill"
+what = """a leg's `package_execution_id=` as a keyword of the typed op \
+`.report_execution(...)` on any receiver, which a book of contract 31 refuses: it \
+becomes `package_venue_execution_id=`, the venue's ID for the package's fill; a method \
+of the plugin's own of the name taking it keeps it, and a recorded Execution's \
+`package_execution_id`, the book's own, is read as before"""
+
+[[by_hand]]
+rule = "removed-field-said"
+what = """a removed field's keyword the rewrite dropped that said something -- \
+`currency_assumed=` or `also_counted_in_cash=` given anything but False, or \
+`venue_account_type=` anything but empty: a sidecar of contract 31 reads none of them"""
+instead = """say it as contract v11 does (0.16.0's account-kind, counted-once and \
+currency-provenance): the venue's type converted to account_kind= (or \
+account_kind_as_reported=meridian.edge.as_reported(...)); the cash of the currency \
+sent net of a holding the custodian also counts as cash, \
+provenance=[meridian.edge.derived("quantity", <your rule>)]; an assumed currency \
+sent with provenance=[meridian.edge.derived("market_value.currency_code", <your \
+rule>)]"""
+
+[[by_hand]]
+rule = "core-images"
+what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
+(`RUNTIME_IMAGE ?=`, `HARNESS_IMAGE ?=`) to a core below contract 31, or names no \
+contract for it: the migration runs with no network and cannot read a core's digest"""
+instead = """pin both to one core of contract 31 by digest -- \
+`ghcr.io/open-meridian/meridian-runtime:<core>@sha256:<digest>` and \
+`meridian-harness:<core>@sha256:<digest>`, the digests `docker buildx imagetools \
+inspect` names -- and say the core and its contract in the comment above them \
+(`# Core <sha>, contract v31, ...`)"""
+
+[[by_hand]]
+rule = "arm-key"
+what = """a string whose whole value is a Delivery's old arm ("order_updated" and the \
+five others) anywhere but HasField, ClearField or a WhichOneof's comparison: it may \
+be the arm, or a key of the plugin's own or a vendor's, which the migration cannot \
+tell apart and never rewrites"""
+instead = """where it names the wire's arm, write the new one ("order_changed" and the \
+rest); where it is the plugin's own key or a vendor's, keep it"""
+
+
+[[by_hand]]
+rule = "field-read"
+what = """an attribute named as one of those fields' old names (`.dealt_currency`, \
+`.quote_currency`, `.reporting_currency`, `.pair`, `.destination`, \
+`.stripped_from`, `.named`, `.due_by`, `.event_time_ns`), read or set: it may be the \
+wire's field or a field of the plugin's own record, whose stored rows use the name, \
+which the migration cannot tell apart and never rewrites"""
+instead = """where it reads the SDK's message or value class, write the new name \
+(`.dealt_currency_instrument_id` and the rest); where it is the plugin's own \
+record's field, keep it"""
+
+[[by_hand]]
+rule = "field-key"
+what = """a string whose whole value is one of those fields' old names ("pair", \
+"dealt_currency" and the rest): it may be a proto JSON key or a HasField argument, \
+or the plugin's own or a vendor's key, which the migration cannot tell apart and never \
+rewrites"""
+instead = """where it names the wire's field, write the new name; where it is the \
+plugin's own key or a vendor's, keep it"""
+
+[[by_hand]]
+rule = "field-own-op"
+what = """a call of `.propose_order`, `.create_placement`, `.report_value_date_roll` or \
+`.report_execution` keeping an old keyword because the plugin defines a method of that name taking it: \
+the migration cannot tell which the call reaches"""
+instead = """where the call reaches the SDK's typed op, write the new keyword; where it \
+reaches the plugin's own method, keep it, or rename both"""

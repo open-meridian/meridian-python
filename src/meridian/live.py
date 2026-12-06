@@ -193,7 +193,7 @@ class LiveValue:
             at = confirmed_ns(row, liveness)
             confirmed.append(at)
             recorded = max(recorded, int(getattr(meta, "recorded_at_ns", 0) or 0))
-            ref = _dataset(listed, str(getattr(source, "instance", "") or ""), name)
+            ref = _dataset(listed, str(getattr(source, "instance_id", "") or ""), name)
             ceilings = [c for c in (stale_after_ns, ref.stale_after_ns if ref else 0) if c > 0]
             if ceilings and at:
                 delay = int(ref.declared_delay_ns) if ref is not None else 0
@@ -248,10 +248,10 @@ def _dataset(
     """A row's dataset in the lake's listing: by its instance and name, the
     name as `<instance>:<dataset>`, else by name alone."""
     for ref in listed:
-        if ref.dataset == name and (not instance or ref.instance == instance):
+        if ref.dataset == name and (not instance or ref.instance_id == instance):
             return ref
     for ref in listed:
-        if ref.instance and f"{ref.instance}:{ref.dataset}" == name:
+        if ref.instance_id and f"{ref.instance_id}:{ref.dataset}" == name:
             return ref
     for ref in listed:
         if ref.dataset == name:

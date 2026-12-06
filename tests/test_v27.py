@@ -188,7 +188,10 @@ def test_a_job_is_over_one_account_or_more_as_the_component_refuses() -> None:
         reporting_currency=EUR,
     )
     sent = ops.RunJobParams(job=meridian.operations._job(job, "job"))
-    assert (sent.job.business_date, sent.job.reporting_currency) == ("2026-10-20", EUR)
+    assert (sent.job.business_date, sent.job.reporting_currency_instrument_id) == (
+        "2026-10-20",
+        EUR,
+    )
 
 
 # ── The rates slice (ruling 345; FDP items 1 to 5) ──────────────────────────

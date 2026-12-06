@@ -80,7 +80,10 @@ def test_a_roll_the_book_cannot_apply_is_carried_unplaced() -> None:
         reason=ops.UNPLACED_REASON_NOTHING_PENDING,
         value_date_roll=ops.ReportValueDateRollRequest(
             venue_account_code="101-001-1234567-001",
-            pair=["INS-01J8XQ4M7K00000000CASHEUR", "INS-01J8XQ4M7K00000000CASHUSD"],
+            pair_instrument_ids=[
+                "INS-01J8XQ4M7K00000000CASHEUR",
+                "INS-01J8XQ4M7K00000000CASHUSD",
+            ],
         ),
     )
     assert kept.WhichOneof("fact") == "value_date_roll"

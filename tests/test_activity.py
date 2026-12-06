@@ -185,7 +185,7 @@ async def test_activity_is_read_by_trade_date_with_the_sources_history_from(side
             page_size=2,
             cursor=first.next_cursor,
         )
-        since = await plugin._acts.list_activities(account_id="ACC-1", since=first.as_of)
+        since = await plugin._acts.list_activities(account_id="ACC-1", since=first.watermark)
     finally:
         await plugin.leave()
     dates = [a.activity.trade_date for a in [*first.activities, *rest.activities]]

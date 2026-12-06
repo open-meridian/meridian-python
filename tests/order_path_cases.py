@@ -83,11 +83,11 @@ def then(*steps: Producer) -> Producer:
     return produce
 
 
-ORDER_UPDATED = ("OrderUpdated", "order_updated", ops.OrderUpdatedEvent())
-PLACEMENT_UPDATED = (
-    "PlacementUpdated",
-    "placement_updated",
-    ops.PlacementUpdatedEvent(
+ORDER_CHANGED = ("OrderChanged", "order_changed", ops.OrderChangedEvent())
+PLACEMENT_CHANGED = (
+    "PlacementChanged",
+    "placement_changed",
+    ops.PlacementChangedEvent(
         placement=ops.Placement(
             placement_id=PLACEMENT,
             order_id=ORDER,
@@ -97,7 +97,7 @@ PLACEMENT_UPDATED = (
     ),
 )
 EXECUTION_RECORDED = ("ExecutionRecorded", "execution_recorded", ops.ExecutionRecordedEvent())
-LOCATE_UPDATED = ("LocateUpdated", "locate_updated", ops.LocateUpdatedEvent())
+LOCATE_CHANGED = ("LocateChanged", "locate_changed", ops.LocateChangedEvent())
 INSTRUCTION_CHANGED = (
     "TradingInstructionChanged",
     "trading_instruction_changed",
@@ -332,7 +332,7 @@ async def places(recorder: Recorder) -> None:
         connectivity_instance_id=VENUE,
         venue_account_code=CODE,
         quantity=Decimal("10"),
-        destination="XNAS",
+        destination_venue_id="XNAS",
         idempotency_key="place:ORD-1:1",
     )
 
@@ -356,8 +356,8 @@ def reports(**fields: object) -> Producer:
 
 
 async def acknowledges_its_placement(recorder: Recorder) -> None:
-    await hearing(PLACEMENT_UPDATED)(recorder)
-    (heard,) = recorder.on("PlacementUpdated")
+    await hearing(PLACEMENT_CHANGED)(recorder)
+    (heard,) = recorder.on("PlacementChanged")
     await recorder.report_placement(
         placement_id=heard.placement.placement_id,
         event="acknowledged",
@@ -372,7 +372,7 @@ async def hears_nothing_of_another_instance(recorder: Recorder) -> None:
     async def heard(_: object) -> None:
         return None
 
-    await recorder._hear({"PlacementUpdated": heard})
+    await recorder._hear({"PlacementChanged": heard})
 
 
 PAUSE_HEARD = (
@@ -390,7 +390,7 @@ PAUSE_HEARD = (
 async def sends_nothing_on_a_pause(recorder: Recorder) -> None:
     # It hears the pause on itself, then a placement naming it, and holds
     # the placement unsent: no report, no execution.
-    await hearing(PAUSE_HEARD, PLACEMENT_UPDATED)(recorder)
+    await hearing(PAUSE_HEARD, PLACEMENT_CHANGED)(recorder)
 
 
 async def fills_with_its_settlement_date(recorder: Recorder) -> None:
@@ -443,7 +443,7 @@ async def reports_a_value_date_roll(recorder: Recorder) -> None:
     it, reports the financing charge, then the roll naming it."""
     rolled_at = 1791925200000000000
     computed = await recorder.compute_date(
-        spot=meridian.SpotDateInputs(pair=[EUR, USD], at_ns=rolled_at)
+        spot=meridian.SpotDateInputs(pair_instrument_ids=[EUR, USD], at_ns=rolled_at)
     )
     charged = await recorder.report_charge(
         placement_id=PLACEMENT,
@@ -454,7 +454,7 @@ async def reports_a_value_date_roll(recorder: Recorder) -> None:
     )
     await recorder.report_value_date_roll(
         venue_account_code=CODE,
-        pair=[EUR, USD],
+        pair_instrument_ids=[EUR, USD],
         from_value_date=date(2026, 10, 15),
         to_value_date=computed.date or date(2026, 10, 16),
         value_date_basis=meridian.DateBasis(
@@ -554,9 +554,9 @@ UNMATCHED_HEARD = (
     ),
 )
 ACCEPTED_PLACEMENT = (
-    "PlacementUpdated",
-    "placement_updated",
-    ops.PlacementUpdatedEvent(
+    "PlacementChanged",
+    "placement_changed",
+    ops.PlacementChangedEvent(
         placement=ops.Placement(
             placement_id=PLACEMENT,
             order_id=ORDER,
@@ -579,9 +579,9 @@ ACCEPTED_EXECUTION = (
     ),
 )
 ACCEPTED_ORDER = (
-    "OrderUpdated",
-    "order_updated",
-    ops.OrderUpdatedEvent(
+    "OrderChanged",
+    "order_changed",
+    ops.OrderChangedEvent(
         order=ops.Order(order_id=ORDER, origin=ops.ORDER_ORIGIN_ACCEPTED_EXECUTION)
     ),
 )
@@ -607,7 +607,7 @@ async def reports_a_fill_on_no_placement(recorder: Recorder) -> None:
 
 async def reports_a_later_fill_on_the_accepted_placement(recorder: Recorder) -> None:
     await hearing(ACCEPTED_PLACEMENT, ACCEPTED_EXECUTION)(recorder)
-    (heard,) = recorder.on("PlacementUpdated")
+    (heard,) = recorder.on("PlacementChanged")
     await recorder.report_execution(
         placement_id=heard.placement.placement_id,
         venue_order_id=heard.placement.venue_order_id,
@@ -621,7 +621,7 @@ async def reports_a_later_fill_on_the_accepted_placement(recorder: Recorder) -> 
 
 async def re_reports_a_charge_on_the_accepted_placement(recorder: Recorder) -> None:
     await hearing(ACCEPTED_PLACEMENT)(recorder)
-    (heard,) = recorder.on("PlacementUpdated")
+    (heard,) = recorder.on("PlacementChanged")
     await recorder.report_charge(
         placement_id=heard.placement.placement_id,
         fee=meridian.Fee(kind="exchange", amount=usd("0.02")),
@@ -699,7 +699,7 @@ async def names_an_unmatched_fill_as_a_breaks_cause(recorder: Recorder) -> None:
 
 async def hears_an_order_created_at_accept(recorder: Recorder) -> None:
     await hearing(ACCEPTED_ORDER, ACCEPTED_EXECUTION)(recorder)
-    (heard,) = recorder.on("OrderUpdated")
+    (heard,) = recorder.on("OrderChanged")
     await recorder.record_check(
         order_id=heard.order.order_id, rule="restricted-list", verdict="warn"
     )
@@ -762,11 +762,11 @@ BOOKED = ops.Booking(
     execution_ids=[EXECUTION],
     state=ops.BOOKING_STATE_BOOKED,
 )
-BOOKING_UPDATED = ("BookingUpdated", "booking_updated", ops.BookingUpdatedEvent(booking=BOOKED))
+BOOKING_CHANGED = ("BookingChanged", "booking_changed", ops.BookingChangedEvent(booking=BOOKED))
 HANDED_OFF = (
-    "BookingUpdated",
-    "booking_updated",
-    ops.BookingUpdatedEvent(
+    "BookingChanged",
+    "booking_changed",
+    ops.BookingChangedEvent(
         booking=ops.Booking(
             booking_id=BOOKING,
             order_id=ORDER,
@@ -776,9 +776,9 @@ HANDED_OFF = (
     ),
 )
 HELD = (
-    "BookingUpdated",
-    "booking_updated",
-    ops.BookingUpdatedEvent(
+    "BookingChanged",
+    "booking_changed",
+    ops.BookingChangedEvent(
         booking=ops.Booking(
             booking_id=BOOKING,
             order_id=ORDER,
@@ -817,9 +817,9 @@ HELD_ALERT = (
     ),
 )
 LOCAL_ORDER = (
-    "OrderUpdated",
-    "order_updated",
-    ops.OrderUpdatedEvent(order=ops.Order(order_id=ORDER, instrument_id=LOCAL)),
+    "OrderChanged",
+    "order_changed",
+    ops.OrderChangedEvent(order=ops.Order(order_id=ORDER, instrument_id=LOCAL)),
 )
 
 
@@ -842,7 +842,7 @@ async def books_to_its_instructed_accounts(recorder: Recorder) -> None:
         execution_ids=[EXECUTION],
         allocations=[allocation(FUND_A, "60"), allocation(FUND_B, "40")],
     )
-    await hearing(BOOKING_UPDATED)(recorder)
+    await hearing(BOOKING_CHANGED)(recorder)
 
 
 async def books_a_block(recorder: Recorder) -> None:
@@ -1038,7 +1038,7 @@ async def decides_an_order_on_a_local_record(recorder: Recorder) -> None:
         ),
     )
     await hearing(LOCAL_ORDER)(recorder)
-    (heard,) = recorder.on("OrderUpdated")
+    (heard,) = recorder.on("OrderChanged")
     answer = await recorder.resolve_instrument(instrument_id=heard.order.instrument_id)
     await recorder.record_check(
         order_id=heard.order.order_id,
@@ -1236,7 +1236,7 @@ async def agent_placement_on_a_live_connection_refused(recorder: Recorder) -> No
 async def agent_placement_on_a_demo_connection(recorder: Recorder) -> None:
     assert not meridian.Caller.from_header(AGENT).agent_refused(DEMO_VENUE)
     await _place(recorder, DEMO_VENUE, AGENT)
-    await hearing(PLACEMENT_UPDATED)(recorder)
+    await hearing(PLACEMENT_CHANGED)(recorder)
 
 
 async def person_makes_an_agents_prepared_live_placement(recorder: Recorder) -> None:
@@ -1385,14 +1385,14 @@ PRODUCERS: dict[str, Producer] = {
     "reads-orders-and-an-orders-history": then(
         reads_orders_and_catches_up, reads_an_orders_history
     ),
-    "hears-an-order-and-an-execution": hearing(ORDER_UPDATED, EXECUTION_RECORDED),
-    "hears-its-order-and-its-fills": hearing(ORDER_UPDATED, EXECUTION_RECORDED),
-    "hears-a-placement-and-an-execution": hearing(PLACEMENT_UPDATED, EXECUTION_RECORDED),
+    "hears-an-order-and-an-execution": hearing(ORDER_CHANGED, EXECUTION_RECORDED),
+    "hears-its-order-and-its-fills": hearing(ORDER_CHANGED, EXECUTION_RECORDED),
+    "hears-a-placement-and-an-execution": hearing(PLACEMENT_CHANGED, EXECUTION_RECORDED),
     "hears-an-unplaced-fact": hearing(
         ("UnplacedFactRecorded", "unplaced_fact_recorded", ops.UnplacedFactRecordedEvent())
     ),
-    "hears-a-locate-answered": hearing(LOCATE_UPDATED),
-    "reads-and-hears-the-locates": then(reads_the_locates, hearing(LOCATE_UPDATED)),
+    "hears-a-locate-answered": hearing(LOCATE_CHANGED),
+    "reads-and-hears-the-locates": then(reads_the_locates, hearing(LOCATE_CHANGED)),
     "reads-and-hears-the-trading-instructions": then(
         reads_the_instructions, hearing(INSTRUCTION_CHANGED)
     ),
@@ -1404,7 +1404,7 @@ PRODUCERS: dict[str, Producer] = {
     "proposes-an-order": proposes_an_order,
     "proposes-an-order-for-an-amount": proposes_an_order_for_an_amount,
     "withdraws-a-proposed-order": withdraws,
-    "releases-a-proposed-order": then(hearing(ORDER_UPDATED), releases),
+    "releases-a-proposed-order": then(hearing(ORDER_CHANGED), releases),
     "rejects-an-order-asked-to-work": rejects,
     "holds-an-order": holds,
     "asks-to-amend-an-orders-limit": amends_the_limit,
@@ -1414,9 +1414,9 @@ PRODUCERS: dict[str, Producer] = {
     "acknowledges-a-late-fact-for-a-person": acknowledges_a_late_fact,
     "gives-back-a-locate-on-a-cancel": uses_the_locate("give_back"),
     # compliance.
-    "checks-a-proposed-order": then(hearing(ORDER_UPDATED), checks_a_proposed_order),
+    "checks-a-proposed-order": then(hearing(ORDER_CHANGED), checks_a_proposed_order),
     "checks-a-placement-before-it-is-sent": then(
-        hearing(PLACEMENT_UPDATED), checks_a_placement
+        hearing(PLACEMENT_CHANGED), checks_a_placement
     ),
     "checks-after-a-fill": then(hearing(EXECUTION_RECORDED), checks_after_a_fill),
     "requires-approval-by-policy": requires_approval,
@@ -1424,7 +1424,7 @@ PRODUCERS: dict[str, Producer] = {
     "checks-and-reserves-the-locate-a-short-names": uses_the_locate("reserve"),
     # the ems.
     "maps-an-account-to-a-venue-account-code": maps_an_account,
-    "claims-a-released-order": then(hearing(ORDER_UPDATED), claims),
+    "claims-a-released-order": then(hearing(ORDER_CHANGED), claims),
     "places-at-a-linked-connectivity-plugin": places,
     "proposes-a-child-order": proposes_a_child_order,
     "cancels-a-placement": cancels_a_placement,
@@ -1518,7 +1518,7 @@ PRODUCERS: dict[str, Producer] = {
     "sets-a-clients-allocation-instruction": sets_an_allocation_instruction,
     "amends-an-allocation-instruction": sets_an_allocation_instruction,
     "hears-a-booking-handed-off": hearing(HANDED_OFF),
-    "hears-and-reads-bookings": then(hearing(BOOKING_UPDATED), reads_bookings_and_catches_up),
+    "hears-and-reads-bookings": then(hearing(BOOKING_CHANGED), reads_bookings_and_catches_up),
     # Contract v24: the alert, compliance and reporting.
     "acknowledges-an-error-account-alert": acknowledges_an_error_account_alert,
     "raises-its-own-alert": raises_its_own_alert,

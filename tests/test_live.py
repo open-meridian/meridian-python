@@ -35,9 +35,9 @@ DATASET = "quotes"
 EURUSD, USDJPY = "INS-EURUSD", "INS-USDJPY"
 LISTED = [
     ops.DatasetRef(
-        instance="oanda-1", dataset=DATASET, stale_after_ns=5 * SECOND, declared_delay_ns=0
+        instance_id="oanda-1", dataset=DATASET, stale_after_ns=5 * SECOND, declared_delay_ns=0
     ),
-    ops.DatasetRef(instance="ecb-1", dataset="ecb_fx"),
+    ops.DatasetRef(instance_id="ecb-1", dataset="ecb_fx"),
 ]
 #: Weekdays, all day, in UTC: out of session on Saturday and Sunday.
 WEEKDAYS = ops.TradingSessions(
@@ -71,7 +71,7 @@ def quote(
     held = ops.Quote(
         meta=ops.ObservationMeta(
             subjects=[ops.SubjectRef(entity_id=subject)],
-            source=ops.Source(instance=instance, dataset=dataset, venue_id="VEN-OANDA"),
+            source=ops.Source(instance_id=instance, dataset=dataset, venue_id="VEN-OANDA"),
             sequence=sequence,
             valid_from_ns=at_ns,
             recorded_at_ns=at_ns + 2_000_000,
@@ -120,7 +120,7 @@ def test_liveness_confirms_a_value_and_a_delay_is_added_to_its_ceiling() -> None
 
     delayed = [
         ops.DatasetRef(
-            instance="oanda-1",
+            instance_id="oanda-1",
             dataset=DATASET,
             stale_after_ns=5 * SECOND,
             declared_delay_ns=900 * SECOND,

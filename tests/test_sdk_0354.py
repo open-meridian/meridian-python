@@ -66,7 +66,7 @@ class Book(operations_pb2_grpc.PluginOperationsServicer):
     async def ListOrders(self, request, context):  # noqa: N802
         return ops.ListOrdersResult(
             orders=list(self.orders),
-            as_of=ops.Watermark(
+            watermark=ops.Watermark(
                 partitions=[ops.PartitionSequence(partition=PARTITION, sequence=self.head)]
             ),
         )
@@ -76,11 +76,11 @@ class Book(operations_pb2_grpc.PluginOperationsServicer):
         self.pushed.put_nowait(
             ops.Delivery(
                 meta=ops.DeliveryMeta(
-                    row="OrderUpdated",
+                    row="OrderChanged",
                     subscription_ids=ids[-1:],
                     journal=changed.last_change,
                 ),
-                order_updated=ops.OrderUpdatedEvent(order=changed),
+                order_changed=ops.OrderChangedEvent(order=changed),
             )
         )
 
@@ -116,7 +116,7 @@ async def settled() -> None:
 async def test_an_order_that_gains_a_venue_id_is_held_once(book) -> None:
     fake, address = book
     plugin = await meridian.connect(address, heartbeat=False, roles=[])
-    view = await plugin.subscribe("OrderUpdated", subjects=[ACCOUNT])
+    view = await plugin.subscribe("OrderChanged", subjects=[ACCOUNT])
     assert list(view.rows()) == ["order_id=ORD-1"]
 
     # The venue acknowledged it: the same order, its venue's ID set.

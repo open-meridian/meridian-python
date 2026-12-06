@@ -508,7 +508,7 @@ class _Reader(reporting.Role):
     async def on_position_changed(self, heard: Any) -> None:
         self.positions.append(heard.message)
 
-    async def on_order_updated(self, heard: Any) -> None:
+    async def on_order_changed(self, heard: Any) -> None:
         self.orders.append(heard.message)
 
 
@@ -517,9 +517,9 @@ async def test_recorder_hears_one_row_given_it() -> None:
     recorder = Recorder()
     reader = recorder.bind(_Reader())
     recorder.answer("PositionChanged", lambda _: ops.PositionChangedEvent())
-    recorder.answer("OrderUpdated", lambda _: ops.OrderUpdatedEvent())
-    await recorder.hear(reader, "OrderUpdated")
-    await recorder.hear(reader, "OrderUpdated")
+    recorder.answer("OrderChanged", lambda _: ops.OrderChangedEvent())
+    await recorder.hear(reader, "OrderChanged")
+    await recorder.hear(reader, "OrderChanged")
     assert (len(reader.positions), len(reader.orders)) == (0, 2)
     await recorder.hear(reader)
     assert (len(reader.positions), len(reader.orders)) == (1, 3)

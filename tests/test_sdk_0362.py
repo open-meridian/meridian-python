@@ -400,7 +400,7 @@ async def test_a_withdrawal_of_a_trade_not_held_takes_the_trades_valid_time() ->
     assert row.meta.valid_from_ns == printed, "the trade's, never the withdrawal's"
     asked = recorder.on("ListTrades")
     assert [a.valid_until_ns - a.valid_from_ns for a in asked[:2]] == [60 * NS + 1, 3540 * NS]
-    assert list(asked[0].sources.named) == ["brokerage-1:trades"]
+    assert list(asked[0].sources.named_datasets) == ["brokerage-1:trades"]
     assert all(a.valid_until_ns - a.valid_from_ns <= 24 * 3600 * NS for a in asked)
 
 
