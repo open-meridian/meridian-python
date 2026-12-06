@@ -3548,6 +3548,149 @@ def test_a_plugins_own_fields_and_methods_of_the_old_names_are_left() -> None:
     ]
 
 
+def test_an_external_accounts_venue_account_type_is_dropped() -> None:
+    # Removed in contract 31: the argument goes, the last kept taking the
+    # last one's comma; one that said something is named for a person.
+    result = _names(
+        """\
+        import meridian
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        def accounts(row):
+            return [
+                meridian.ExternalAccount(external_account_id=A, venue_account_type="IRA"),
+                ops.ExternalAccount(
+                    external_account_id=row.id,
+                    venue_account_type="",
+                    name=row.name,
+                ),
+            ]
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        import meridian
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        def accounts(row):
+            return [
+                meridian.ExternalAccount(external_account_id=A),
+                ops.ExternalAccount(
+                    external_account_id=row.id,
+                    name=row.name,
+                ),
+            ]
+        """
+    )
+    assert _counted(result) == {"venue-account-type-removed": 2}
+    assert left_by_hand(result) == [("removed-field-said", "src/p/x.py", 7)]
+
+
+def test_a_holdings_and_a_statements_currency_assumed_is_dropped() -> None:
+    # On the typed ops on any receiver and on their Params; the statement's
+    # recorded event keeps its own currency_assumed, still read.
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(self, book, row):
+            await book.record_holding(source=S, currency_assumed=row.assumed, quantity=Q)
+            await self.record_holdings_statement(source=S, currency_assumed=False)
+            params = ops.RecordHoldingsStatementParams(currency_assumed=True)
+            heard = ops.StatementRecordedEvent(currency_assumed=True)
+            return params, heard
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(self, book, row):
+            await book.record_holding(source=S, quantity=Q)
+            await self.record_holdings_statement(source=S)
+            params = ops.RecordHoldingsStatementParams()
+            heard = ops.StatementRecordedEvent(currency_assumed=True)
+            return params, heard
+        """
+    )
+    assert _counted(result) == {"currency-assumed-removed": 3}
+    assert left_by_hand(result) == [
+        ("removed-field-said", "src/p/x.py", 5),
+        ("removed-field-said", "src/p/x.py", 7),
+    ]
+
+
+def test_a_holdings_also_counted_in_cash_is_dropped() -> None:
+    # The custodial position heard keeps its own, still read.
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(book):
+            await book.record_holding(source=S, also_counted_in_cash=True)
+            params = ops.RecordHoldingParams(source=S, also_counted_in_cash=False)
+            heard = ops.CustodialPosition(also_counted_in_cash=True)
+            return params, heard
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def send(book):
+            await book.record_holding(source=S)
+            params = ops.RecordHoldingParams(source=S)
+            heard = ops.CustodialPosition(also_counted_in_cash=True)
+            return params, heard
+        """
+    )
+    assert _counted(result) == {"counted-in-cash-removed": 2}
+    assert left_by_hand(result) == [("removed-field-said", "src/p/x.py", 5)]
+
+
+def test_a_removed_keyword_a_plugins_own_method_takes_is_left() -> None:
+    result = _names(
+        """\
+        class Stand:
+            async def record_holding(self, *, also_counted_in_cash=False):
+                return also_counted_in_cash
+
+
+        async def send(stand):
+            await stand.record_holding(also_counted_in_cash=True)
+        """
+    )
+    assert result.files == {}
+
+
+def test_the_removed_fields_are_gone_from_the_sdk() -> None:
+    import inspect
+
+    import meridian
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for name, removed in code.REMOVED.items():
+        made = getattr(ops, name, None) or getattr(meridian, name)
+        fields = (
+            set(made.DESCRIPTOR.fields_by_name)
+            if hasattr(made, "DESCRIPTOR")
+            else set(inspect.signature(made).parameters)
+        )
+        assert not fields & set(removed), name
+    for op, removed in code.REMOVED_OPS.items():
+        taken = set(inspect.signature(getattr(meridian.operations.Operations, op)).parameters)
+        assert not taken & set(removed), op
+
+
 def test_the_renamed_fields_are_the_sdks() -> None:
     import inspect
 

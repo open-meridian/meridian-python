@@ -4,8 +4,11 @@ Each name contract 31 renames that a plugin spells is rewritten where the
 spelling can only be the SDK's or the wire's; where it could be a vendor's
 or the plugin's own -- a generic field name read as an attribute, a string
 that could be a JSON key -- it is named for a person and never rewritten.
-The Makefile's core images pinned below contract 31 are named, as each
-contract's step names them. migration.toml, beside this, records the rules.
+The request fields contract 31 removes (deprecated since contract v11, read
+by no sidecar of 31) are dropped where a keyword of the SDK's spells one,
+and named for a person where the keyword said something. The Makefile's
+core images pinned below contract 31 are named, as each contract's step
+names them. migration.toml, beside this, records the rules.
 """
 
 from __future__ import annotations
@@ -145,6 +148,27 @@ OPS = {
 #: Every old field name, and its new one.
 OLD_FIELDS = {old: new for renamed in FIELDS.values() for old, new in renamed.items()}
 
+#: The request fields contract 31 removes (C7), by the class whose keyword
+#: spells one -- the SDK's own or the wire's, and a typed op's Params --
+#: and the rule that drops it.
+_COUNTED = {"also_counted_in_cash": "counted-in-cash-removed"}
+_ASSUMED = {"currency_assumed": "currency-assumed-removed"}
+REMOVED = {
+    "ExternalAccount": {"venue_account_type": "venue-account-type-removed"},
+    "RecordHoldingParams": {**_ASSUMED, **_COUNTED},
+    "RecordHoldingsStatementParams": _ASSUMED,
+}
+
+#: The typed ops taking a removed field as a keyword, on any receiver,
+#: unless the plugin defines a method of the name taking it itself (`given`).
+REMOVED_OPS = {
+    "record_holding": {**_ASSUMED, **_COUNTED},
+    "record_holdings_statement": _ASSUMED,
+}
+
+#: What a removed keyword says nothing with: its default.
+_UNSAID = ("False", "None", '""', "''")
+
 #: The old names no plugin's own proto would spell, renamed as HasField's
 #: or ClearField's argument; `pair`, `named` and `destination` are not.
 _HAS_FIELD = {
@@ -158,7 +182,7 @@ _own: set[tuple[str, str]] = set()
 
 class _Defs(cst.CSTVisitor):
     def visit_FunctionDef(self, node: cst.FunctionDef) -> None:
-        renamed = OPS.get(node.name.value)
+        renamed = OPS.get(node.name.value) or REMOVED_OPS.get(node.name.value)
         if renamed is None:
             return
         params = node.params
@@ -171,7 +195,9 @@ def given(files: dict[str, str]) -> None:
     """The plugin's own methods of a typed op's name, read whole first."""
     _own.clear()
     for path, text in sorted(files.items()):
-        if not path.endswith(".py") or not any(f"def {op}" in text for op in OPS):
+        if not path.endswith(".py") or not any(
+            f"def {op}" in text for op in (*OPS, *REMOVED_OPS)
+        ):
             continue
         try:
             module = cst.parse_module(text)
@@ -205,6 +231,28 @@ def sdk_callee(func: cst.BaseExpression, imports: Imports) -> str | None:
         if root is not None and (root in imports.modules or root in imports.names):
             return func.attr.value
     return None
+
+
+def removed_in(call: cst.Call, imports: Imports) -> tuple[dict[str, str], str | None] | None:
+    """The removed fields a call's keywords may spell, and the typed op it
+    is (None for a class), or None where its callee takes none of them."""
+    removed = REMOVED.get(sdk_callee(call.func, imports) or "")
+    if removed is not None:
+        return removed, None
+    if isinstance(call.func, cst.Attribute):
+        op = call.func.attr.value
+        if op in REMOVED_OPS:
+            return REMOVED_OPS[op], op
+    return None
+
+
+def _removed_rule(arg: cst.Arg, removed: dict[str, str], op: str | None) -> str | None:
+    """The rule dropping `arg`, or None where it is no removed field's
+    keyword, or a method of the plugin's own takes it."""
+    name = None if arg.keyword is None else arg.keyword.value
+    if name is None or name not in removed or (op, name) in _own:
+        return None
+    return removed[name]
 
 
 def _method(node: cst.BaseExpression, *names: str) -> bool:
@@ -352,6 +400,9 @@ class _Names(cst.CSTTransformer):
                     *updated_node.args[1:],
                 ]
             )
+        removing = removed_in(updated_node, self.imports)
+        if removing is not None:
+            return self._dropped(updated_node, *removing)
         callee = sdk_callee(updated_node.func, self.imports)
         if callee == "Delivery":
             return updated_node.with_changes(args=[self._keyword(a) for a in updated_node.args])
@@ -365,6 +416,22 @@ class _Names(cst.CSTTransformer):
         return updated_node.with_changes(
             args=[self._field_keyword(a, renamed, op) for a in updated_node.args]
         )
+
+    def _dropped(self, call: cst.Call, removed: dict[str, str], op: str | None) -> cst.Call:
+        """`call` without the removed fields' keywords, the last kept taking
+        the last argument's comma."""
+        kept: list[cst.Arg] = []
+        for arg in call.args:
+            rule = _removed_rule(arg, removed, op)
+            if rule is None:
+                kept.append(arg)
+            else:
+                self.rules.append(rule)
+        if len(kept) == len(call.args):
+            return call
+        if kept and kept[-1] is not call.args[-1]:
+            kept[-1] = kept[-1].with_changes(comma=call.args[-1].comma)
+        return call.with_changes(args=kept)
 
     def _field(self, node: cst.BaseExpression) -> cst.BaseExpression:
         """HasField's or ClearField's argument: an arm, or a distinctive
@@ -441,19 +508,55 @@ class _Names(cst.CSTTransformer):
         return updated_node.with_changes(value=new)
 
 
+#: Every removed field's name.
+_REMOVED_NAMES = tuple({name for removed in REMOVED.values() for name in removed})
+
+
 def _mentions(text: str) -> bool:
     """Whether the file spells any name this step rewrites: most do not,
     and are not parsed."""
-    return any(old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS, *OLD_FIELDS))
+    return any(
+        old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS, *OLD_FIELDS, *_REMOVED_NAMES)
+    )
+
+
+class _Said(cst.CSTVisitor):
+    """A removed field's keyword the rewrite drops that said something --
+    True, the venue's type, anything but its default -- by its line."""
+
+    METADATA_DEPENDENCIES = (PositionProvider,)
+
+    def __init__(self, imports: Imports) -> None:
+        super().__init__()
+        self.imports = imports
+        self.lines: list[int] = []
+
+    def visit_Call(self, node: cst.Call) -> None:
+        removing = removed_in(node, self.imports)
+        if removing is None:
+            return
+        for arg in node.args:
+            if _removed_rule(arg, *removing) is not None and (
+                cst.Module([]).code_for_node(arg.value) not in _UNSAID
+            ):
+                self.lines.append(self.get_metadata(PositionProvider, arg).start.line)
 
 
 def rewrite(path: str, text: str) -> Rewritten:
     if not path.endswith(".py") or not _mentions(text):
         return Rewritten(text)
     module = cst.parse_module(text)
-    names = _Names(imports_of(module))
+    imports = imports_of(module)
+    said = _Said(imports)
+    if any(name in text for name in _REMOVED_NAMES):
+        MetadataWrapper(module).visit(said)
+    names = _Names(imports)
     rewritten = module.visit(names)
-    return Rewritten(rewritten.code, tuple(names.rules))
+    findings = tuple(
+        Finding("removed-field-said", path, line, line_of(text, line))
+        for line in sorted(set(said.lines))
+    )
+    return Rewritten(rewritten.code, tuple(names.rules), findings)
 
 
 class _Left(cst.CSTVisitor):

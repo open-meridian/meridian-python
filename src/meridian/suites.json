@@ -1448,8 +1448,7 @@
                   {
                     "external_account_id": "<set>",
                     "account_kind": "ACCOUNT_KIND_CASH",
-                    "account_kind_as_reported": "<unset>",
-                    "venue_account_type": "<unset>"
+                    "account_kind_as_reported": "<unset>"
                   }
                 ]
               }
@@ -1468,8 +1467,7 @@
                   {
                     "external_account_id": "<set>",
                     "account_kind": "ACCOUNT_KIND_MARGIN",
-                    "account_kind_as_reported": "<unset>",
-                    "venue_account_type": "<unset>"
+                    "account_kind_as_reported": "<unset>"
                   }
                 ]
               }
@@ -1510,8 +1508,7 @@
                       "scheme": "<set>",
                       "code": "<set>",
                       "text": "<set>"
-                    },
-                    "venue_account_type": "<unset>"
+                    }
                   }
                 ]
               }
@@ -1556,8 +1553,7 @@
                 "expected_rows": 1,
                 "raw_record": {
                   "key": "<set>"
-                },
-                "currency_assumed": "<unset>"
+                }
               }
             },
             {
@@ -1570,9 +1566,7 @@
                 "settle_date_quantity": "<set>",
                 "raw_record": {
                   "key": "<set>"
-                },
-                "also_counted_in_cash": "<unset>",
-                "currency_assumed": "<unset>"
+                }
               }
             }
           ]
@@ -1614,16 +1608,14 @@
                     "kind": "PROVENANCE_KIND_DERIVED",
                     "rule": "<set>"
                   }
-                ],
-                "also_counted_in_cash": "<unset>"
+                ]
               }
             },
             {
               "row": "RecordHolding",
               "fields": {
                 "instrument_id": "<set>",
-                "quantity": "<set>",
-                "also_counted_in_cash": "<unset>"
+                "quantity": "<set>"
               }
             },
             {
@@ -1659,7 +1651,6 @@
               "row": "RecordHolding",
               "any_of": [
                 {
-                  "currency_assumed": "<unset>",
                   "provenance": [
                     {
                       "field": "average_cost.currency_code",
@@ -1669,7 +1660,6 @@
                   ]
                 },
                 {
-                  "currency_assumed": "<unset>",
                   "provenance": [
                     {
                       "field": "average_cost.currency_code",
@@ -2548,6 +2538,7 @@
         },
         {
           "name": "an-asset-that-does-not-resolve",
+          "about": "source identifiers",
           "given": "the source names an asset whose identifiers meet two of the deployment's records",
           "expect": [
             {

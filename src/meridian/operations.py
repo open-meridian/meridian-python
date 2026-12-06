@@ -2737,7 +2737,6 @@ class ExternalAccount:
 
     external_account_id: str = ""
     name: str = ""
-    venue_account_type: str = ""
     account_kind: ops.AccountKind | str | None = None
     account_kind_as_reported: ops.AsReported | None = None
 
@@ -2749,7 +2748,6 @@ def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
     return ops.ExternalAccount(
         external_account_id=value.external_account_id,
         name=value.name,
-        venue_account_type=value.venue_account_type,
         account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
         account_kind_as_reported=value.account_kind_as_reported,
     )
@@ -4999,8 +4997,6 @@ class Operations:
         external_account_id: str = "",
         side: ops.HoldingSide | str | None = None,
         settle_date_quantity: Decimal | int | None = None,
-        currency_assumed: bool = False,
-        also_counted_in_cash: bool = False,
         cost_basis: Money | None = None,
         lots: Sequence[ReportedLot] = (),
         margin_requirement: Money | None = None,
@@ -5025,8 +5021,6 @@ class Operations:
             external_account_id=external_account_id,
             side=_enum(ops.HoldingSide, side, "side"),
             settle_date_quantity=None if settle_date_quantity is None else _decimal(settle_date_quantity, "settle_date_quantity"),
-            currency_assumed=currency_assumed,
-            also_counted_in_cash=also_counted_in_cash,
             cost_basis=None if cost_basis is None else _money(cost_basis, "cost_basis"),
             lots=[_reported_lot(each, f"lots[{i}]") for i, each in enumerate(lots)],
             margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
@@ -5083,10 +5077,6 @@ class Operations:
         as_of_date: date | str = "",
         read_at_ns: int = 0,
         expected_rows: int = 0,
-        buying_power: Money | None = None,
-        margin_requirement: Money | None = None,
-        maintenance_excess: Money | None = None,
-        currency_assumed: bool = False,
         external_account_id: str = "",
         figures: Sequence[StatementFigures] = (),
         institution: str = "",
@@ -5102,10 +5092,6 @@ class Operations:
             as_of_date=_date(as_of_date, "as_of_date"),
             read_at_ns=read_at_ns,
             expected_rows=expected_rows,
-            buying_power=None if buying_power is None else _money(buying_power, "buying_power"),
-            margin_requirement=None if margin_requirement is None else _money(margin_requirement, "margin_requirement"),
-            maintenance_excess=None if maintenance_excess is None else _money(maintenance_excess, "maintenance_excess"),
-            currency_assumed=currency_assumed,
             external_account_id=external_account_id,
             figures=[_statement_figures(each, f"figures[{i}]") for i, each in enumerate(figures)],
             institution=institution,

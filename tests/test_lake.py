@@ -1443,10 +1443,12 @@ def test_a_case_every_data_plugin_answers_is_never_not_presented_and_one_that_is
         },
     )
     assert "required" in report.failures["a-subject-declined"]
-    assert "required" in report.failures["an-asset-that-does-not-resolve"]
     assert "says why" in report.failures["a-trade-recorded"]
+    # Contract 31: a case about source identifiers is not presented, with
+    # why, by a source whose every asset resolves.
     assert report.not_presented == {
-        "reads-its-datasets-licences": "this plugin never reads its datasets' licences"
+        "an-asset-that-does-not-resolve": "every asset this source names resolves",
+        "reads-its-datasets-licences": "this plugin never reads its datasets' licences",
     }
 
 

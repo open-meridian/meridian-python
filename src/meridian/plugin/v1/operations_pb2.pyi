@@ -4663,7 +4663,7 @@ class RecordFilingsResult(_message.Message):
     def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordHoldingParams(_message.Message):
-    __slots__ = ("statement_id", "instrument_id", "unresolved_identifiers", "quantity", "market_value", "external_account_id", "side", "settle_date_quantity", "currency_assumed", "also_counted_in_cash", "cost_basis", "lots", "margin_requirement", "average_cost", "available_quantity", "not_available_quantity", "available_basis", "encumbrances", "raw_record", "provenance", "pending", "backfill", "acting_for")
+    __slots__ = ("statement_id", "instrument_id", "unresolved_identifiers", "quantity", "market_value", "external_account_id", "side", "settle_date_quantity", "cost_basis", "lots", "margin_requirement", "average_cost", "available_quantity", "not_available_quantity", "available_basis", "encumbrances", "raw_record", "provenance", "pending", "backfill", "acting_for")
     STATEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     UNRESOLVED_IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
@@ -4672,8 +4672,6 @@ class RecordHoldingParams(_message.Message):
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     SIDE_FIELD_NUMBER: _ClassVar[int]
     SETTLE_DATE_QUANTITY_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_ASSUMED_FIELD_NUMBER: _ClassVar[int]
-    ALSO_COUNTED_IN_CASH_FIELD_NUMBER: _ClassVar[int]
     COST_BASIS_FIELD_NUMBER: _ClassVar[int]
     LOTS_FIELD_NUMBER: _ClassVar[int]
     MARGIN_REQUIREMENT_FIELD_NUMBER: _ClassVar[int]
@@ -4695,8 +4693,6 @@ class RecordHoldingParams(_message.Message):
     external_account_id: str
     side: HoldingSide
     settle_date_quantity: Decimal
-    currency_assumed: bool
-    also_counted_in_cash: bool
     cost_basis: Money
     lots: _containers.RepeatedCompositeFieldContainer[ReportedLot]
     margin_requirement: Money
@@ -4710,7 +4706,7 @@ class RecordHoldingParams(_message.Message):
     pending: _containers.RepeatedCompositeFieldContainer[ReportedPending]
     backfill: Backfill
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, statement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., unresolved_identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., market_value: _Optional[_Union[Money, _Mapping]] = ..., external_account_id: _Optional[str] = ..., side: _Optional[_Union[HoldingSide, str]] = ..., settle_date_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., currency_assumed: bool = ..., also_counted_in_cash: bool = ..., cost_basis: _Optional[_Union[Money, _Mapping]] = ..., lots: _Optional[_Iterable[_Union[ReportedLot, _Mapping]]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., average_cost: _Optional[_Union[Money, _Mapping]] = ..., available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., not_available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., available_basis: _Optional[_Union[AvailableBasis, str]] = ..., encumbrances: _Optional[_Iterable[_Union[ReportedEncumbrance, _Mapping]]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., pending: _Optional[_Iterable[_Union[ReportedPending, _Mapping]]] = ..., backfill: _Optional[_Union[Backfill, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, statement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., unresolved_identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., market_value: _Optional[_Union[Money, _Mapping]] = ..., external_account_id: _Optional[str] = ..., side: _Optional[_Union[HoldingSide, str]] = ..., settle_date_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cost_basis: _Optional[_Union[Money, _Mapping]] = ..., lots: _Optional[_Iterable[_Union[ReportedLot, _Mapping]]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., average_cost: _Optional[_Union[Money, _Mapping]] = ..., available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., not_available_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., available_basis: _Optional[_Union[AvailableBasis, str]] = ..., encumbrances: _Optional[_Iterable[_Union[ReportedEncumbrance, _Mapping]]] = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., pending: _Optional[_Iterable[_Union[ReportedPending, _Mapping]]] = ..., backfill: _Optional[_Union[Backfill, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingResult(_message.Message):
     __slots__ = ("holding_id", "resolved")
@@ -4769,16 +4765,12 @@ class RecordHoldingsReportsResult(_message.Message):
     def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
 class RecordHoldingsStatementParams(_message.Message):
-    __slots__ = ("source", "external_statement_id", "as_of_date", "read_at_ns", "expected_rows", "buying_power", "margin_requirement", "maintenance_excess", "currency_assumed", "external_account_id", "figures", "institution", "security_interest", "raw_record", "provenance", "acting_for")
+    __slots__ = ("source", "external_statement_id", "as_of_date", "read_at_ns", "expected_rows", "external_account_id", "figures", "institution", "security_interest", "raw_record", "provenance", "acting_for")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     EXTERNAL_STATEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     AS_OF_DATE_FIELD_NUMBER: _ClassVar[int]
     READ_AT_NS_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_ROWS_FIELD_NUMBER: _ClassVar[int]
-    BUYING_POWER_FIELD_NUMBER: _ClassVar[int]
-    MARGIN_REQUIREMENT_FIELD_NUMBER: _ClassVar[int]
-    MAINTENANCE_EXCESS_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_ASSUMED_FIELD_NUMBER: _ClassVar[int]
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     FIGURES_FIELD_NUMBER: _ClassVar[int]
     INSTITUTION_FIELD_NUMBER: _ClassVar[int]
@@ -4791,10 +4783,6 @@ class RecordHoldingsStatementParams(_message.Message):
     as_of_date: str
     read_at_ns: int
     expected_rows: int
-    buying_power: Money
-    margin_requirement: Money
-    maintenance_excess: Money
-    currency_assumed: bool
     external_account_id: str
     figures: _containers.RepeatedCompositeFieldContainer[StatementFigures]
     institution: str
@@ -4802,7 +4790,7 @@ class RecordHoldingsStatementParams(_message.Message):
     raw_record: RawRecordRef
     provenance: _containers.RepeatedCompositeFieldContainer[Provenance]
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, source: _Optional[str] = ..., external_statement_id: _Optional[str] = ..., as_of_date: _Optional[str] = ..., read_at_ns: _Optional[int] = ..., expected_rows: _Optional[int] = ..., buying_power: _Optional[_Union[Money, _Mapping]] = ..., margin_requirement: _Optional[_Union[Money, _Mapping]] = ..., maintenance_excess: _Optional[_Union[Money, _Mapping]] = ..., currency_assumed: bool = ..., external_account_id: _Optional[str] = ..., figures: _Optional[_Iterable[_Union[StatementFigures, _Mapping]]] = ..., institution: _Optional[str] = ..., security_interest: bool = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, source: _Optional[str] = ..., external_statement_id: _Optional[str] = ..., as_of_date: _Optional[str] = ..., read_at_ns: _Optional[int] = ..., expected_rows: _Optional[int] = ..., external_account_id: _Optional[str] = ..., figures: _Optional[_Iterable[_Union[StatementFigures, _Mapping]]] = ..., institution: _Optional[str] = ..., security_interest: bool = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ..., provenance: _Optional[_Iterable[_Union[Provenance, _Mapping]]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordHoldingsStatementResult(_message.Message):
     __slots__ = ("statement_id", "already_recorded")
@@ -10412,18 +10400,16 @@ class EventGroupMemberBound(_message.Message):
     def __init__(self, instrument_id: _Optional[str] = ..., floor: _Optional[_Union[EventContractBound, _Mapping]] = ..., cap: _Optional[_Union[EventContractBound, _Mapping]] = ..., bound_unit: _Optional[str] = ...) -> None: ...
 
 class ExternalAccount(_message.Message):
-    __slots__ = ("external_account_id", "name", "venue_account_type", "account_kind", "account_kind_as_reported")
+    __slots__ = ("external_account_id", "name", "account_kind", "account_kind_as_reported")
     EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
-    VENUE_ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_KIND_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_KIND_AS_REPORTED_FIELD_NUMBER: _ClassVar[int]
     external_account_id: str
     name: str
-    venue_account_type: str
     account_kind: AccountKind
     account_kind_as_reported: AsReported
-    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., venue_account_type: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
+    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
 
 class LatencySnapshot(_message.Message):
     __slots__ = ("interval_start_ns", "interval_ns", "session", "dataset", "hop", "metric", "histogram", "counters", "clock_skew_ns", "alive_at_ns", "ceilings", "instance_id")

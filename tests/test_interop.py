@@ -699,9 +699,7 @@ LONG = meridian.HoldingSide.HOLDING_SIDE_LONG
 SHORT = meridian.HoldingSide.HOLDING_SIDE_SHORT
 
 
-async def statement(
-    plugin, source: str, rows: int, *, currency_assumed: bool = False, **figures: Money
-) -> str:
+async def statement(plugin, source: str, rows: int, **figures: Money) -> str:
     """The connector's snapshot of the linked account: its identifier made
     from the account and the time it read, as no venue has one of its own;
     naming the account it read, and its figures as the account's as a whole,
@@ -713,7 +711,6 @@ async def statement(
         as_of_date="2026-09-28",
         read_at_ns=NOW,
         expected_rows=rows,
-        currency_assumed=currency_assumed,
         figures=[meridian.StatementFigures(segment="", **figures)] if figures else [],
     )
     return opened.statement_id
@@ -727,7 +724,7 @@ async def test_a_snaptrade_shaped_account_records_holdings_with_no_value_and_cas
     the security master holds under {scheme: iso4217}; this suite has none
     loaded, so the rows name the instruments it would have resolved to. A
     money-market fund SnapTrade counts in cash is also a position, recorded as
-    reported and marked, so the book counts it once."""
+    reported."""
     opened = await statement(
         plugin, "interop-snaptrade", 4, buying_power=Money(Decimal("25000.00"), "USD")
     )
@@ -751,7 +748,6 @@ async def test_a_snaptrade_shaped_account_records_holdings_with_no_value_and_cas
         side=LONG,
         quantity=Decimal("500"),
         market_value=Money(Decimal("500.00"), "USD"),
-        also_counted_in_cash=True,
         external_account_id=LINKED,
     )
     assert fund.resolved
@@ -779,8 +775,8 @@ async def test_cash_is_named_by_its_currency_under_iso4217(plugin) -> None:
 
 async def test_an_etrade_shaped_account_records_a_signed_short_and_its_figures(plugin) -> None:
     """E*TRADE signs a short negative and states no currency, for a position
-    or a balance: the connector assumes USD and says so, and its margin
-    figures are carried as reported."""
+    or a balance: the connector assumes USD, and its margin figures are
+    carried as reported."""
     opened = await statement(
         plugin,
         "interop-etrade",
@@ -788,7 +784,6 @@ async def test_an_etrade_shaped_account_records_a_signed_short_and_its_figures(p
         buying_power=Money(Decimal("41250.00"), "USD"),
         margin_requirement=Money(Decimal("18250.00"), "USD"),
         maintenance_excess=Money(Decimal("23000.00"), "USD"),
-        currency_assumed=True,
     )
     recorded = await plugin._acts.record_holding(
         statement_id=opened,
@@ -796,7 +791,6 @@ async def test_an_etrade_shaped_account_records_a_signed_short_and_its_figures(p
         side=SHORT,
         quantity=Decimal("-100"),
         market_value=Money(Decimal("-18250.00"), "USD"),
-        currency_assumed=True,
         external_account_id=LINKED,
     )
     assert recorded.resolved
@@ -860,13 +854,10 @@ async def test_a_connector_reports_the_accounts_it_reaches_linked_or_not(plugin)
     is reported rather than refused."""
     published = await plugin._acts.report_external_accounts(
         accounts=[
-            meridian.ExternalAccount(
-                external_account_id=LINKED, name="Interop", venue_account_type="Individual"
-            ),
+            meridian.ExternalAccount(external_account_id=LINKED, name="Interop"),
             meridian.ExternalAccount(
                 external_account_id=f"unlinked-{uuid.uuid4().hex[:8]}",
                 name="Roth IRA 5678",
-                venue_account_type="Roth IRA",
             ),
         ]
     )
@@ -938,18 +929,6 @@ async def test_an_account_kind_and_a_type_as_reported_beside_not_known_are_publi
                     "interop:account-type", "INDIVIDUAL", "Individual"
                 ),
             ),
-        ]
-    )
-    assert published.message_id
-
-
-async def test_the_venues_own_type_from_an_earlier_plugin_is_still_accepted(plugin) -> None:
-    # Deprecated in v11, accepted for the notice its stability gives.
-    published = await plugin._acts.report_external_accounts(
-        accounts=[
-            meridian.ExternalAccount(
-                external_account_id=LINKED, name="Interop", venue_account_type="Individual"
-            )
         ]
     )
     assert published.message_id

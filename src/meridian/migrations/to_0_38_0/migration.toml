@@ -19,6 +19,10 @@ named_datasets; Alert's due_by_ns and EntryMeta's published_at_ns; and
 meridian.bounds' counts follow them. The rows ReadMoves, ListUsageReports,
 SetReportsUsage and WithdrawPermission are ListMoves,
 ListInstrumentUsageReports, SetReportsInstrumentUsage and RevokePermission.
+Contract 31 removes three request fields deprecated since contract v11:
+an ExternalAccount's venue_account_type, and a holding's or a statement's
+currency_assumed and a holding's also_counted_in_cash. A keyword spelling one
+is dropped, and named for a person where it said something.
 Breaking: a plugin spelling an old name fails to import, is refused, or is
 never called.
 """
@@ -116,6 +120,40 @@ what = """HasField's or ClearField's argument naming one of those fields no othe
 message spells: "dealt_currency", "quote_currency", "reporting_currency", \
 "stripped_from", "due_by" and "event_time_ns" become the new names; "pair", "named" \
 and "destination" are left (`field-key`)"""
+
+[[rewrites]]
+rule = "venue-account-type-removed"
+what = """an ExternalAccount's `venue_account_type=`, which contract 31 removes \
+(deprecated since contract v11; a sidecar of 31 reads none), as a keyword of the SDK's \
+`ExternalAccount` or the wire's: the argument goes"""
+
+[[rewrites]]
+rule = "currency-assumed-removed"
+what = """a holding's or a statement's `currency_assumed=`, which contract 31 removes \
+(deprecated since contract v11; a sidecar of 31 reads none), as a keyword of the typed \
+ops `.record_holding(...)` and `.record_holdings_statement(...)` on any receiver, or of \
+their Params: the argument goes; a method of the plugin's own \
+of the name taking it keeps it"""
+
+[[rewrites]]
+rule = "counted-in-cash-removed"
+what = """a holding's `also_counted_in_cash=`, which contract 31 removes (deprecated \
+since contract v11; a sidecar of 31 reads none), as a keyword of the typed op \
+`.record_holding(...)` on any receiver, or of its Params: the argument goes; a \
+method of the plugin's own of the name taking it keeps it"""
+
+[[by_hand]]
+rule = "removed-field-said"
+what = """a removed field's keyword the rewrite dropped that said something -- \
+`currency_assumed=` or `also_counted_in_cash=` given anything but False, or \
+`venue_account_type=` anything but empty: a sidecar of contract 31 reads none of them"""
+instead = """say it as contract v11 does (0.16.0's account-kind, counted-once and \
+currency-provenance): the venue's type converted to account_kind= (or \
+account_kind_as_reported=meridian.edge.as_reported(...)); the cash of the currency \
+sent net of a holding the custodian also counts as cash, \
+provenance=[meridian.edge.derived("quantity", <your rule>)]; an assumed currency \
+sent with provenance=[meridian.edge.derived("market_value.currency_code", <your \
+rule>)]"""
 
 [[by_hand]]
 rule = "core-images"

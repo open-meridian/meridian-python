@@ -485,7 +485,9 @@ the source's own code verbatim, `OTHER` for one you cannot map), a statement's
 out where the venue reports none, which is not zero, and never compute one
 from another -- available is never the quantity less what is encumbered, and
 no sub-balances means none reported. Where
-the venue states no currency and you assume one, pass `currency_assumed=True`.
+the venue states no currency and you assume one, say so in the row's
+provenance: `provenance=[meridian.edge.derived("market_value.currency_code",
+rule)]`.
 Cash is a holding of the currency's cash instrument, which the security master
 names by `iso4217` (`meridian.Identifier(scheme="iso4217", value="USD")`).
 
@@ -548,9 +550,8 @@ await self.record_holdings_statement(
 
 A number inside a set, a `meridian.ReportedCollateral` or a holding's
 `meridian.ReportedLot` is converted and refused as a call's own is, naming its
-path (`figures[0].collateral[1].haircut`). Two sets naming one segment, a
-collateral balance neither posted nor received, and the three flat figures a
-plugin before 0.12.0 sent beside `figures` are refused before anything is
+path (`figures[0].collateral[1].haircut`). Two sets naming one segment, and a
+collateral balance neither posted nor received, are refused before anything is
 sent.
 
 ### Hearing what other plugins do
@@ -704,13 +705,12 @@ async with await meridian.connect(settings=SETTINGS, declaration=DECLARATION) as
 - **As reported**: a value that does not convert travels as the field's
   not-known value with the vendor's beside it, `edge.as_reported(scheme,
   code, text)`: an account's kind (`account_kind`,
-  `account_kind_as_reported`; the venue's own type is deprecated), and a
+  `account_kind_as_reported`), and a
   miss's asset class (`asset_class_as_reported`).
 - **Each asset once**: a custody plugin sends the cash of a currency net of
   any holding the custodian also counts as cash, with that provenance, and
-  withholds a statement it cannot serve clean; `also_counted_in_cash` and
-  `currency_assumed` are deprecated. The settled quantity and the pending by
-  value date (`meridian.ReportedPending`) are the custody role's.
+  withholds a statement it cannot serve clean. The settled quantity and the
+  pending by value date (`meridian.ReportedPending`) are the custody role's.
 - **A backfill**: a row sent again under its statement with a field a
   revision added, `backfill=edge.backfill("v11", "raw_record")`, is journaled
   beside the row as first recorded.
