@@ -247,9 +247,9 @@ DESIGN ?= ../meridian-design
 # pinned here by commit as the schema is pinned in pyproject.toml. Core's own
 # interop gate overrides this with its working tree, so a change to both lands
 # without either waiting on the other's push.
-# On this branch: core's contract-31 at c7296ef4 (C7, #187, merged);
+# On this branch: core's contract-31 at 624e32cd (P31b-5a, #189, merged);
 # main's pin moves at G9.
-CORE_REV   := c7296ef4443ec4b9842dae7b0f12bcf80c87de7d
+CORE_REV   := 624e32cd025b6c6d263aaa5bac0bdfdfed70224d
 CORE_PROTO ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):proto
 # And meridian-schema's, which core's import, at the revision vendored here.
 SCHEMA_PROTO ?= https://github.com/open-meridian/meridian-schema.git\#$(SCHEMA_REV):proto
