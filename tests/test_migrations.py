@@ -3147,3 +3147,82 @@ def test_core_images_pinned_below_contract_31_are_named(comment: str, left: list
     assert left_by_hand(result) == [("core-images", "Makefile", line) for line in left]
     (step,) = result.steps
     assert step.migration.breaking
+
+
+def _counted(result: migrations.Result) -> dict[str, int]:
+    (step,) = result.steps
+    counted: dict[str, int] = {}
+    for rules in step.rewrote.values():
+        for rule, places in rules.items():
+            counted[rule] = counted.get(rule, 0) + places
+    return counted
+
+
+def test_the_changed_events_classes_and_the_bounds_counts_are_renamed() -> None:
+    result = _names(
+        """\
+        from meridian import bounds
+        from meridian.bounds import SOURCE_CHOICE_NAMED_COUNT
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import OrderUpdatedEvent
+        from meridian.plugin.v1.operations_pb2 import PlacementUpdatedEvent as P
+
+        def heard(event: ops.BookingUpdatedEvent) -> ops.DerivedSeriesUpdatedEvent:
+            made = [ops.LocateUpdatedEvent(), ops.CustodialPositionUpdatedEvent()]
+            return [*made, OrderUpdatedEvent(), P()]
+
+        LIMITS = (
+            bounds.DERIVED_SERIES_UPDATED_EVENT_VALUES_COUNT,
+            bounds.DERIVED_SERIES_UPDATED_EVENT_FIGURES_COUNT,
+            bounds.DERIVED_SERIES_UPDATED_EVENT_NOT_EVALUATED_COUNT,
+            bounds.REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_COUNT,
+            bounds.SPOT_DATE_INPUTS_PAIR_COUNT,
+            bounds.TENOR_DATE_INPUTS_PAIR_COUNT,
+            bounds.SPOT_DATE_RULE_PAIR_COUNT,
+            SOURCE_CHOICE_NAMED_COUNT,
+        )
+        # OrderUpdatedEvent in a comment, OrderUpdatedEvents and a string stay.
+        KEPT = (OrderUpdatedEvents, "OrderUpdatedEvent", SPOT_DATE_INPUTS_PAIR_COUNTS)
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian import bounds
+        from meridian.bounds import SOURCE_CHOICE_NAMED_DATASETS_COUNT
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import OrderChangedEvent
+        from meridian.plugin.v1.operations_pb2 import PlacementChangedEvent as P
+
+        def heard(event: ops.BookingChangedEvent) -> ops.DerivedSeriesChangedEvent:
+            made = [ops.LocateChangedEvent(), ops.CustodialPositionChangedEvent()]
+            return [*made, OrderChangedEvent(), P()]
+
+        LIMITS = (
+            bounds.DERIVED_SERIES_CHANGED_EVENT_VALUES_COUNT,
+            bounds.DERIVED_SERIES_CHANGED_EVENT_FIGURES_COUNT,
+            bounds.DERIVED_SERIES_CHANGED_EVENT_NOT_EVALUATED_COUNT,
+            bounds.REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.SPOT_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.TENOR_DATE_INPUTS_PAIR_INSTRUMENT_IDS_COUNT,
+            bounds.SPOT_DATE_RULE_PAIR_INSTRUMENT_IDS_COUNT,
+            SOURCE_CHOICE_NAMED_DATASETS_COUNT,
+        )
+        # OrderUpdatedEvent in a comment, OrderUpdatedEvents and a string stay.
+        KEPT = (OrderUpdatedEvents, "OrderUpdatedEvent", SPOT_DATE_INPUTS_PAIR_COUNTS)
+        """
+    )
+    assert _counted(result) == {"changed-event-classes": 7, "bounds-counts": 9}
+    assert left_by_hand(result) == []
+
+
+def test_the_renamed_classes_and_counts_are_the_sdks() -> None:
+    from meridian import bounds
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for new in code.CLASSES.values():
+        assert hasattr(ops, new), new
+    for new in code.BOUNDS.values():
+        assert hasattr(bounds, new), new

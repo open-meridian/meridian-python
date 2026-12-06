@@ -25,6 +25,24 @@ never called.
 breaking = true
 rewrite = "rewrite.py"
 
+[[rewrites]]
+rule = "changed-event-classes"
+what = """the six events a record's change sends, wherever a name spells one -- an \
+import, `ops.OrderUpdatedEvent(...)`, an annotation: OrderUpdatedEvent, \
+PlacementUpdatedEvent, BookingUpdatedEvent, LocateUpdatedEvent, \
+CustodialPositionUpdatedEvent and DerivedSeriesUpdatedEvent become OrderChangedEvent \
+and the rest; a string or a comment naming one is left as it is"""
+
+[[rewrites]]
+rule = "bounds-counts"
+what = """meridian.bounds' counts that follow a renamed field, wherever a name spells \
+one: DERIVED_SERIES_UPDATED_EVENT_VALUES_COUNT, _FIGURES_COUNT and \
+_NOT_EVALUATED_COUNT become DERIVED_SERIES_CHANGED_EVENT_...; \
+REPORT_VALUE_DATE_ROLL_REQUEST_PAIR_COUNT, SPOT_DATE_INPUTS_PAIR_COUNT, \
+TENOR_DATE_INPUTS_PAIR_COUNT and SPOT_DATE_RULE_PAIR_COUNT become \
+..._PAIR_INSTRUMENT_IDS_COUNT; SOURCE_CHOICE_NAMED_COUNT becomes \
+SOURCE_CHOICE_NAMED_DATASETS_COUNT"""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
