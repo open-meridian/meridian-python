@@ -73,6 +73,15 @@ ARMS = {
     )
 }  # fmt: skip
 
+#: The role classes' handlers, following their arms (rows 43 to 48): a
+#: method so named in a class, and an attribute so named. A plugin's class
+#: overriding the old name would never be called.
+HANDLERS = {f"on_{old}": f"on_{new}" for old, new in ARMS.items()}
+
+#: Methods renamed wherever a class defines one or an attribute names one,
+#: each with its rule.
+_METHODS = {old: (new, "changed-handlers") for old, new in HANDLERS.items()}
+
 #: Names renamed wherever a name spells them, each with its rule: none is
 #: a word a plugin or a vendor would use for anything else.
 _NAMES = {
@@ -122,6 +131,7 @@ class _Names(cst.CSTTransformer):
         super().__init__()
         self.imports = imports
         self.rules: list[str] = []
+        self.classes = 0
         # Strings that are not a value of their own: a docstring, or a part
         # of an implicitly joined string.
         self.parts: set[int] = set()
@@ -169,13 +179,36 @@ class _Names(cst.CSTTransformer):
             )
         return node
 
+    def visit_ClassDef(self, node: cst.ClassDef) -> None:
+        self.classes += 1
+
+    def leave_ClassDef(
+        self, original_node: cst.ClassDef, updated_node: cst.ClassDef
+    ) -> cst.ClassDef:
+        self.classes -= 1
+        return updated_node
+
+    def leave_FunctionDef(
+        self, original_node: cst.FunctionDef, updated_node: cst.FunctionDef
+    ) -> cst.FunctionDef:
+        renamed = _METHODS.get(updated_node.name.value) if self.classes else None
+        if renamed is None:
+            return updated_node
+        new, rule = renamed
+        self.rules.append(rule)
+        return updated_node.with_changes(name=updated_node.name.with_changes(value=new))
+
     def leave_Attribute(
         self, original_node: cst.Attribute, updated_node: cst.Attribute
     ) -> cst.Attribute:
-        new = ARMS.get(updated_node.attr.value)
-        if new is None:
+        attr = updated_node.attr.value
+        renamed = _METHODS.get(attr) or (
+            (ARMS[attr], "delivery-arms") if attr in ARMS else None
+        )
+        if renamed is None:
             return updated_node
-        self.rules.append("delivery-arms")
+        new, rule = renamed
+        self.rules.append(rule)
         return updated_node.with_changes(attr=updated_node.attr.with_changes(value=new))
 
     def leave_Call(self, original_node: cst.Call, updated_node: cst.Call) -> cst.Call:
@@ -248,7 +281,7 @@ class _Names(cst.CSTTransformer):
 def _mentions(text: str) -> bool:
     """Whether the file spells any name this step rewrites: most do not,
     and are not parsed."""
-    return any(old in text for old in (*_NAMES, *ROWS, *ARMS))
+    return any(old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS))
 
 
 def rewrite(path: str, text: str) -> Rewritten:

@@ -3336,3 +3336,54 @@ def test_an_arms_name_as_a_string_elsewhere_is_left_by_hand() -> None:
         ("arm-key", "src/p/x.py", 1),
         ("arm-key", "src/p/x.py", 2),
     ]
+
+
+def test_a_role_classs_handlers_are_renamed_with_their_arms() -> None:
+    result = _names(
+        """\
+        from meridian.roles import oms
+
+
+        class Desk(oms.Role):
+            async def on_order_updated(self, heard):
+                await super().on_order_updated(heard)
+
+            async def on_placement_updated(self, heard): ...
+            async def on_booking_updated(self, heard): ...
+            async def on_locate_updated(self, heard): ...
+            async def on_custodial_position_updated(self, heard): ...
+            async def on_derived_series_updated(self, heard): ...
+
+
+        async def hear(trader, recorder):
+            await hear_row(recorder, "PlacementUpdated", trader.on_placement_updated)
+
+
+        def on_order_updated(heard): ...
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.roles import oms
+
+
+        class Desk(oms.Role):
+            async def on_order_changed(self, heard):
+                await super().on_order_changed(heard)
+
+            async def on_placement_changed(self, heard): ...
+            async def on_booking_changed(self, heard): ...
+            async def on_locate_changed(self, heard): ...
+            async def on_custodial_position_changed(self, heard): ...
+            async def on_derived_series_changed(self, heard): ...
+
+
+        async def hear(trader, recorder):
+            await hear_row(recorder, "PlacementChanged", trader.on_placement_changed)
+
+
+        def on_order_updated(heard): ...
+        """
+    )
+    assert _counted(result) == {"changed-handlers": 8, "changed-rows": 1}
+    assert left_by_hand(result) == []

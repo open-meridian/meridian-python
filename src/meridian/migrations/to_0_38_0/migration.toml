@@ -68,6 +68,15 @@ and the rest as an attribute and as a keyword of the SDK's `Delivery(...)`, and 
 string only where the wire's oneof is meant: HasField's or ClearField's argument, \
 or compared with (==, !=, in) or matched on a `WhichOneof(...)`"""
 
+[[rewrites]]
+rule = "changed-handlers"
+what = """a role class's handler, following its arm: a method defined in a class as \
+`on_order_updated`, `on_placement_updated`, `on_booking_updated`, \
+`on_locate_updated`, `on_custodial_position_updated` or \
+`on_derived_series_updated`, and an attribute so named (`super().on_order_updated`, \
+`trader.on_placement_updated`), become `on_order_changed` and the rest; a function \
+of the name outside a class is left"""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
