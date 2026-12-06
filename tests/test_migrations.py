@@ -3441,3 +3441,134 @@ def test_both_account_reads_become_list_accounts() -> None:
         "list-accounts-classes": 3,
     }
     assert left_by_hand(result) == []
+
+
+def test_the_sdks_fields_are_renamed_as_its_classes_and_typed_ops_keywords() -> None:
+    result = _names(
+        """\
+        import meridian
+        from meridian import Job, TenorDateInputs
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def act(self, book, alert, entry):
+            order = ops.Order(dealt_currency=E, quote_currency=U)
+            await book.propose_order(
+                account_id=A, dealt_currency=E, quote_currency=U
+            )
+            await self.create_placement(order_id=O, destination=VENUE)
+            await self.report_value_date_roll(pair=[EUR, USD], rolled_at_ns=1)
+            job = Job(reporting_currency=USD)
+            later = meridian.Job(reporting_currency=USD)
+            spot = ops.SpotDateInputs(pair=[EUR, USD])
+            tenor = TenorDateInputs(pair=[EUR, USD])
+            made = ops.Placement(destination=VENUE)
+            params = ops.CreatePlacementParams(destination=VENUE)
+            asked = ops.ProposeOrderParams(quote_currency=U)
+            rolled = ops.ReportValueDateRollParams(pair=[EUR, USD])
+            bond = ops.Bond(stripped_from=PARENT)
+            tenor = tenor, ops.SourceChoice(named=[DATASET])
+            due = ops.Alert(due_by=1), ops.EntryMeta(event_time_ns=2)
+            if alert.HasField("due_by") or entry.HasField('event_time_ns'):
+                order.ClearField("dealt_currency")
+            return order, job, later, spot, tenor, made, params, asked, rolled, bond, due
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        import meridian
+        from meridian import Job, TenorDateInputs
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        async def act(self, book, alert, entry):
+            order = ops.Order(dealt_currency_instrument_id=E, quote_currency_instrument_id=U)
+            await book.propose_order(
+                account_id=A, dealt_currency_instrument_id=E, quote_currency_instrument_id=U
+            )
+            await self.create_placement(order_id=O, destination_venue_id=VENUE)
+            await self.report_value_date_roll(pair_instrument_ids=[EUR, USD], rolled_at_ns=1)
+            job = Job(reporting_currency_instrument_id=USD)
+            later = meridian.Job(reporting_currency_instrument_id=USD)
+            spot = ops.SpotDateInputs(pair_instrument_ids=[EUR, USD])
+            tenor = TenorDateInputs(pair_instrument_ids=[EUR, USD])
+            made = ops.Placement(destination_venue_id=VENUE)
+            params = ops.CreatePlacementParams(destination_venue_id=VENUE)
+            asked = ops.ProposeOrderParams(quote_currency_instrument_id=U)
+            rolled = ops.ReportValueDateRollParams(pair_instrument_ids=[EUR, USD])
+            bond = ops.Bond(stripped_from_instrument_id=PARENT)
+            tenor = tenor, ops.SourceChoice(named_datasets=[DATASET])
+            due = ops.Alert(due_by_ns=1), ops.EntryMeta(published_at_ns=2)
+            if alert.HasField("due_by_ns") or entry.HasField('published_at_ns'):
+                order.ClearField("dealt_currency_instrument_id")
+            return order, job, later, spot, tenor, made, params, asked, rolled, bond, due
+        """
+    )
+    assert _counted(result) == {"field-keywords": 18, "field-has-field": 3}
+    assert left_by_hand(result) == []
+
+
+def test_a_plugins_own_fields_and_methods_of_the_old_names_are_left() -> None:
+    # A plugin's own record keeps its field (its stored rows use the name),
+    # its own propose_order keeps the keyword it takes, and a generic name
+    # as HasField's argument, an attribute read or a key is a person's; an
+    # attribute of self is the plugin's own, and not named.
+    result = _names(
+        """\
+        from dataclasses import dataclass, field
+
+        from meridian import analytics
+        from meridian.plugin.v1 import operations_pb2 as ops
+
+
+        @dataclass
+        class Fill:
+            dealt_currency: str = field(default="", metadata={"max_length": 64})
+
+
+        class Desk:
+            async def propose_order(self, *, dealt_currency, quote_currency=""):
+                return Fill(dealt_currency=dealt_currency)
+
+            async def place(self, row, choice, vendor):
+                await self.propose_order(dealt_currency=row.dealt_currency)
+                analytics.job(reporting_currency=USD)
+                helper(destination=VENUE, pair=PAIR)
+                if choice.HasField("named"):
+                    return vendor["pair"], {"stripped_from": 1}, ops.Order(side=1)
+                return "a dealt_currency", "pair_of", self.named
+        """
+    )
+    assert result.files == {}
+    assert left_by_hand(result) == [
+        ("field-own-op", "src/p/x.py", 17),
+        ("field-read", "src/p/x.py", 17),
+        ("field-key", "src/p/x.py", 20),
+        ("field-key", "src/p/x.py", 21),
+    ]
+
+
+def test_the_renamed_fields_are_the_sdks() -> None:
+    import inspect
+
+    import meridian
+    from meridian.plugin.v1 import operations_pb2 as ops
+
+    step = next(m for m in recorded() if m.target == "0.38.0")
+    code = step.module()
+    assert code is not None
+    for name, renamed in code.FIELDS.items():
+        for made in (getattr(ops, name, None), getattr(meridian, name, None)):
+            if made is None:
+                continue
+            fields = (
+                set(made.DESCRIPTOR.fields_by_name)
+                if hasattr(made, "DESCRIPTOR")
+                else set(inspect.signature(made).parameters)
+            )
+            for old, new in renamed.items():
+                assert new in fields and old not in fields, (name, new)
+    for op, renamed in code.OPS.items():
+        taken = set(inspect.signature(getattr(meridian.operations.Operations, op)).parameters)
+        for old, new in renamed.items():
+            assert new in taken and old not in taken, (op, new)

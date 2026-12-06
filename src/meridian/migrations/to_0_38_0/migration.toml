@@ -95,6 +95,28 @@ what = """the op's value classes, wherever a name spells one: \
 ReadAccountsForLinkingParams and ReadAccountsForLinkingResult become \
 ListAccountsParams and ListAccountsResult"""
 
+[[rewrites]]
+rule = "field-keywords"
+what = """a field that names another record by its ID, as a keyword of the SDK's own \
+class -- `Order`, `ProposeOrderParams` (dealt_currency, quote_currency), `Job` \
+(reporting_currency), `ReportValueDateRollParams`, `SpotDateInputs`, \
+`TenorDateInputs` (pair), `Placement`, `CreatePlacementParams` (destination), `Bond` \
+(stripped_from), `SourceChoice` (named), `Alert` (due_by) and `EntryMeta` \
+(event_time_ns), each imported from a meridian module or reached through one -- and \
+of the typed ops `.propose_order(...)`, `.create_placement(...)` and \
+`.report_value_date_roll(...)` on any receiver: they become \
+dealt_currency_instrument_id, quote_currency_instrument_id, \
+reporting_currency_instrument_id, pair_instrument_ids, destination_venue_id, \
+stripped_from_instrument_id, named_datasets, due_by_ns and published_at_ns; a keyword \
+of a class or function of the plugin's own, or of `analytics.job(...)`, is left"""
+
+[[rewrites]]
+rule = "field-has-field"
+what = """HasField's or ClearField's argument naming one of those fields no other \
+message spells: "dealt_currency", "quote_currency", "reporting_currency", \
+"stripped_from", "due_by" and "event_time_ns" become the new names; "pair", "named" \
+and "destination" are left (`field-key`)"""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \
@@ -114,3 +136,32 @@ be the arm, or a key of the plugin's own or a vendor's, which the migration cann
 tell apart and never rewrites"""
 instead = """where it names the wire's arm, write the new one ("order_changed" and the \
 rest); where it is the plugin's own key or a vendor's, keep it"""
+
+
+[[by_hand]]
+rule = "field-read"
+what = """an attribute named as one of those fields' old names (`.dealt_currency`, \
+`.quote_currency`, `.reporting_currency`, `.pair`, `.destination`, \
+`.stripped_from`, `.named`, `.due_by`, `.event_time_ns`), read or set: it may be the \
+wire's field or a field of the plugin's own record, whose stored rows use the name, \
+which the migration cannot tell apart and never rewrites"""
+instead = """where it reads the SDK's message or value class, write the new name \
+(`.dealt_currency_instrument_id` and the rest); where it is the plugin's own \
+record's field, keep it"""
+
+[[by_hand]]
+rule = "field-key"
+what = """a string whose whole value is one of those fields' old names ("pair", \
+"dealt_currency" and the rest): it may be a proto JSON key or a HasField argument, \
+or the plugin's own or a vendor's key, which the migration cannot tell apart and never \
+rewrites"""
+instead = """where it names the wire's field, write the new name; where it is the \
+plugin's own key or a vendor's, keep it"""
+
+[[by_hand]]
+rule = "field-own-op"
+what = """a call of `.propose_order`, `.create_placement` or `.report_value_date_roll` \
+keeping an old keyword because the plugin defines a method of that name taking it: \
+the migration cannot tell which the call reaches"""
+instead = """where the call reaches the SDK's typed op, write the new keyword; where it \
+reaches the plugin's own method, keep it, or rename both"""

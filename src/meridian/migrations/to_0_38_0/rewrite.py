@@ -102,6 +102,83 @@ _NAMES = {
 #: rewrite left naming ListAccounts twice keeps the first.
 _ACCOUNT_ROWS = ("ReadAccountsForLinking", "ReadAccountsForPlacement")
 
+_CURRENCIES = {
+    "dealt_currency": "dealt_currency_instrument_id",
+    "quote_currency": "quote_currency_instrument_id",
+}
+_PAIR = {"pair": "pair_instrument_ids"}
+_DESTINATION = {"destination": "destination_venue_id"}
+
+#: The fields a record's ID names (rows 1 to 15), by the SDK's class whose
+#: keyword spells one -- the wire's message, its plugin.v1 mirror, a typed
+#: op's Params, and the SDK's own value class of the name. Only these
+#: keywords are rewritten: a plugin's own record keeps a field so named,
+#: as its stored rows do, so an attribute read or a string is a person's.
+FIELDS = {
+    "Order": _CURRENCIES,
+    "ProposeOrderRequest": _CURRENCIES,
+    "ProposeOrderParams": _CURRENCIES,
+    "Job": {"reporting_currency": "reporting_currency_instrument_id"},
+    "ReportValueDateRollRequest": _PAIR,
+    "ReportValueDateRollParams": _PAIR,
+    "SpotDateRule": _PAIR,
+    "SpotDateInputs": _PAIR,
+    "TenorDateInputs": _PAIR,
+    "Placement": _DESTINATION,
+    "CreatePlacementRequest": _DESTINATION,
+    "CreatePlacementParams": _DESTINATION,
+    "Bond": {"stripped_from": "stripped_from_instrument_id"},
+    "SourceChoice": {"named": "named_datasets"},
+    "Alert": {"due_by": "due_by_ns"},
+    "EntryMeta": {"event_time_ns": "published_at_ns"},
+}
+
+#: The typed ops whose keywords follow their Params' fields, on any
+#: receiver, unless the plugin defines a method of the name taking the old
+#: keyword itself (`given`).
+OPS = {
+    "propose_order": _CURRENCIES,
+    "create_placement": _DESTINATION,
+    "report_value_date_roll": _PAIR,
+}
+
+#: Every old field name, and its new one.
+OLD_FIELDS = {old: new for renamed in FIELDS.values() for old, new in renamed.items()}
+
+#: The old names no plugin's own proto would spell, renamed as HasField's
+#: or ClearField's argument; `pair`, `named` and `destination` are not.
+_HAS_FIELD = {
+    old: new for old, new in OLD_FIELDS.items() if old not in ("pair", "named", "destination")
+}
+
+#: (op, old keyword) pairs a method of the plugin's own takes: its calls
+#: keep the keyword, and are named for a person.
+_own: set[tuple[str, str]] = set()
+
+
+class _Defs(cst.CSTVisitor):
+    def visit_FunctionDef(self, node: cst.FunctionDef) -> None:
+        renamed = OPS.get(node.name.value)
+        if renamed is None:
+            return
+        params = node.params
+        for param in (*params.posonly_params, *params.params, *params.kwonly_params):
+            if param.name.value in renamed:
+                _own.add((node.name.value, param.name.value))
+
+
+def given(files: dict[str, str]) -> None:
+    """The plugin's own methods of a typed op's name, read whole first."""
+    _own.clear()
+    for path, text in sorted(files.items()):
+        if not path.endswith(".py") or not any(f"def {op}" in text for op in OPS):
+            continue
+        try:
+            module = cst.parse_module(text)
+        except cst.ParserSyntaxError:
+            continue
+        module.visit(_Defs())
+
 
 def _value(node: cst.SimpleString) -> str | None:
     value = node.evaluated_value
@@ -270,11 +347,42 @@ class _Names(cst.CSTTransformer):
         if _method(updated_node, "HasField", "ClearField") and updated_node.args:
             first = updated_node.args[0]
             return updated_node.with_changes(
-                args=[first.with_changes(value=self._arm(first.value)), *updated_node.args[1:]]
+                args=[
+                    first.with_changes(value=self._field(first.value)),
+                    *updated_node.args[1:],
+                ]
             )
-        if sdk_callee(updated_node.func, self.imports) == "Delivery":
+        callee = sdk_callee(updated_node.func, self.imports)
+        if callee == "Delivery":
             return updated_node.with_changes(args=[self._keyword(a) for a in updated_node.args])
-        return updated_node
+        renamed = FIELDS.get(callee or "")
+        op = None
+        if renamed is None and isinstance(updated_node.func, cst.Attribute):
+            op = updated_node.func.attr.value
+            renamed = OPS.get(op)
+        if renamed is None:
+            return updated_node
+        return updated_node.with_changes(
+            args=[self._field_keyword(a, renamed, op) for a in updated_node.args]
+        )
+
+    def _field(self, node: cst.BaseExpression) -> cst.BaseExpression:
+        """HasField's or ClearField's argument: an arm, or a distinctive
+        field's old name, renamed."""
+        if isinstance(node, cst.SimpleString):
+            new = _HAS_FIELD.get(_value(node) or "")
+            if new is not None:
+                self.rules.append("field-has-field")
+                return _string(node, new)
+        return self._arm(node)
+
+    def _field_keyword(self, arg: cst.Arg, renamed: dict[str, str], op: str | None) -> cst.Arg:
+        old = None if arg.keyword is None else arg.keyword.value
+        new = None if old is None else renamed.get(old)
+        if new is None or arg.keyword is None or (op, old) in _own:
+            return arg
+        self.rules.append("field-keywords")
+        return arg.with_changes(keyword=arg.keyword.with_changes(value=new))
 
     def _keyword(self, arg: cst.Arg) -> cst.Arg:
         new = None if arg.keyword is None else ARMS.get(arg.keyword.value)
@@ -336,7 +444,7 @@ class _Names(cst.CSTTransformer):
 def _mentions(text: str) -> bool:
     """Whether the file spells any name this step rewrites: most do not,
     and are not parsed."""
-    return any(old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS))
+    return any(old in text for old in (*_NAMES, *ROWS, *ARMS, *_METHODS, *OLD_FIELDS))
 
 
 def rewrite(path: str, text: str) -> Rewritten:
@@ -355,11 +463,12 @@ class _Left(cst.CSTVisitor):
 
     def __init__(self) -> None:
         super().__init__()
-        self.found: list[tuple[int, str]] = []
+        self.found: set[tuple[int, str]] = set()
         self.parts: set[int] = set()
+        self.methods: set[int] = set()
 
     def _at(self, node: cst.CSTNode, rule: str) -> None:
-        self.found.append((self.get_metadata(PositionProvider, node).start.line, rule))
+        self.found.add((self.get_metadata(PositionProvider, node).start.line, rule))
 
     def visit_Expr(self, node: cst.Expr) -> None:
         if isinstance(node.value, cst.SimpleString):
@@ -374,6 +483,23 @@ class _Left(cst.CSTVisitor):
         value = _value(node) or ""
         if value in ARMS:
             self._at(node, "arm-key")
+        elif value in OLD_FIELDS:
+            self._at(node, "field-key")
+
+    def visit_Call(self, node: cst.Call) -> None:
+        func = node.func
+        if isinstance(func, cst.Attribute):
+            # A call's method is no field read: its receiver is visited.
+            self.methods.add(id(func))
+            renamed = OPS.get(func.attr.value, {})
+            if any(a.keyword is not None and a.keyword.value in renamed for a in node.args):
+                self._at(node, "field-own-op")
+
+    def visit_Attribute(self, node: cst.Attribute) -> None:
+        # An attribute of self or cls is the plugin's own object's.
+        own = isinstance(node.value, cst.Name) and node.value.value in ("self", "cls")
+        if node.attr.value in OLD_FIELDS and id(node) not in self.methods and not own:
+            self._at(node.attr, "field-read")
 
 
 def left(path: str, text: str) -> list[Finding]:
@@ -382,7 +508,7 @@ def left(path: str, text: str) -> list[Finding]:
             Finding("core-images", path, line, line_of(text, line))
             for line in core_pins(path, text, CONTRACT)
         ]
-    if not path.endswith(".py") or not any(old in text for old in ARMS):
+    if not path.endswith(".py") or not any(old in text for old in (*ARMS, *OLD_FIELDS)):
         return []
     found = _Left()
     MetadataWrapper(cst.parse_module(text)).visit(found)
