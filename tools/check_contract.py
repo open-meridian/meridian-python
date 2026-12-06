@@ -3,16 +3,17 @@
 and the contract number it declares is the bundle's.
 
 `make check-vendored` fetches meridian-schema at SCHEMA_REV, a full commit
-SHA, and runs meridian-schema's typed-operations generator there on the
-contract bundle (contract/) and boundaries/ alone, writing the SDK's output
-into that checkout. This holds the repository to it, and fails when:
+SHA, and runs meridian-schema's generators there -- the typed operations' on
+the contract bundle (contract/) and boundaries/ alone, and the bounds' on
+boundaries/fields.json -- writing the SDK's output into that checkout. This
+holds the repository to it, and fails when:
 
-  - a vendored file (the wire bindings, the bounds, the role suites, the data
-    dictionary, the order's transitions, the behaviour cases) differs from
+  - a vendored file (the wire bindings, the role suites, the data dictionary,
+    the order's transitions, the behaviour cases) differs from
     meridian-schema's, is missing, or is one meridian-schema does not have;
-  - a generated file (the typed operations and the role bases) differs from
-    the fresh generation, is missing, or is one the generator does not write,
-    such as a base no role names any longer;
+  - a generated file (the typed operations, the role bases and the bounds)
+    differs from the fresh generation, is missing, or is one the generator
+    does not write, such as a base no role names any longer;
   - SCHEMA_VERSION in src/meridian/client.py is not the bundle's contract
     number, as the bundle's manifest (contract/contract.json) gives it.
 
@@ -38,14 +39,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENDORED = {
     "src/meridian/v1": "gen/python/meridian/v1",
     "src/meridian/plugin": "gen/python/meridian/plugin",
-    "src/meridian/bounds.py": "gen/python/meridian/bounds.py",
     "src/meridian/suites.json": "boundaries/suites.json",
     "src/meridian/fields.json": "boundaries/fields.json",
     "src/meridian/transitions.json": "boundaries/transitions.json",
     "src/meridian/behaviours.json": "boundaries/behaviours.json",
 }
-# Written by the generator (--sdk), at the same path under the checkout.
-GENERATED = ("src/meridian/operations.py", "src/meridian/roles/_generated")
+# Written by the generators (typed_operations.py --sdk; bounds.py --python), at
+# the same path under the checkout.
+GENERATED = ("src/meridian/operations.py", "src/meridian/roles/_generated", "src/meridian/bounds.py")
 MANIFEST = "contract/contract.json"
 DECLARED = "src/meridian/client.py"
 DECLARED_LINE = re.compile(r'^SCHEMA_VERSION = "v(\d+)"$', re.M)
@@ -122,9 +123,9 @@ def _clean(scratch: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     }
     _write(schema, {"contract/contract.json": json.dumps({"contract": 30}),
                     **{f"gen/python/meridian/{k}": v for k, v in shared.items()
-                       if k.startswith(("v1/", "plugin/", "bounds"))},
+                       if k.startswith(("v1/", "plugin/"))},
                     **{f"src/meridian/{k}": v for k, v in shared.items()
-                       if k.startswith(("roles/", "operations"))},
+                       if k.startswith(("roles/", "operations", "bounds"))},
                     **{f"boundaries/{k}.json": f"{k}\n"
                        for k in ("suites", "fields", "transitions", "behaviours")}})
     _write(sdk, {**{f"src/meridian/{k}": v for k, v in shared.items()},
@@ -185,6 +186,8 @@ def self_test() -> int:
          "src/meridian/roles/_generated/retired.py"),
         ("a generated file missing", edit("src/meridian/operations.py", None),
          "src/meridian/operations.py"),
+        ("one byte of the generated bounds", one_byte("src/meridian/bounds.py"),
+         "src/meridian/bounds.py"),
         ("one byte of a vendored file", one_byte("src/meridian/suites.json"),
          "src/meridian/suites.json"),
         ("a binding meridian-schema does not have", edit("src/meridian/v1/extra_pb2.py", "x\n"),
@@ -239,8 +242,9 @@ def main() -> int:
         print(f"  {FIX}", file=sys.stderr)
         return 1
     count = len(files_under(pathlib.Path(args.schema) / GENERATED[1])) + 1
-    print(f"check-contract OK: the wire bindings, bounds, the contract's JSON and {count} typed-operations "
-          "files are meridian-schema's at the pin, and SCHEMA_VERSION is the bundle's contract")
+    print(f"check-contract OK: the wire bindings and the contract's JSON are meridian-schema's at the pin, "
+          f"{count} typed-operations files and the bounds its generators' there, and SCHEMA_VERSION "
+          "is the bundle's contract")
     return 0
 
 
