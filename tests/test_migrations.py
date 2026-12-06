@@ -3387,3 +3387,57 @@ def test_a_role_classs_handlers_are_renamed_with_their_arms() -> None:
     )
     assert _counted(result) == {"changed-handlers": 8, "changed-rows": 1}
     assert left_by_hand(result) == []
+
+
+def test_both_account_reads_become_list_accounts() -> None:
+    result = _names(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import ReadAccountsForLinkingParams
+
+
+        class Book:
+            async def read_accounts_for_linking(self, **_):
+                return ops.ReadAccountsForLinkingResult(accounts=[])
+
+
+        async def page(book, method):
+            granted = await book.read_accounts_for_linking(acting_for=1)
+            ROWS = ["ReadAccountsForLinking", "ReadAccountsForPlacement", "ListAccounts"]
+            BOTH = (
+                "ReadAccountsForLinking",
+                "ReadAccountsForPlacement",
+            )
+            ONE = ("ReadAccountsForPlacement", "ReadAccountsForLinking")
+            KEPT = ["ListAccounts", "ListAccounts"]
+            return method == "ReadAccountsForPlacement", ReadAccountsForLinkingParams
+        """
+    )
+    assert result.files["src/p/x.py"] == textwrap.dedent(
+        """\
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.plugin.v1.operations_pb2 import ListAccountsParams
+
+
+        class Book:
+            async def list_accounts(self, **_):
+                return ops.ListAccountsResult(accounts=[])
+
+
+        async def page(book, method):
+            granted = await book.list_accounts(acting_for=1)
+            ROWS = ["ListAccounts"]
+            BOTH = (
+                "ListAccounts",
+            )
+            ONE = ("ListAccounts",)
+            KEPT = ["ListAccounts", "ListAccounts"]
+            return method == "ListAccounts", ListAccountsParams
+        """
+    )
+    assert _counted(result) == {
+        "list-accounts-rows": 7,
+        "list-accounts-op": 2,
+        "list-accounts-classes": 3,
+    }
+    assert left_by_hand(result) == []

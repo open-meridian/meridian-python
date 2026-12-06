@@ -77,6 +77,24 @@ what = """a role class's handler, following its arm: a method defined in a class
 `trader.on_placement_updated`), become `on_order_changed` and the rest; a function \
 of the name outside a class is left"""
 
+[[rewrites]]
+rule = "list-accounts-rows"
+what = """the account reads, one row in contract 31 (N5): a string whose whole value is \
+"ReadAccountsForLinking" or "ReadAccountsForPlacement" becomes "ListAccounts"; a list, \
+tuple or set the rewrite leaves naming it twice keeps the first"""
+
+[[rewrites]]
+rule = "list-accounts-op"
+what = """the custody role's typed op: a method defined in a class as \
+`read_accounts_for_linking` (a test's stand-in) and an attribute so named \
+(`book.read_accounts_for_linking(...)`) become `list_accounts`"""
+
+[[rewrites]]
+rule = "list-accounts-classes"
+what = """the op's value classes, wherever a name spells one: \
+ReadAccountsForLinkingParams and ReadAccountsForLinkingResult become \
+ListAccountsParams and ListAccountsResult"""
+
 [[by_hand]]
 rule = "core-images"
 what = """the Makefile pins core's runtime or harness image for the plugin's e2e \

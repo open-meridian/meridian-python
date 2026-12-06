@@ -59,6 +59,9 @@ ROWS = {
     "ListUsageReports": ("ListInstrumentUsageReports", "n2-rows"),
     "SetReportsUsage": ("SetReportsInstrumentUsage", "n2-rows"),
     "WithdrawPermission": ("RevokePermission", "n2-rows"),
+    # N5: ListAccounts replaces both (rows 34 and 35).
+    "ReadAccountsForLinking": ("ListAccounts", "list-accounts-rows"),
+    "ReadAccountsForPlacement": ("ListAccounts", "list-accounts-rows"),
 }  # fmt: skip
 
 #: meridian.plugin.v1.Delivery's arms, renamed with their events (rows 28
@@ -80,14 +83,24 @@ HANDLERS = {f"on_{old}": f"on_{new}" for old, new in ARMS.items()}
 
 #: Methods renamed wherever a class defines one or an attribute names one,
 #: each with its rule.
-_METHODS = {old: (new, "changed-handlers") for old, new in HANDLERS.items()}
+_METHODS = {
+    **{old: (new, "changed-handlers") for old, new in HANDLERS.items()},
+    # The custody role's typed op, and a test's stand-in for it (row 36).
+    "read_accounts_for_linking": ("list_accounts", "list-accounts-op"),
+}
 
 #: Names renamed wherever a name spells them, each with its rule: none is
 #: a word a plugin or a vendor would use for anything else.
 _NAMES = {
     **{old: (new, "changed-event-classes") for old, new in CLASSES.items()},
     **{old: (new, "bounds-counts") for old, new in BOUNDS.items()},
+    "ReadAccountsForLinkingParams": ("ListAccountsParams", "list-accounts-classes"),
+    "ReadAccountsForLinkingResult": ("ListAccountsResult", "list-accounts-classes"),
 }
+
+#: The account reads' old rows, which become one: a list, tuple or set the
+#: rewrite left naming ListAccounts twice keeps the first.
+_ACCOUNT_ROWS = ("ReadAccountsForLinking", "ReadAccountsForPlacement")
 
 
 def _value(node: cst.SimpleString) -> str | None:
@@ -124,6 +137,36 @@ def _method(node: cst.BaseExpression, *names: str) -> bool:
         and isinstance(node.func, cst.Attribute)
         and node.func.attr.value in names
     )
+
+
+def _once(
+    original: cst.List | cst.Tuple | cst.Set, updated: cst.List | cst.Tuple | cst.Set
+) -> list[cst.BaseElement]:
+    """`updated`'s elements, with one "ListAccounts" of those this step made
+    from the account reads -- none where the plugin named it already -- and
+    every one the plugin wrote itself."""
+
+    def listed(element: cst.BaseElement) -> bool:
+        return isinstance(element.value, cst.SimpleString) and (
+            _value(element.value) == "ListAccounts"
+        )
+
+    pairs = list(zip(original.elements, updated.elements, strict=True))
+    made = [
+        isinstance(before.value, cst.SimpleString) and _value(before.value) in _ACCOUNT_ROWS
+        for before, _ in pairs
+    ]
+    held = any(listed(after) and not mine for (_, after), mine in zip(pairs, made, strict=True))
+    kept: list[cst.BaseElement] = []
+    for (_, after), mine in zip(pairs, made, strict=True):
+        if mine and listed(after):
+            if held:
+                if after is updated.elements[-1] and kept:
+                    kept[-1] = kept[-1].with_changes(comma=after.comma)
+                continue
+            held = True
+        kept.append(after)
+    return kept
 
 
 class _Names(cst.CSTTransformer):
@@ -178,6 +221,18 @@ class _Names(cst.CSTTransformer):
                 ]
             )
         return node
+
+    def leave_List(self, original_node: cst.List, updated_node: cst.List) -> cst.List:
+        return updated_node.with_changes(elements=_once(original_node, updated_node))
+
+    def leave_Tuple(self, original_node: cst.Tuple, updated_node: cst.Tuple) -> cst.Tuple:
+        elements = _once(original_node, updated_node)
+        if len(elements) == 1 and not isinstance(elements[0].comma, cst.Comma):
+            elements = [elements[0].with_changes(comma=cst.Comma())]
+        return updated_node.with_changes(elements=elements)
+
+    def leave_Set(self, original_node: cst.Set, updated_node: cst.Set) -> cst.Set:
+        return updated_node.with_changes(elements=_once(original_node, updated_node))
 
     def visit_ClassDef(self, node: cst.ClassDef) -> None:
         self.classes += 1
