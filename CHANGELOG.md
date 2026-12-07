@@ -6,6 +6,12 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+## 0.38.1 - 2026-12-07
+
+### Fixed
+
+- `meridian plugin migrate`'s step to 0.38.0 renames a `Delivery` arm or a handler only where the SDK's is meant: a plugin's own `order_updated` or `on_order_updated` method and its calls keep their names, and a place it cannot tell apart is left by hand. ([#72](https://github.com/open-meridian/meridian-python/pull/72))
+
 ## 0.38.0 - 2026-12-06
 
 ### Changed

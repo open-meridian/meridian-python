@@ -68,10 +68,12 @@ ROWS = {
 }  # fmt: skip
 
 #: meridian.plugin.v1.Delivery's arms, renamed with their events (rows 28
-#: to 33): as an attribute, a keyword of the SDK's Delivery, and a string
-#: only where the wire's oneof is meant -- HasField's or ClearField's
-#: argument, or compared with or matched on a WhichOneof. Elsewhere such a
-#: string could be anything's key, and is named for a person.
+#: to 33): as an attribute of a Delivery the step can see (`_delivery`), a
+#: keyword of the SDK's Delivery, and a string only where the wire's oneof
+#: is meant -- HasField's or ClearField's argument, or compared with or
+#: matched on a WhichOneof. Elsewhere the name could be the plugin's own or
+#: a vendor's -- a method of its own, a row's field -- and is named for a
+#: person (0.38.1), except as a call's method, which no arm is.
 ARMS = {
     f"{record}_updated": f"{record}_changed"
     for record in (
@@ -80,17 +82,18 @@ ARMS = {
 }  # fmt: skip
 
 #: The role classes' handlers, following their arms (rows 43 to 48): a
-#: method so named in a class, and an attribute so named. A plugin's class
-#: overriding the old name would never be called.
+#: method so named in a class deriving from the SDK's (a role class, or a
+#: class of the file deriving from one), and an attribute so named of self,
+#: cls or super() in one. A plugin's class overriding the old name would
+#: never be called. A class of the plugin's own keeps its methods (0.38.1):
+#: one of no base, unsaid; one whose base the step cannot see, and an
+#: attribute of another object, named for a person.
 HANDLERS = {f"on_{old}": f"on_{new}" for old, new in ARMS.items()}
 
 #: Methods renamed wherever a class defines one or an attribute names one,
-#: each with its rule.
-_METHODS = {
-    **{old: (new, "changed-handlers") for old, new in HANDLERS.items()},
-    # The custody role's typed op, and a test's stand-in for it (row 36).
-    "read_accounts_for_linking": ("list_accounts", "list-accounts-op"),
-}
+#: each with its rule: the custody role's typed op, and a test's stand-in
+#: for it (row 36).
+_METHODS = {"read_accounts_for_linking": ("list_accounts", "list-accounts-op")}
 
 #: Names renamed wherever a name spells them, each with its rule: none is
 #: a word a plugin or a vendor would use for anything else.
@@ -310,6 +313,12 @@ class _Names(cst.CSTTransformer):
         self.imports = imports
         self.rules: list[str] = []
         self.classes = 0
+        # The scopes the rewrite is in, innermost last: a class, whether it
+        # derives from the SDK's; a function, or the module, the names it
+        # binds to the SDK's Delivery.
+        self.scopes: list[bool | set[str]] = [set()]
+        # The file's classes deriving from the SDK's, so far.
+        self.roles: set[str] = set()
         # Strings that are not a value of their own: a docstring, or a part
         # of an implicitly joined string.
         self.parts: set[int] = set()
@@ -371,30 +380,102 @@ class _Names(cst.CSTTransformer):
 
     def visit_ClassDef(self, node: cst.ClassDef) -> None:
         self.classes += 1
+        role = any(
+            sdk_callee(base.value, self.imports) is not None
+            or (isinstance(base.value, cst.Name) and base.value.value in self.roles)
+            for base in node.bases
+        )
+        if role:
+            self.roles.add(node.name.value)
+        self.scopes.append(role)
 
     def leave_ClassDef(
         self, original_node: cst.ClassDef, updated_node: cst.ClassDef
     ) -> cst.ClassDef:
         self.classes -= 1
+        self.scopes.pop()
         return updated_node
+
+    def visit_FunctionDef(self, node: cst.FunctionDef) -> None:
+        params = node.params
+        self.scopes.append(
+            {
+                param.name.value
+                for param in (*params.posonly_params, *params.params, *params.kwonly_params)
+                if param.annotation is not None
+                and self._is_delivery(param.annotation.annotation)
+            }
+        )
 
     def leave_FunctionDef(
         self, original_node: cst.FunctionDef, updated_node: cst.FunctionDef
     ) -> cst.FunctionDef:
-        renamed = _METHODS.get(updated_node.name.value) if self.classes else None
+        self.scopes.pop()
+        name = updated_node.name.value
+        if name in HANDLERS and self.scopes[-1] is True:
+            renamed: tuple[str, str] | None = (HANDLERS[name], "changed-handlers")
+        else:
+            renamed = _METHODS.get(name) if self.classes else None
         if renamed is None:
             return updated_node
         new, rule = renamed
         self.rules.append(rule)
         return updated_node.with_changes(name=updated_node.name.with_changes(value=new))
 
+    def _is_delivery(self, node: cst.BaseExpression) -> bool:
+        """`node` names the SDK's Delivery: `ops.Delivery`, `Delivery`."""
+        return sdk_callee(node, self.imports) == "Delivery"
+
+    def _bind(self, target: cst.BaseExpression) -> None:
+        """`target`, a name, bound to the SDK's Delivery in this scope."""
+        bound = next(each for each in reversed(self.scopes) if isinstance(each, set))
+        if isinstance(target, cst.Name):
+            bound.add(target.value)
+
+    def visit_Assign(self, node: cst.Assign) -> None:
+        if isinstance(node.value, cst.Call) and self._is_delivery(node.value.func):
+            for target in node.targets:
+                self._bind(target.target)
+
+    def visit_AnnAssign(self, node: cst.AnnAssign) -> None:
+        if self._is_delivery(node.annotation.annotation) or (
+            isinstance(node.value, cst.Call) and self._is_delivery(node.value.func)
+        ):
+            self._bind(node.target)
+
+    def _delivery(self, node: cst.BaseExpression) -> bool:
+        """`node` is a Delivery the step can see: a name a parameter's
+        annotation or an assignment binds to the SDK's, `heard.message`, or
+        a Delivery made there."""
+        if isinstance(node, cst.Name):
+            return any(isinstance(each, set) and node.value in each for each in self.scopes)
+        if isinstance(node, cst.Call):
+            return self._is_delivery(node.func)
+        return dotted(node) == "heard.message"
+
+    def _role_self(self, node: cst.BaseExpression) -> bool:
+        """`node` is self, cls or super() in a class deriving from the
+        SDK's: a role class's handler, overridden or inherited."""
+        within = next((each for each in reversed(self.scopes) if isinstance(each, bool)), False)
+        return within and (
+            (isinstance(node, cst.Name) and node.value in ("self", "cls"))
+            or (
+                isinstance(node, cst.Call)
+                and isinstance(node.func, cst.Name)
+                and node.func.value == "super"
+            )
+        )
+
     def leave_Attribute(
         self, original_node: cst.Attribute, updated_node: cst.Attribute
     ) -> cst.Attribute:
         attr = updated_node.attr.value
-        renamed = _METHODS.get(attr) or (
-            (ARMS[attr], "delivery-arms") if attr in ARMS else None
-        )
+        if attr in HANDLERS and self._role_self(updated_node.value):
+            renamed: tuple[str, str] | None = (HANDLERS[attr], "changed-handlers")
+        elif attr in ARMS and self._delivery(updated_node.value):
+            renamed = (ARMS[attr], "delivery-arms")
+        else:
+            renamed = _METHODS.get(attr)
         if renamed is None:
             return updated_node
         new, rule = renamed
@@ -580,6 +661,9 @@ class _Left(cst.CSTVisitor):
         self.found: set[tuple[int, str]] = set()
         self.parts: set[int] = set()
         self.methods: set[int] = set()
+        # The scopes it is in, innermost last: a class, whether it names a
+        # base; a function, None.
+        self.scopes: list[bool | None] = []
 
     def _at(self, node: cst.CSTNode, rule: str) -> None:
         self.found.add((self.get_metadata(PositionProvider, node).start.line, rule))
@@ -600,6 +684,28 @@ class _Left(cst.CSTVisitor):
         elif value in OLD_FIELDS:
             self._at(node, "field-key")
 
+    def visit_ClassDef(self, node: cst.ClassDef) -> None:
+        self.scopes.append(
+            any(
+                not (isinstance(b.value, cst.Name) and b.value.value == "object")
+                for b in node.bases
+            )
+        )
+
+    def leave_ClassDef(self, original_node: cst.ClassDef) -> None:
+        self.scopes.pop()
+
+    def visit_FunctionDef(self, node: cst.FunctionDef) -> None:
+        # A handler's old name left defined in a class with a base: the
+        # base may be a role class the step could not see. A class of no
+        # base is the plugin's own.
+        if node.name.value in HANDLERS and self.scopes and self.scopes[-1]:
+            self._at(node.name, "arm-key")
+        self.scopes.append(None)
+
+    def leave_FunctionDef(self, original_node: cst.FunctionDef) -> None:
+        self.scopes.pop()
+
     def visit_Call(self, node: cst.Call) -> None:
         func = node.func
         if isinstance(func, cst.Attribute):
@@ -608,12 +714,20 @@ class _Left(cst.CSTVisitor):
             renamed = OPS.get(func.attr.value, {})
             if any(a.keyword is not None and a.keyword.value in renamed for a in node.args):
                 self._at(node, "field-own-op")
+        for arg in node.args:
+            if arg.keyword is not None and arg.keyword.value in ARMS:
+                self._at(arg, "arm-key")
 
     def visit_Attribute(self, node: cst.Attribute) -> None:
         # An attribute of self or cls is the plugin's own object's.
         own = isinstance(node.value, cst.Name) and node.value.value in ("self", "cls")
-        if node.attr.value in OLD_FIELDS and id(node) not in self.methods and not own:
+        attr = node.attr.value
+        if attr in OLD_FIELDS and id(node) not in self.methods and not own:
             self._at(node.attr, "field-read")
+        # An arm or a handler left on another object: a call's method is no
+        # arm, but may be a role object's handler.
+        if not own and (attr in HANDLERS or (attr in ARMS and id(node) not in self.methods)):
+            self._at(node.attr, "arm-key")
 
 
 def left(path: str, text: str) -> list[Finding]:

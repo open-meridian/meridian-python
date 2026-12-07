@@ -70,18 +70,23 @@ rule = "delivery-arms"
 what = """a Delivery's arm, renamed with its event: `.order_updated`, \
 `.placement_updated`, `.booking_updated`, `.locate_updated`, \
 `.custodial_position_updated` and `.derived_series_updated` become `.order_changed` \
-and the rest as an attribute and as a keyword of the SDK's `Delivery(...)`, and as a \
-string only where the wire's oneof is meant: HasField's or ClearField's argument, \
-or compared with (==, !=, in) or matched on a `WhichOneof(...)`"""
+and the rest as an attribute of a Delivery the step can see -- a name a parameter's \
+annotation or an assignment binds to the SDK's `Delivery`, `heard.message`, or a \
+`Delivery(...)` made there -- and as a keyword of the SDK's `Delivery(...)`, and as \
+a string only where the wire's oneof is meant: HasField's or ClearField's argument, \
+or compared with (==, !=, in) or matched on a `WhichOneof(...)`; a method of the \
+plugin's own so named, and its calls, are left (0.38.1)"""
 
 [[rewrites]]
 rule = "changed-handlers"
-what = """a role class's handler, following its arm: a method defined in a class as \
+what = """a role class's handler, following its arm: a method defined as \
 `on_order_updated`, `on_placement_updated`, `on_booking_updated`, \
 `on_locate_updated`, `on_custodial_position_updated` or \
-`on_derived_series_updated`, and an attribute so named (`super().on_order_updated`, \
-`trader.on_placement_updated`), become `on_order_changed` and the rest; a function \
-of the name outside a class is left"""
+`on_derived_series_updated` in a class deriving from one of the SDK's (`oms.Role`) \
+or from such a class of the same file, and an attribute so named of self, cls or \
+super() in one (`super().on_order_updated`), become `on_order_changed` and the \
+rest; a method of a class of the plugin's own, its calls, and a function of the \
+name outside a class are left (0.38.1)"""
 
 [[rewrites]]
 rule = "list-accounts-rows"
@@ -178,12 +183,18 @@ inspect` names -- and say the core and its contract in the comment above them \
 
 [[by_hand]]
 rule = "arm-key"
-what = """a string whose whole value is a Delivery's old arm ("order_updated" and the \
-five others) anywhere but HasField, ClearField or a WhichOneof's comparison: it may \
-be the arm, or a key of the plugin's own or a vendor's, which the migration cannot \
-tell apart and never rewrites"""
-instead = """where it names the wire's arm, write the new one ("order_changed" and the \
-rest); where it is the plugin's own key or a vendor's, keep it"""
+what = """a Delivery's old arm ("order_updated" and the five others) or a role \
+class's old handler ("on_order_updated" and the five others) where it may be the \
+SDK's or the plugin's own or a vendor's, which the migration cannot tell apart and \
+never rewrites: a string whose whole value is an arm anywhere but HasField, \
+ClearField or a WhichOneof's comparison; an arm read or set on anything but a \
+Delivery the step can see, or self or cls (no arm is a call's method); an arm as a \
+keyword of anything but the SDK's `Delivery(...)`; a handler named on anything but \
+self or cls, or on super() outside a role class; and a handler defined in a class whose base \
+the step cannot see"""
+instead = """where it names the wire's arm or the SDK's handler, write the new one \
+("order_changed", "on_order_changed" and the rest); where it is the plugin's own \
+name or key, or a vendor's, keep it"""
 
 
 [[by_hand]]
