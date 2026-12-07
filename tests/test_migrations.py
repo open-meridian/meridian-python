@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.37.2", "0.38.0")
+    assert (steps[-1].source, steps[-1].target) == ("0.38.0", "0.38.1")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -3286,7 +3286,7 @@ def test_a_deliverys_arm_is_renamed_where_only_the_wire_names_it() -> None:
         from meridian.plugin.v1 import operations_pb2 as pb
 
 
-        def arm(delivery, got):
+        def arm(delivery: pb.Delivery, got):
             made = pb.Delivery(order_updated=pb.OrderUpdatedEvent(), other=1)
             if delivery.HasField("placement_updated") or got.booking_updated.booking:
                 delivery.ClearField('locate_updated')
@@ -3305,9 +3305,9 @@ def test_a_deliverys_arm_is_renamed_where_only_the_wire_names_it() -> None:
         from meridian.plugin.v1 import operations_pb2 as pb
 
 
-        def arm(delivery, got):
+        def arm(delivery: pb.Delivery, got):
             made = pb.Delivery(order_changed=pb.OrderChangedEvent(), other=1)
-            if delivery.HasField("placement_changed") or got.booking_changed.booking:
+            if delivery.HasField("placement_changed") or got.booking_updated.booking:
                 delivery.ClearField('locate_changed')
             if delivery.WhichOneof("item") == "custodial_position_changed":
                 return made
@@ -3319,8 +3319,13 @@ def test_a_deliverys_arm_is_renamed_where_only_the_wire_names_it() -> None:
             return helper(order_updated=1)
         """
     )
-    assert _counted(result) == {"delivery-arms": 10, "changed-event-classes": 1}
-    assert left_by_hand(result) == []
+    # 0.38.1: `got` is no Delivery the step can see, and `helper` no
+    # Delivery: both a person's.
+    assert _counted(result) == {"delivery-arms": 9, "changed-event-classes": 1}
+    assert left_by_hand(result) == [
+        ("arm-key", "src/p/x.py", 6),
+        ("arm-key", "src/p/x.py", 15),
+    ]
 
 
 def test_an_arms_name_as_a_string_elsewhere_is_left_by_hand() -> None:
@@ -3379,14 +3384,66 @@ def test_a_role_classs_handlers_are_renamed_with_their_arms() -> None:
 
 
         async def hear(trader, recorder):
-            await hear_row(recorder, "PlacementChanged", trader.on_placement_changed)
+            await hear_row(recorder, "PlacementChanged", trader.on_placement_updated)
 
 
         def on_order_updated(heard): ...
         """
     )
-    assert _counted(result) == {"changed-handlers": 8, "changed-rows": 1}
-    assert left_by_hand(result) == []
+    # 0.38.1: `trader` may be a role object or the plugin's own: a person's.
+    assert _counted(result) == {"changed-handlers": 7, "changed-rows": 1}
+    assert left_by_hand(result) == [("arm-key", "src/p/x.py", 16)]
+
+
+#: 0.38.1: an arm or a handler is renamed only where the SDK's is meant.
+#: `tests/migrations/arms-0.37.2` spells the old names once per file, each
+#: file one case; `arms-0.38.0` is the plugin as the step leaves it. Per
+#: file: the rules that rewrote it, and the lines left by hand.
+ARMS_038: dict[str, tuple[dict[str, int], list[int]]] = {
+    # The sample desks' book: its own `order_updated`, defined and called,
+    # keeps its name; the role class's handlers and super() follow.
+    "own_method": ({"changed-handlers": 3}, []),
+    # A role class's handlers and its own calls of them, and a subclass of
+    # it in the file, are renamed; a class of no base keeps its own, unsaid;
+    # a class whose base is elsewhere, and a call on another object, are a
+    # person's.
+    "own_handler": ({"changed-handlers": 5}, [27, 39, 40, 44]),
+    # A vendor's row is no Delivery; the plugin's own attribute is unsaid.
+    "unrelated": ({}, [9, 10]),
+    # A parameter annotated as the SDK's Delivery, and names assigned one.
+    "delivery": ({"delivery-arms": 5, "changed-event-classes": 3}, []),
+    "heard_message": ({"delivery-arms": 1}, []),
+    # The SDK's Delivery(...) by either name; the plugin's own function's
+    # keyword is a person's.
+    "keywords": ({"delivery-arms": 2, "changed-event-classes": 2}, [19]),
+}
+
+
+@pytest.mark.parametrize("case", sorted(ARMS_038))
+def test_0_38_renames_an_arm_or_a_handler_only_where_the_sdks_is_meant(
+    tmp_path: Path, case: str
+) -> None:
+    result = migrated("arms-0.37.2", "0.37.2", "0.38.0", tmp_path)
+    path = f"src/arms/{case}.py"
+    assert (tmp_path / path).read_text() == (FIXTURES / "arms-0.38.0" / path).read_text()
+    rewrote, lines = ARMS_038[case]
+    (step,) = result.steps
+    assert step.rewrote.get(path, {}) == rewrote
+    assert [each for each in left_by_hand(result) if each[1] == path] == [
+        ("arm-key", path, line) for line in lines
+    ]
+
+
+def test_0_38_leaves_the_arms_plugin_as_recorded_and_then_as_it_is(tmp_path: Path) -> None:
+    migrated("arms-0.37.2", "0.37.2", "0.38.0", tmp_path)
+    assert tree(tmp_path) == tree(FIXTURES / "arms-0.38.0")
+    again = migrate(plugin_files(FIXTURES / "arms-0.38.0"), "0.37.2", "0.38.0")
+    assert again.files == {}
+    assert left_by_hand(again) == [
+        ("arm-key", f"src/arms/{case}.py", line)
+        for case, (_, lines) in sorted(ARMS_038.items())
+        for line in lines
+    ]
 
 
 def test_both_account_reads_become_list_accounts() -> None:

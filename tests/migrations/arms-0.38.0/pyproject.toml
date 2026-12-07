@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arms"
+version = "0.1.0"
+description = "A reporting plugin's hearing, cut to where it spells a Delivery's arm or a handler"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = ["open-meridian==0.38.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.meridian]
+roles = ["reporting", "operations"]

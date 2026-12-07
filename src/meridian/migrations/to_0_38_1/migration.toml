@@ -1,0 +1,16 @@
+# open-meridian 0.38.0 to 0.38.1: a fix to `meridian plugin migrate`'s step to
+# 0.38.0, with no contract change: nothing a plugin calls changed shape, so
+# only the pins move.
+from = "0.38.0"
+to = "0.38.1"
+summary = """
+A fix, with no contract change: the step to 0.38.0 renames a Delivery's arm
+and a role class's handler only where the SDK's is meant. A method of the
+plugin's own named like an arm (`order_updated`) or a handler
+(`on_order_updated`), and its calls, keep their names, where 0.38.0's step
+renamed the calls and not the method; an arm or a handler it cannot tell from
+the plugin's own is named for a person (`arm-key`). A plugin moved from 0.37.2
+by 0.38.1's command line gets the fixed step. Nothing a plugin calls changed
+shape: `meridian plugin migrate` moves the pins and changes no code.
+"""
+breaking = false
