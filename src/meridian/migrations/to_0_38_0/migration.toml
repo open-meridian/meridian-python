@@ -190,7 +190,7 @@ never rewrites: a string whose whole value is an arm anywhere but HasField, \
 ClearField or a WhichOneof's comparison; an arm read or set on anything but a \
 Delivery the step can see, or self or cls (no arm is a call's method); an arm as a \
 keyword of anything but the SDK's `Delivery(...)`; a handler named on anything but \
-self, cls or super() in a role class; and a handler defined in a class whose base \
+self or cls, or on super() outside a role class; and a handler defined in a class whose base \
 the step cannot see"""
 instead = """where it names the wire's arm or the SDK's handler, write the new one \
 ("order_changed", "on_order_changed" and the rest); where it is the plugin's own \

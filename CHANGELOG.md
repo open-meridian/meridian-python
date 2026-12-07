@@ -6,7 +6,7 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
-## 0.38.1 - 2026-12-06
+## 0.38.1 - 2026-12-07
 
 ### Fixed
 
