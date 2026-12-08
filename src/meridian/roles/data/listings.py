@@ -151,6 +151,7 @@ from ...plugin.v1 import operations_pb2 as ops
 from ...plugin.v1.operations_pb2 import Identifier
 from ...receive import Heard
 from .._generated.data import Role
+from .._tickers import TickerVenues
 from ._pages import _arrives, _terms
 from ._records import ConnectionRead as RoleConnectionRead
 from ._records import DatasetsRead as RoleDatasetsRead
@@ -466,6 +467,7 @@ class Feed(Role):
         timeliness: str = "",
         datasets_by_timeliness: Mapping[str, Mapping[str, str]] | None = None,
         mic_of: Callable[[str], str | None] | None = None,
+        ticker_venues: Iterable[str] = (),
     ) -> None:
         if not self.source_name:
             raise TypeError("a listings feed names its source (source_name)")
@@ -484,6 +486,11 @@ class Feed(Role):
         }
         #: A venue code's ISO 10383 MIC, where the plugin knows it.
         self.mic_of = mic_of
+        #: From 0.38.2: the venues the source serves, each a venue master ID
+        #: or a MIC, preferred first: a record holding no `symbol` names its
+        #: listing by its `ticker` under the first of them it holds one
+        #: under. None listed, none read.
+        self.ticker_venues = TickerVenues(ticker_venues)
         #: The plugin's `roles.Latency` and the edge's checks, where it keeps
         #: them: each row recorded unasked or for a standing want aged and
         #: judged at the edge (`at_the_edge`).
@@ -674,10 +681,19 @@ class Feed(Role):
         else:
             other = next((i for i in symbols if spelled(i.value)), None)
             if other is None:
-                return None
+                return await self._ticker_of(entity_id, record)
             symbol = spelled(other.value) or other.value
             await self._join(entity_id, symbol, other)
         self.products.put(entity_id, symbol)
+        return symbol
+
+    async def _ticker_of(self, entity_id: str, record: ops.InstrumentRecord) -> str | None:
+        """A record holding no symbol: its ticker under a venue the source
+        serves (`ticker_venues`), in the source's spelling; None for none."""
+        found = await self.ticker_venues.ticker(self, record, self.clock_ns())
+        symbol = spelled(found[0]) if found is not None else None
+        if symbol is not None:
+            self.products.put(entity_id, symbol)
         return symbol
 
     async def _join(self, entity_id: str, symbol: str, other: ops.Identifier) -> None:

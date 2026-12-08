@@ -114,7 +114,7 @@ import contextlib
 import inspect
 import json
 import logging
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
@@ -139,6 +139,7 @@ from ...operations import (
 )
 from ...plugin.v1 import operations_pb2 as ops
 from .._generated.connectivity import Role
+from .._tickers import TickerVenues
 from ._bookkeeping import (
     Sent,
     VenueRefused,
@@ -616,7 +617,16 @@ class Trader(Role):
         latency: Any = None,
         session: str = "orders",
         poll_seconds: Callable[[], float] | float = 5.0,
+        ticker_venues: Iterable[str] = (),
+        ticker_symbol: Callable[[str, str], str] | None = None,
     ) -> None:
+        #: From 0.38.2: the venues its connection routes to, each a venue
+        #: master ID or a MIC, preferred first. A record holding no `symbol`
+        #: is placed by its `ticker` under the first of them it holds one
+        #: under, as `ticker_symbol(ticker, venue)` spells it for the venue
+        #: (the venue as listed here), else as it is. None listed, none read.
+        self.ticker_venues = TickerVenues(ticker_venues)
+        self.ticker_symbol = ticker_symbol
         #: How long between its reads of the venue's orders (0.35: given
         #: here, where `run` took it before).
         self.poll_seconds = poll_seconds
@@ -1045,11 +1055,9 @@ class Trader(Role):
             await self._reject_unsupported(venue, placement, why)
             return
         found = await self.resolve_instrument(instrument_id=order.instrument_id)
-        symbol = symbol_of(found.instrument, venue.source) if found.found else ""
+        symbol = await self._symbol(found.instrument, venue) if found.found else ""
         if not symbol:
-            await self._reject_unsupported(
-                venue, placement, "the instrument's record holds no symbol to place it under"
-            )
+            await self._reject_unsupported(venue, placement, self._no_symbol())
             return
         asked = _asked(placement, order, symbol)
         worked = Worked(
@@ -1156,6 +1164,23 @@ class Trader(Role):
             return "the account's catalogue lists no such time in force for the order type"
         return ""
 
+    async def _symbol(self, record: ops.InstrumentRecord, venue: Venue) -> str:
+        """The symbol to place a record under: `symbol_of`'s, else its
+        ticker under a venue its connection routes to (`ticker_venues`)."""
+        symbol = symbol_of(record, venue.source)
+        if symbol:
+            return symbol
+        found = await self.ticker_venues.ticker(self, record, self._clock_ns())
+        if found is None:
+            return ""
+        ticker, listed = found
+        return ticker if self.ticker_symbol is None else self.ticker_symbol(ticker, listed)
+
+    def _no_symbol(self) -> str:
+        if not self.ticker_venues:
+            return "the instrument's record holds no symbol to place it under"
+        return "no symbol and no ticker under a venue this connection routes to"
+
     async def _reject_unsupported(
         self, venue: Venue, placement: ops.Placement, why: str
     ) -> None:
@@ -1197,7 +1222,7 @@ class Trader(Role):
             currency=(found.instrument.currency if found.found else "")
             or self.default_currency,
             venue_order_id=placement.venue_order_id,
-            symbol=symbol_of(found.instrument, venue.source) if found.found else "",
+            symbol=await self._symbol(found.instrument, venue) if found.found else "",
             account_id=placement.account_id,
             # A status not mapped that the book holds said: said no more
             # while the venue says it still.
