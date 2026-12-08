@@ -607,10 +607,12 @@ class Trader(Role):
     #: ID or a MIC, preferred first. A record holding no `symbol` is placed
     #: by its `ticker` under the first of them it holds one under, as
     #: `symbol_of_ticker(ticker, venue)` spells it for the venue (the venue
-    #: as listed here), else as it is. None listed, none read. A subclass
-    #: may name either here, the hook as a method; a keyword given overrides.
+    #: as listed here), else as it is. None listed, none read. From 0.39.0
+    #: only for a record of an asset class named (`ops.ASSET_CLASS_*`). A
+    #: subclass may name each here, the hook as a method; a keyword overrides.
     ticker_venues: Iterable[str] = ()
     symbol_of_ticker: Callable[[str, str], str] | None = None
+    ticker_asset_classes: Iterable[int] = (ops.ASSET_CLASS_EQUITY,)
 
     def __init__(
         self,
@@ -630,10 +632,9 @@ class Trader(Role):
         poll_seconds: Callable[[], float] | float = 5.0,
         ticker_venues: Iterable[str] | None = None,
         symbol_of_ticker: Callable[[str, str], str] | None = None,
+        ticker_asset_classes: Iterable[int] | None = None,
     ) -> None:
-        self._tickers = TickerVenues(
-            type(self).ticker_venues if ticker_venues is None else ticker_venues
-        )
+        self._tickers = TickerVenues.of(self, ticker_venues, ticker_asset_classes)
         self.ticker_venues = self._tickers
         #: The symbols noted beside sends, by placement, as last read.
         self._noted: dict[str, str] | None = None
@@ -1663,7 +1664,7 @@ class Trader(Role):
                     worked.ended_polls += 1
             watched = {w.code for w in self.working.values() if w.ended_polls <= ENDED_POLLS}
             codes = sorted(watched | (self.mapped() & set(await self._reached(venue))))
-            self._first_read = set()
+            self._first_read, unread = set(), ""
             for code in codes:
                 if code in self.mapped():
                     if code not in self.watched.since:
@@ -1672,7 +1673,7 @@ class Trader(Role):
                 try:
                     orders, key = await self._call(venue.orders, code)
                 except (VenueRefused, VenueUnanswered) as failed:
-                    self.shown.error = str(failed)
+                    unread = unread or str(failed)
                     log.warning("%s: the orders were not read: %s", code, failed)
                     continue
                 await self._read_orders(venue, code, orders, key)
@@ -1685,7 +1686,7 @@ class Trader(Role):
                 held=len(self.held),
                 unknown=sum(1 for w in self.working.values() if w.unknown or w.unanswered),
                 last_poll=self._now(),
-                error=self._unsafe,
+                error=self._unsafe or unread,
             )
 
     async def _read_orders(

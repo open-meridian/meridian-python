@@ -4,7 +4,10 @@
     meridian.roles.connectivity.TradingRead; "Enable trading" where
     `may_enable`, posting to `enable`; where `merged`, beside Connection's
     own sections, the key's row left out, Connection having said it, and an
-    account's order types and mapping left to the tool's answer. -#}
+    account's order types and mapping left to the tool's answer. From 0.39.0
+    each account's trading instruction (Active, Pause or Stop) heads its
+    Trading cell, and the last error heads "Orders last read" (its text the
+    row's note), so neither costs a row. -#}
 {% import "meridian/kit.html" as kit %}
 {% import "meridian/roles/_rows.html" as om %}
 <section class="panel">
@@ -15,7 +18,6 @@
 {% set key %}{% for each in trading.credentials %}{{ each.label }}: {{ "set" if each.set else "not set" }}{% if not loop.last %}; {% endif %}{% endfor %}{% endset %}
 {{ om.row("Key", key|trim or "No key needed") }}
 {% endif %}
-{% if trading.error %}{{ om.row("Last error", trading.error) }}{% endif %}
 </tbody></table>
 </section>
 <section class="panel">
@@ -29,7 +31,7 @@
 <thead><tr><th>Venue account code</th><th>Trading</th>{% if full %}<th class="wide-only">Order types</th><th class="wide-only">Mapped by its ems</th>{% endif %}{% if acts %}<th style="width:10rem"></th>{% endif %}</tr></thead>
 <tbody>
 {% for row in trading.accounts %}
-<tr><td><code>{{ row.venue_account_code }}</code></td><td>{{ "Enabled" if row.trading else "Read-only" }}</td>{% if full %}<td class="wide-only">{{ row.order_types|join(", ") or "None" }}</td><td class="wide-only">{{ "Yes" if row.mapped else "No" }}</td>{% endif %}
+<tr><td><code>{{ row.venue_account_code }}</code></td><td>{{ kit.badge(row.instruction|capitalize, {"pause": "warn", "stop": "bad"}.get(row.instruction, "good")) }} {{ "Enabled" if row.trading else "Read-only" }}</td>{% if full %}<td class="wide-only">{{ row.order_types|join(", ") or "None" }}</td><td class="wide-only">{{ "Yes" if row.mapped else "No" }}</td>{% endif %}
 {% if acts %}<td>{% if not row.trading %}{{ kit.action(enable, "Enable trading", kind="primary", fields={"venue_account_code": row.venue_account_code}, label="Enable trading on " ~ row.venue_account_code) }}{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody></table>
@@ -43,7 +45,7 @@
 {{ om.row("Working", trading.working) }}
 {{ om.row("Held back", trading.held, "by a pause or a stop in force") }}
 {{ om.row("Outcome unknown", trading.unknown, "asked about on each read, never sent again") }}
-{{ om.row("Orders last read", trading.last_poll or "Not yet") }}
+{% if trading.error %}{% set read %}{{ kit.badge("Error", "bad") }} {{ trading.last_poll or "Not yet" }}{% endset %}{{ om.row("Orders last read", read, trading.error) }}{% else %}{{ om.row("Orders last read", trading.last_poll or "Not yet") }}{% endif %}
 {{ om.row(updates_label|default("Orders read"), trading.updates or updates_none|default("Not yet")) }}
 </tbody></table>
 </section>
