@@ -151,7 +151,7 @@ from ...plugin.v1 import operations_pb2 as ops
 from ...plugin.v1.operations_pb2 import Identifier
 from ...receive import Heard
 from .._generated.data import Role
-from .._tickers import TickerVenues
+from .._tickers import Ticker, TickerVenues
 from ._pages import _arrives, _terms
 from ._records import ConnectionRead as RoleConnectionRead
 from ._records import DatasetsRead as RoleDatasetsRead
@@ -252,6 +252,12 @@ def close_of(day: dt.date) -> int:
     """The moment a business date's session closes: 16:00 New York."""
     moment = dt.datetime(day.year, day.month, day.day, tzinfo=NEW_YORK)
     return int(moment.timestamp()) * NS + DAY_END_MINUTE * 60 * NS
+
+
+def _midnight(day: dt.date) -> int:
+    """The moment a New York calendar date begins."""
+    moment = dt.datetime(day.year, day.month, day.day, tzinfo=NEW_YORK)
+    return int(moment.timestamp()) * NS
 
 
 def previous_close_of(day: dt.date) -> int:
@@ -457,6 +463,12 @@ class Feed(Role):
     #: How far back a restart's gap is backfilled at most: the trades
     #: dataset's default retention, past which the lake keeps none.
     backfill_ns: int = 2 * DAY_NS
+    #: From 0.38.2: the venues the source serves, each a venue master ID or
+    #: a MIC, preferred first: a record holding no `symbol` names its
+    #: listing by its `ticker` under the first of them it holds one under,
+    #: only while that ticker is valid, and never kept in storage. None
+    #: listed, none read. A keyword given overrides this.
+    ticker_venues: Iterable[str] = ()
 
     def __init__(
         self,
@@ -467,7 +479,7 @@ class Feed(Role):
         timeliness: str = "",
         datasets_by_timeliness: Mapping[str, Mapping[str, str]] | None = None,
         mic_of: Callable[[str], str | None] | None = None,
-        ticker_venues: Iterable[str] = (),
+        ticker_venues: Iterable[str] | None = None,
     ) -> None:
         if not self.source_name:
             raise TypeError("a listings feed names its source (source_name)")
@@ -486,11 +498,13 @@ class Feed(Role):
         }
         #: A venue code's ISO 10383 MIC, where the plugin knows it.
         self.mic_of = mic_of
-        #: From 0.38.2: the venues the source serves, each a venue master ID
-        #: or a MIC, preferred first: a record holding no `symbol` names its
-        #: listing by its `ticker` under the first of them it holds one
-        #: under. None listed, none read.
-        self.ticker_venues = TickerVenues(ticker_venues)
+        self._tickers = TickerVenues(
+            type(self).ticker_venues if ticker_venues is None else ticker_venues
+        )
+        self.ticker_venues = self._tickers
+        #: Each listing named by its ticker, in the source's spelling, with
+        #: when the ticker is valid: held in memory only, read while valid.
+        self._by_ticker: dict[str, Ticker] = {}
         #: The plugin's `roles.Latency` and the edge's checks, where it keeps
         #: them: each row recorded unasked or for a standing want aged and
         #: judged at the edge (`at_the_edge`).
@@ -641,18 +655,26 @@ class Feed(Role):
         out: list[str] = []
         for standing in self.standing.values():
             for subject in standing.subjects:
-                if self.products.symbols.get(subject) == symbol and subject not in out:
+                if self._listed(subject) == symbol and subject not in out:
                     out.append(subject)
         return out
 
     # ── Subjects and venues (W3.6, W3.1, W3.2, W3.14, W3.15) ─────────────
 
-    async def symbol_of(self, entity_id: str) -> str | None:
+    async def symbol_of(
+        self, entity_id: str, *, over: tuple[int, int] | None = None
+    ) -> str | None:
         """The listing a subject is, in this source's spelling; None where
-        its record carries no symbol, or is no record the deployment holds."""
+        its record carries no symbol, or is no record the deployment holds.
+        A listing named by its ticker is named only while the ticker is
+        valid, and, for a read `over` a range, only where it is valid over
+        all of it."""
         known = self.products.symbols.get(entity_id)
         if known:
             return known
+        named = self._named(entity_id)
+        if named is not None:
+            return named.value if over is None or named.covers(*over) else None
         if not self.reads_instruments:
             return None
         try:
@@ -681,20 +703,48 @@ class Feed(Role):
         else:
             other = next((i for i in symbols if spelled(i.value)), None)
             if other is None:
-                return await self._ticker_of(entity_id, record)
+                return await self._ticker_of(entity_id, record, over)
             symbol = spelled(other.value) or other.value
             await self._join(entity_id, symbol, other)
         self.products.put(entity_id, symbol)
         return symbol
 
-    async def _ticker_of(self, entity_id: str, record: ops.InstrumentRecord) -> str | None:
+    async def _ticker_of(
+        self, entity_id: str, record: ops.InstrumentRecord, over: tuple[int, int] | None
+    ) -> str | None:
         """A record holding no symbol: its ticker under a venue the source
-        serves (`ticker_venues`), in the source's spelling; None for none."""
-        found = await self.ticker_venues.ticker(self, record, self.clock_ns())
-        symbol = spelled(found[0]) if found is not None else None
-        if symbol is not None:
-            self.products.put(entity_id, symbol)
-        return symbol
+        serves (`ticker_venues`), in the source's spelling, held in memory
+        with when it is valid (`_named`); None for none."""
+        found = await self._tickers.ticker(self, record, self.clock_ns())
+        symbol = spelled(found.value) if found else None
+        if symbol is None:
+            return None
+        named = replace(found, value=symbol)
+        self._by_ticker[entity_id] = named
+        return symbol if over is None or named.covers(*over) else None
+
+    def _named(self, entity_id: str) -> Ticker | None:
+        """A listing named by its ticker, while the ticker is valid and the
+        source lists venues; forgotten once it is not."""
+        named = self._by_ticker.get(entity_id)
+        if named is None:
+            return None
+        now = self.clock_ns()
+        if self._tickers and named.covers(now, now + 1):
+            return named
+        del self._by_ticker[entity_id]
+        return None
+
+    def _listed(self, entity_id: str, over: tuple[int, int] | None = None) -> str:
+        """The listing a subject was named as, by its symbol or a ticker
+        still valid (over `over`, where given); "" for none."""
+        known = self.products.symbols.get(entity_id)
+        if known:
+            return known
+        named = self._named(entity_id)
+        if named is None or (over is not None and not named.covers(*over)):
+            return ""
+        return named.value
 
     async def _join(self, entity_id: str, symbol: str, other: ops.Identifier) -> None:
         """Report this source's symbol beside the one another source gave the
@@ -990,8 +1040,9 @@ class Feed(Role):
             subjects = self.settled(DAILY, subjects, span)
         symbols: dict[str, str] = {}
         uncovered: list[str] = []
+        window = (_midnight(first), _midnight(last + dt.timedelta(days=1)))
         for subject in subjects:
-            symbol = await self.symbol_of(subject)
+            symbol = await self.symbol_of(subject, over=window)
             if symbol is None:
                 uncovered.append(subject)
             else:
@@ -1200,7 +1251,7 @@ class Feed(Role):
             data_type=want.data_type,
         )
         past = self.restream()
-        over = [s for s in covered if self.products.symbols.get(s) in past]
+        over = [s for s in covered if self._listed(s) in past]
         # Past what one session may stream: settled for today's stream
         # alone, so the same subject's prices are still asked.
         await self._decline(
@@ -1231,10 +1282,10 @@ class Feed(Role):
     async def _history(self, last: ops.Trade) -> list[Trade]:
         """The trades the source states of `last`'s subject since it, as rows."""
         subject = last.meta.subjects[0].entity_id if last.meta.subjects else ""
-        symbol = self.products.symbols.get(subject)
+        since, now = last.meta.valid_from_ns, self.clock_ns()
+        symbol = self._listed(subject, (max(since, now - self.backfill_ns), now))
         if not symbol or self.source is None:
             return []
-        since, now = last.meta.valid_from_ns, self.clock_ns()
         source: Any = self.source
         found = await self._fetch(
             lambda: source.trades([symbol], max(since, now - self.backfill_ns), now)
@@ -1253,7 +1304,7 @@ class Feed(Role):
         ordered: list[str] = []
         for standing in self.standing.values() if self.streaming else ():
             for subject in standing.subjects:
-                symbol = self.products.symbols.get(subject)
+                symbol = self._listed(subject)
                 if symbol and symbol not in ordered:
                     ordered.append(symbol)
         limit = self.stream_limit
@@ -1362,14 +1413,15 @@ class Feed(Role):
         the source's trade history; the subjects it had nothing for."""
         symbols: dict[str, str] = {}
         uncovered: list[str] = []
+        now = self.clock_ns()
+        span = (from_ns, min(until_ns or now, now)) if from_ns else None
         for subject in subjects:
-            symbol = await self.symbol_of(subject)
+            symbol = await self.symbol_of(subject, over=span)
             if symbol is None:
                 uncovered.append(subject)
             else:
                 symbols[subject] = symbol
         await self._decline(TRADES, want_id, uncovered, "not_covered")
-        now = self.clock_ns()
         if not symbols or self.source is None or not from_ns or from_ns >= now:
             await self._decline(TRADES, want_id, list(symbols), "source_silent", settled=False)
             return list(symbols)
@@ -1617,12 +1669,12 @@ class Feed(Role):
         """Once today's close is final, its closes and bars for every listing
         served, unasked (the daily dataset's push mode)."""
         today = new_york_date(self.clock_ns())
-        if self.pushed == today or not self.products.symbols:
+        if self.pushed == today or not (self.products.symbols or self._by_ticker):
             return
         if self.clock_ns() < close_of(today) + FINAL_AFTER_NS:
             return
         self.pushed = today
-        subjects = sorted(self.products.symbols)
+        subjects = sorted(set(self.products.symbols) | set(self._by_ticker))
         for data_type in (PRICE, BAR):
             await self.daily(subjects, today, today, data_type=data_type)
 
@@ -1796,7 +1848,7 @@ def datasets_read(
         wants=wants,
         reads_instruments=feed.reads_instruments,
         standing_wants=len(feed.standing),
-        listings_mapped=len(feed.products.symbols),
+        listings_mapped=len(feed.products.symbols) + len(feed._by_ticker),
         listings_streamed=len(feed.streamed),
         past_stream_limit=len(feed.past_limit),
         restated=sum(c.restated for c in every),
