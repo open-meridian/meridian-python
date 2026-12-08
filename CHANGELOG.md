@@ -6,6 +6,12 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+## 0.38.2 - 2026-12-08
+
+### Added
+
+- The connectivity `Trader` and the listings `Feed` take `ticker_venues`: a record holding no `symbol` is named by its `ticker` under one of those venues. ([#PR](https://github.com/open-meridian/meridian-python/pull/PR))
+
 ## 0.38.1 - 2026-12-07
 
 ### Fixed

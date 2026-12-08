@@ -1,0 +1,14 @@
+# open-meridian 0.38.1 to 0.38.2: additive, with no contract change: nothing a
+# plugin calls changed shape, so only the pins move.
+from = "0.38.1"
+to = "0.38.2"
+summary = """
+Additive, with no contract change: the connectivity `Trader` and the listings
+`Feed` take `ticker_venues`, the venues a plugin's connection routes to or its
+source serves, each a venue master ID or a MIC. A record holding no `symbol`
+is then named by its `ticker` under the first of those venues it holds one
+under; the `Trader` spells it for the broker with `ticker_symbol(ticker,
+venue)`, where given. A plugin passing no venues reads no ticker, as before.
+`meridian plugin migrate` moves the pins and changes no code.
+"""
+breaking = false
