@@ -24,12 +24,15 @@ class AccountTrading:
     """One account the key reaches, as connectivity trades it: its venue
     account code, whether trading is enabled on it (read-only until the
     connectivity role's admin enables it), the order types its catalogue
-    offers, and whether its ems has mapped it on this instance."""
+    offers, whether its ems has mapped it on this instance, and (0.39.0) the
+    trading instruction in force on it (`trading_instruction`): `active`,
+    `pause` or `stop`."""
 
     venue_account_code: str
     trading: bool = False
     order_types: list[str] = field(default_factory=list)
     mapped: bool = False
+    trading_instruction: str = "active"
 
 
 @dataclass(frozen=True)

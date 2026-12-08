@@ -494,6 +494,7 @@ def ticker_record(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord
     return ops.InstrumentRecord(
         instrument_id=testing.INSTRUMENT,
         currency="USD",
+        asset_class=ops.ASSET_CLASS_EQUITY,
         identifiers=[ops.Identifier(scheme="ticker", value=ticker, source=venue, **dated)],
     )
 
@@ -504,6 +505,7 @@ class Routed(Rig):
 
     ticker_venues: tuple[str, ...] = (NASDAQ,)
     symbol_of_ticker: Any = None
+    ticker_asset_classes: Any = None
     now: Any = staticmethod(testing.clock)
 
     def make(self) -> connectivity.Trader:
@@ -518,6 +520,7 @@ class Routed(Rig):
             latency=self.latency,
             ticker_venues=self.ticker_venues,
             symbol_of_ticker=self.symbol_of_ticker,
+            ticker_asset_classes=self.ticker_asset_classes,
         )
         self.recorder.bind(trader)
         trader.started.set()
@@ -702,6 +705,14 @@ def test_a_ticker_under_a_mic_naming_another_venue_is_rejected() -> None:
 # ── The hook failing, two tickers, a restart: never the wrong security ──
 
 
+#: The reason kept where the plugin's hook spelled no symbol: the hook's name
+#: and its exception go to the log, never to a desk.
+SPELLED_NONE = (
+    "the instrument's record holds no symbol, "
+    "and the plugin spelled no symbol for its ticker {}"
+)
+
+
 def raising(ticker: str, venue: str) -> str:
     raise KeyError(ticker)
 
@@ -716,7 +727,7 @@ def test_a_hook_that_raises_rejects_naming_it_with_nothing_placed() -> None:
     (rejected,) = recorder.on("ReportPlacement")
     assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
     assert not [a for a in rig.fake.asked if a[0] == "place"]
-    assert "symbol_of_ticker" in why_rejected(rig) and "KeyError" in why_rejected(rig)
+    assert why_rejected(rig) == SPELLED_NONE.format("AAPL")
 
 
 def test_an_async_or_blank_hook_rejects_with_nothing_placed() -> None:
@@ -731,7 +742,7 @@ def test_an_async_or_blank_hook_rejects_with_nothing_placed() -> None:
 
         rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Odd)
         assert not [a for a in rig.fake.asked if a[0] == "place"], hook
-        assert "symbol_of_ticker gave no symbol" in why_rejected(rig), hook
+        assert why_rejected(rig) == SPELLED_NONE.format("AAPL"), hook
 
 
 def test_a_venue_master_failing_rejects_naming_it_with_nothing_placed() -> None:
@@ -1001,3 +1012,175 @@ def test_an_argument_given_overrides_the_class() -> None:
     refused = market_day(Recorder("broker"), ticker_record("BRK.B", NASDAQ), Unlisted)
     assert not refused.fake.held
     assert why_rejected(refused) == "the instrument's record holds no symbol to place it under"
+
+
+# ── The asset classes a plugin reads tickers for: equity unless it says ──
+
+#: The reason kept where a record's asset class is not one the plugin reads.
+NOT_ITS_CLASS = (
+    "the instrument's record holds no symbol, "
+    "and the plugin reads no ticker for its asset class"
+)
+
+
+def classed(asset_class: Any, **more: Any) -> ops.InstrumentRecord:
+    record = ticker_record("AAPL", NASDAQ)
+    record.asset_class = asset_class
+    for name, value in more.items():
+        setattr(record, name, value)
+    return record
+
+
+def test_an_option_record_holding_only_a_ticker_is_rejected_with_nothing_placed() -> None:
+    recorder = Recorder("broker")
+    option = classed(
+        ops.ASSET_CLASS_DERIVATIVE, instrument_type=ops.INSTRUMENT_TYPE_LISTED_OPTION
+    )
+    rig = market_day(recorder, option)
+    (rejected,) = recorder.on("ReportPlacement")
+    assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
+    assert not rig.fake.held and not [a for a in rig.fake.asked if a[0] == "place"]
+    assert why_rejected(rig) == NOT_ITS_CLASS
+
+
+def test_a_ticker_is_read_for_equity_alone_unless_the_plugin_names_more() -> None:
+    fund = classed(ops.ASSET_CLASS_FUND)
+    unnamed = market_day(Recorder("broker"), fund)
+    assert not unnamed.fake.held and why_rejected(unnamed) == NOT_ITS_CLASS
+    blank = market_day(Recorder("broker"), classed(ops.ASSET_CLASS_UNSPECIFIED))
+    assert not blank.fake.held, "a record stating no class is not taken for equity"
+
+    class Funds(Routed):
+        ticker_asset_classes = (ops.ASSET_CLASS_EQUITY, ops.ASSET_CLASS_FUND)
+
+    named = market_day(Recorder("broker"), fund, Funds)
+    assert [o.symbol for o in named.fake.held.values()] == ["AAPL"]
+
+
+def test_a_subclass_names_its_asset_classes_in_its_class() -> None:
+    class Funds(ClassLevel):
+        ticker_asset_classes = (ops.ASSET_CLASS_FUND,)
+
+    class Rigged(Subclassed):
+        def make(self) -> connectivity.Trader:
+            trader = Funds(
+                lambda: self.venue,
+                now=testing.clock,
+                sent=self.sent,
+                enabled=self.enabled,
+                scope=lambda: self.scope,
+                watched=self.watched,
+                market_zone=self.market_zone,
+            )
+            self.recorder.bind(trader)
+            trader.started.set()
+            return trader
+
+    rig = market_day(Recorder("broker"), classed(ops.ASSET_CLASS_FUND), Rigged)
+    assert [o.symbol for o in rig.fake.held.values()] == ["AAPL"]
+    equity = market_day(Recorder("broker"), classed(ops.ASSET_CLASS_EQUITY), Rigged)
+    assert not equity.fake.held, "its classes replace the default"
+
+
+# ── The poll's error, and each account's trading instruction, shown ──
+
+
+class Unauthorised(FakeVenue):
+    """A broker refusing every read of an account's orders."""
+
+    def orders(self, code: str) -> tuple[list[VenueOrder], str]:
+        raise VenueRefused("401", "Unauthorized", self.keep("refused", {}))
+
+
+def test_a_refused_read_of_the_orders_is_the_error_shown() -> None:
+    rig = Rig(Recorder("broker"), broker=Unauthorised(Rig.code))
+    run(rig.trader.poll())
+    assert rig.trader.shown.error == "401 Unauthorized"
+    assert rig.trader.shown.last_poll is not None
+    read = connectivity.trading_read(rig.trader, [], "Paper")
+    assert read.error == "401 Unauthorized"
+
+
+def test_the_trading_page_shows_the_error_beside_the_orders_last_read() -> None:
+    rig = Rig(Recorder("broker"), broker=Unauthorised(Rig.code))
+    run(rig.trader.poll())
+    pages = meridian.Pages("Fake broker", kit="0.12.0")
+
+    @pages.page("/admin/connections", "Trading", levels="admin",
+                answers=connectivity.TradingRead, name="read_trading")  # fmt: skip
+    def trading(request: meridian.Request) -> meridian.Response:
+        read = connectivity.trading_read(rig.trader, [], "Paper")
+        return pages.answer("meridian/roles/connectivity/trading.html", read, venue="Fake")
+
+    shown = PageClient(pages).get("/admin/connections", "admin").text
+    assert '<th scope="row">Last error</th>' not in shown, "no row of its own"
+    (row,) = [r for r in shown.split("<tr>") if "Orders last read</th>" in r]
+    assert "401 Unauthorized" in row
+
+
+def instructed(rig: Rig, value: Any, **target: Any) -> None:
+    """A trading instruction on `target` (an account, by default this
+    instance), heard."""
+    aimed = ops.TradingInstructionTarget(**(target or {"instance_id": rig.instance}))
+    instruction = ops.TradingInstruction(
+        target=aimed, value=value, entry=ops.EntryMeta(entry_id="ENT-1")
+    )
+    rig.recorder.answer(
+        "TradingInstructionChanged",
+        lambda _: ops.TradingInstructionChangedEvent(instruction=instruction),
+    )
+    run(
+        rig.recorder._hear(
+            {"TradingInstructionChanged": rig.trader.on_trading_instruction_changed}
+        )
+    )
+
+
+def shown_instructions(rig: Rig) -> list[str]:
+    accounts = connectivity.trading_read(rig.trader, [], "Paper").accounts
+    return [a.trading_instruction for a in accounts]
+
+
+def test_each_account_shows_the_trading_instruction_in_force() -> None:
+    rig = Rig(Recorder("broker"))
+    run(rig.poll())
+    assert shown_instructions(rig) == ["active"]
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_PAUSE)
+    assert shown_instructions(rig) == ["pause"]
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_STOP, account_id=testing.ACCOUNT)
+    assert shown_instructions(rig) == ["stop"], "a stop binds before a pause"
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_ACTIVE, account_id=testing.ACCOUNT)
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_ACTIVE)
+    assert shown_instructions(rig) == ["active"]
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_STOP, account_id="ACC-ANOTHER")
+    assert shown_instructions(rig) == ["active"], "another account's stop binds none here"
+    assert connectivity.trading_read(None, [], "Live").accounts == []
+
+
+def test_the_trading_page_shows_an_accounts_instruction_in_its_trading_cell() -> None:
+    rig = Rig(Recorder("broker"))
+    run(rig.poll())
+    pages = meridian.Pages("Fake broker", kit="0.12.0")
+
+    @pages.page("/admin/connections", "Trading", levels="admin",
+                answers=connectivity.TradingRead, name="read_trading")  # fmt: skip
+    def trading(request: meridian.Request) -> meridian.Response:
+        read = connectivity.trading_read(rig.trader, [], "Paper")
+        return pages.answer("meridian/roles/connectivity/trading.html", read, venue="Fake")
+
+    client = PageClient(pages)
+
+    def account_row() -> str:
+        (row,) = [r for r in client.get("/admin/connections", "admin").text.split("<tr>")
+                  if "<code>ACC-NUMBER-1</code>" in r]  # fmt: skip
+        return row
+
+    row = account_row()
+    assert "Enabled" in row and "badge" not in row, "an active account shows no badge"
+    data = client.call_tool("read_trading", level="admin").data
+    assert data["accounts"][0]["trading_instruction"] == "active"
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_PAUSE)
+    row = account_row()
+    assert "Enabled" in row and ">Pause<" in row
+    data = client.call_tool("read_trading", level="admin").data
+    assert data["accounts"][0]["trading_instruction"] == "pause"

@@ -4,7 +4,9 @@ master ID, or its ISO 10383 MIC -- and holds no `symbol`. The connectivity
 role's `Trader` and the data role's listings `Feed` read such a ticker only
 under a venue the plugin lists in code (`ticker_venues`), each by its venue
 master ID or its MIC, in the order the plugin prefers them. A plugin that
-lists none reads no ticker, as before.
+lists none reads no ticker, as before. From 0.39.0 a ticker is read only for
+a record of an asset class the plugin names (`ticker_asset_classes`), equity
+alone unless it names its own.
 
 A ticker is read only while it is valid: from its `valid_from_ns` and
 before its `valid_until_ns`, where either is set. Under the first listed
@@ -74,17 +76,34 @@ class Ticker:
 
 class TickerVenues:
     """The venues a plugin's connection routes to, or its source serves,
-    as the plugin listed them, each a venue master ID or a MIC."""
+    as the plugin listed them, each a venue master ID or a MIC; and the
+    asset classes it reads their tickers for."""
 
-    def __init__(self, listed: Iterable[str] = ()) -> None:
+    def __init__(
+        self, listed: Iterable[str] = (), classes: Iterable[int] = (ops.ASSET_CLASS_EQUITY,)
+    ) -> None:
         if isinstance(listed, str):
             listed = (listed,)
         #: As the plugin listed them, its preferred first; none, none read.
         self.listed: tuple[str, ...] = tuple(
             dict.fromkeys(v.strip() for v in listed if v.strip())
         )
+        #: The asset classes a record's ticker is read for.
+        self.classes = frozenset(int(c) for c in classes)
         #: Each MIC's venue master ID, and when the venue master answered it.
         self._ids: dict[str, tuple[str, int]] = {}
+
+    @classmethod
+    def of(
+        cls, role: Any, listed: Iterable[str] | None, classes: Iterable[int] | None
+    ) -> TickerVenues:
+        """A role's venues and classes: as given, else as its class names
+        them (`ticker_venues`, `ticker_asset_classes`)."""
+        kind = type(role)
+        return cls(
+            kind.ticker_venues if listed is None else listed,
+            kind.ticker_asset_classes if classes is None else classes,
+        )
 
     def __bool__(self) -> bool:
         return bool(self.listed)
@@ -95,8 +114,9 @@ class TickerVenues:
     async def ticker(self, role: Any, record: ops.InstrumentRecord, at_ns: int) -> Ticker:
         """The record's ticker valid at `at_ns` under the first listed venue
         it holds one under; none where it holds none, holds two different
-        ones there, or the plugin lists no venue. The venue master failing
-        raises, as any of the role's reads."""
+        ones there, is of an asset class the plugin does not read tickers
+        for, or the plugin lists no venue. The venue master failing raises,
+        as any of the role's reads."""
         held = [
             i
             for i in record.identifiers
@@ -104,6 +124,8 @@ class TickerVenues:
         ]
         if not self.listed or not held:
             return Ticker()
+        if record.asset_class not in self.classes:
+            return Ticker(why="the plugin reads no ticker for its asset class")
         for listed in self.listed:
             wanted = await self.venue_id(role, listed, at_ns)
             under = [
@@ -143,21 +165,24 @@ def spelled_by(hook: Callable[[str, str], Any] | None, found: Ticker) -> tuple[s
     """A ticker as the plugin's `symbol_of_ticker(ticker, venue)` spells it
     for its broker, else as it is; and why none where none. A hook that
     raises, or answers anything but a string holding a symbol -- an async
-    hook's awaitable too -- gives none, and never raises here."""
+    hook's awaitable too -- gives none, and never raises here: the hook and
+    what it did go to the log, and the reason says the plugin spelled none."""
     if hook is None:
         return found.value, ""
+    none = (
+        "the instrument's record holds no symbol, "
+        f"and the plugin spelled no symbol for its ticker {found.value}"
+    )
     try:
         said = hook(found.value, found.venue)
     except Exception as failed:  # noqa: BLE001 - the plugin's hook, said
         log.warning("symbol_of_ticker failed on the ticker %s: %r", found.value, failed)
-        return (
-            "",
-            f"symbol_of_ticker failed on the ticker {found.value}: {type(failed).__name__}",
-        )
+        return "", none
     if inspect.iscoroutine(said):
         said.close()
     if not isinstance(said, str) or not said.strip():
-        return "", f"symbol_of_ticker gave no symbol for the ticker {found.value}"
+        log.warning("symbol_of_ticker gave no symbol for the ticker %s: %r", found.value, said)
+        return "", none
     return said, ""
 
 

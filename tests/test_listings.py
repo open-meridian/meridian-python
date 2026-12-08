@@ -342,6 +342,7 @@ def ticker_only(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord:
     return ops.InstrumentRecord(
         instrument_id=QQQ,
         currency="USD",
+        asset_class=ops.ASSET_CLASS_EQUITY,
         identifiers=[ops.Identifier(scheme="ticker", value=ticker, source=venue, **dated)],
     )
 
@@ -421,3 +422,23 @@ async def test_a_feed_naming_its_venues_in_its_class_is_honoured() -> None:
     assert await feed.symbol_of(QQQ) == "QQQ"
     given, _ = ticker_lake(ticker_only("QQQ", ARCA), kind=Served, ticker_venues=())
     assert await given.symbol_of(QQQ) is None, "an argument given overrides the class"
+
+
+async def test_an_option_records_ticker_names_no_listing() -> None:
+    record = ticker_only("QQQ", ARCA)
+    record.asset_class = ops.ASSET_CLASS_DERIVATIVE
+    feed, _ = ticker_lake(record, ticker_venues=(ARCA,))
+    assert await feed.symbol_of(QQQ) is None
+
+
+async def test_a_funds_ticker_names_its_listing_where_the_feed_names_the_class() -> None:
+    record = ticker_only("QQQ", ARCA)
+    record.asset_class = ops.ASSET_CLASS_FUND
+    unnamed, _ = ticker_lake(record, ticker_venues=(ARCA,))
+    assert await unnamed.symbol_of(QQQ) is None, "equity alone, unless the feed says"
+    named, _ = ticker_lake(
+        record,
+        ticker_venues=(ARCA,),
+        ticker_asset_classes=(ops.ASSET_CLASS_EQUITY, ops.ASSET_CLASS_FUND),
+    )
+    assert await named.symbol_of(QQQ) == "QQQ"

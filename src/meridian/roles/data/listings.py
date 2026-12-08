@@ -457,8 +457,10 @@ class Feed(Role):
     #: a MIC, preferred first: a record holding no `symbol` names its
     #: listing by its `ticker` under the first of them it holds one under,
     #: only while that ticker is valid, and never kept in storage. None
-    #: listed, none read. A keyword given overrides this.
+    #: listed, none read. From 0.39.0 only for a record of an asset class
+    #: named (`ops.ASSET_CLASS_*`). A keyword given overrides each.
     ticker_venues: Iterable[str] = ()
+    ticker_asset_classes: Iterable[int] = (ops.ASSET_CLASS_EQUITY,)
 
     def __init__(
         self,
@@ -470,6 +472,7 @@ class Feed(Role):
         datasets_by_timeliness: Mapping[str, Mapping[str, str]] | None = None,
         mic_of: Callable[[str], str | None] | None = None,
         ticker_venues: Iterable[str] | None = None,
+        ticker_asset_classes: Iterable[int] | None = None,
     ) -> None:
         if not self.source_name:
             raise TypeError("a listings feed names its source (source_name)")
@@ -488,9 +491,7 @@ class Feed(Role):
         }
         #: A venue code's ISO 10383 MIC, where the plugin knows it.
         self.mic_of = mic_of
-        self._tickers = TickerVenues(
-            type(self).ticker_venues if ticker_venues is None else ticker_venues
-        )
+        self._tickers = TickerVenues.of(self, ticker_venues, ticker_asset_classes)
         self.ticker_venues = self._tickers
         #: Each listing named by its ticker, in the source's spelling, with
         #: when the ticker is valid: held in memory only, read while valid.
