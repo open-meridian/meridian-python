@@ -114,7 +114,7 @@ import contextlib
 import inspect
 import json
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
@@ -139,7 +139,7 @@ from ...operations import (
 )
 from ...plugin.v1 import operations_pb2 as ops
 from .._generated.connectivity import Role
-from .._tickers import Ticker, TickerVenues, spelled_by
+from .._tickers import TickerVenues, _noting, _symbol, _symbol_filled, _symbol_noted, symbol_of
 from ._bookkeeping import (
     Sent,
     VenueRefused,
@@ -1067,7 +1067,7 @@ class Trader(Role):
             await self._reject_unsupported(venue, placement, why)
             return
         found = await self.resolve_instrument(instrument_id=order.instrument_id)
-        symbol, why = await self._symbol(found.instrument, venue)
+        symbol, why = await _symbol(self, found.instrument, venue.source)
         if not symbol:
             await self._reject_unsupported(venue, placement, why)
             return
@@ -1092,7 +1092,7 @@ class Trader(Role):
             self,
             self._sent,
             pid,
-            self._noting(pid, keep, lambda: self._call(venue.place, code, asked)),
+            _noting(self, pid, keep, lambda: self._call(venue.place, code, asked)),
             source=venue.source,
         )
         if placed.state == "placed" and self.latency is not None:
@@ -1179,63 +1179,6 @@ class Trader(Role):
             return "the account's catalogue lists no such time in force for the order type"
         return ""
 
-    async def _symbol(self, record: ops.InstrumentRecord, venue: Venue) -> tuple[str, str]:
-        """The symbol to place a record under, and why none where none:
-        `symbol_of`'s, else its ticker under a venue its connection routes
-        to (`ticker_venues`), as `symbol_of_ticker` spells it. Never raises."""
-        symbol = symbol_of(record, venue.source)
-        if symbol:
-            return symbol, ""
-        if not self._tickers:
-            return "", "the instrument's record holds no symbol to place it under"
-        try:
-            found = await self._tickers.ticker(self, record, self._clock_ns())
-        except Exception as failed:  # noqa: BLE001 - the venue master's failure, said
-            log.warning("a ticker's venue was not read: %s", failed)
-            found = Ticker(why="the venue master was not reached to read its ticker")
-        if not found:
-            why = found.why or "no ticker under a venue this connection routes to"
-            return "", f"the instrument's record holds no symbol, and {why}"
-        return spelled_by(self.symbol_of_ticker, found)
-
-    def _noting(
-        self, pid: str, symbol: str, send: Callable[[], Awaitable[Any]]
-    ) -> Callable[[], Awaitable[Any]]:
-        """`send`, the symbol it sends under noted first where `symbol` is
-        given: after the placement's own note (`place_once`), so a placement
-        noted under two symbols was never sent. A note that fails is logged
-        and the send goes on: worked again, it is named as its record
-        names it."""
-
-        async def noted() -> Any:
-            if symbol:
-                try:
-                    self._sent.note(_symbol_sent(pid, symbol))
-                except OSError as failed:
-                    log.warning(
-                        "%s: the symbol it is sent under was not noted: %s", pid, failed
-                    )
-                else:
-                    if self._noted is not None:
-                        self._noted[pid] = symbol
-            return await send()
-
-        return noted
-
-    def _symbol_noted(self, pid: str, held: str) -> str:
-        """The symbol a placement was sent under: as noted beside its send
-        (`_noting`), else `held`, its record's own. The notes are read once
-        a start, and again for a record holding no symbol of its own."""
-        if self._noted is None or (not held and pid not in self._noted):
-            self._noted = {}
-            with contextlib.suppress(OSError):
-                for name in self._sent:
-                    kind, _, rest = name.partition(":")
-                    placed, _, symbol = rest.partition(":")
-                    if kind == "symbol" and symbol:
-                        self._noted[placed] = symbol
-        return self._noted.get(pid) or held
-
     async def _reject_unsupported(
         self, venue: Venue, placement: ops.Placement, why: str
     ) -> None:
@@ -1278,7 +1221,8 @@ class Trader(Role):
             or self.default_currency,
             venue_order_id=placement.venue_order_id,
             # As it was sent: never named again, by a ticker or the hook.
-            symbol=self._symbol_noted(
+            symbol=_symbol_noted(
+                self,
                 placement.placement_id,
                 symbol_of(found.instrument, venue.source) if found.found else "",
             ),
@@ -1317,7 +1261,8 @@ class Trader(Role):
             self,
             self._sent,
             worked.placement_id,
-            self._noting(
+            _noting(
+                self,
                 worked.placement_id,
                 keep,
                 lambda: self._call(venue.request_quotes, worked.code, asked),  # type: ignore[attr-defined]
@@ -2247,7 +2192,7 @@ class Trader(Role):
             return
         at = at or self._now()
         traded = self._trade_date(at, record.market_zone)
-        await self._symbol_filled(venue, worked, record, at)
+        await _symbol_filled(self, venue.source, worked, record.symbol, _ns(at))
         settles = await self.compute_date(
             settlement=ops.SettlementDateInputs(
                 instrument_id=worked.instrument_id, trade_date=traded.isoformat()
@@ -2293,36 +2238,6 @@ class Trader(Role):
         worked.fills.append((derived, filled, traded.isoformat()))
         worked.filled = filled
         worked.average = record.average
-
-    async def _symbol_filled(
-        self, venue: Venue, worked: Worked, record: VenueOrder, at: datetime
-    ) -> None:
-        """The venue's symbol on a fill, where it is not the symbol placed:
-        resolved by the fill's time and reported missing where it names none
-        of the deployment's records, once per symbol."""
-        said = record.symbol
-        if not said or said == worked.symbol or said in worked.symbols:
-            return
-        worked.symbols.add(said)
-        identifiers = [ops.Identifier(scheme="symbol", value=said, source=venue.source)]
-        found = await self.resolve_identifier(identifiers=identifiers, as_of_ns=_ns(at))
-        if found.found:
-            if found.instrument_id != worked.instrument_id:
-                log.warning(
-                    "%s: filled under %s, which names %s, not the order's %s",
-                    worked.placement_id,
-                    said,
-                    found.instrument_id,
-                    worked.instrument_id,
-                )
-            return
-        await self.report_missing_instrument(
-            source=venue.source,
-            identifiers=identifiers,
-            as_of_ns=_ns(at),
-            reason=found.miss_reason or ops.MISS_REASON_NOT_FOUND,
-            observed_at_ns=_ns(self._now()),
-        )
 
     async def _busts(self, worked: Worked, filled: Decimal, key: str) -> None:
         """Each fill reported beyond what the venue now states filled, busted."""
@@ -2610,22 +2525,6 @@ class Trader(Role):
                 log.warning("this poll stopped: %s", failed)
             every = self.poll_seconds
             await asyncio.sleep(every() if callable(every) else every)
-
-
-def symbol_of(record: ops.InstrumentRecord, source: str) -> str:
-    """The symbol the venue names an instrument by: a symbol under the
-    venue's own source first, any symbol else; "" for none."""
-    symbols = [held for held in record.identifiers if held.scheme == "symbol" and held.value]
-    for held in symbols:
-        if held.source == source:
-            return str(held.value)
-    return str(symbols[0].value) if symbols else ""
-
-
-def _symbol_sent(placement_id: str, symbol: str) -> str:
-    """The name a placement's symbol is noted under, beside its send, where
-    its record does not hold it (0.38.2)."""
-    return f"symbol:{placement_id}:{symbol}"
 
 
 def _asked(placement: ops.Placement, order: ops.Order, symbol: str) -> Asked:
