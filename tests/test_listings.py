@@ -304,3 +304,120 @@ async def test_a_pass_records_the_live_datasets_liveness_once_when_heard() -> No
     assert [r.liveness[0].alive_at_ns for r in recorder.on("RecordLiveness")] == [
         EVENING, EVENING + listings.NS,
     ]  # fmt: skip
+
+
+# ── A record named by its ticker alone ──────────────────────────────────
+
+#: The listing venue's master ID, as the platform names a listing.
+ARCA = "VEN-01M5XZVVMW5WSASNRRYCFJ0ARC"
+
+
+def ticker_lake(
+    record: ops.InstrumentRecord,
+    *,
+    clock: Any = None,
+    products: listings.Listings | None = None,
+    kind: type[Lake] = Lake,
+    **routed: Any,
+) -> tuple[Lake, Recorder]:
+    """A feed listing the venues its source serves (`ticker_venues`), the
+    deployment answering `record` for any instrument."""
+    recorder = Recorder("brokerage-1")
+    made = recorder.bind(
+        kind(
+            Broker(),
+            products or listings.Listings(None),
+            clock_ns=clock or (lambda: EVENING),
+            **routed,
+        )
+    )
+    recorder.answer(
+        "ResolveInstrument",
+        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
+    )
+    return made, recorder
+
+
+def ticker_only(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord:
+    return ops.InstrumentRecord(
+        instrument_id=QQQ,
+        currency="USD",
+        identifiers=[ops.Identifier(scheme="ticker", value=ticker, source=venue, **dated)],
+    )
+
+
+async def test_a_ticker_under_a_listed_venue_names_the_listing() -> None:
+    feed, recorder = ticker_lake(ticker_only("brk/b", ARCA), ticker_venues=(ARCA,))
+    assert await feed.symbol_of(QQQ) == "BRK.B", "in the source's one spelling"
+    assert recorder.on("ResolveIdentifier") == [], "a ticker is the platform's, not joined"
+
+
+async def test_a_ticker_under_a_venue_not_listed_names_none() -> None:
+    feed, _ = ticker_lake(
+        ticker_only("QQQ", "VEN-01OTHERVENUE0000000000000"), ticker_venues=(ARCA,)
+    )
+    assert await feed.symbol_of(QQQ) is None
+
+
+async def test_a_feed_listing_no_venue_reads_no_ticker() -> None:
+    feed, recorder = ticker_lake(ticker_only("QQQ", ARCA), ticker_venues=())
+    assert await feed.symbol_of(QQQ) is None
+    assert recorder.on("ResolveVenue") == []
+
+
+async def test_a_ticker_names_its_listing_only_while_valid() -> None:
+    at = [EVENING]
+    feed, _ = ticker_lake(
+        ticker_only("QQQ", ARCA, valid_until_ns=EVENING + 1),
+        clock=lambda: at[0],
+        ticker_venues=(ARCA,),
+    )
+    feed.standing["WNT-1"] = listings.Standing("WNT-1", (QQQ,), (), EVENING)
+    assert await feed.symbol_of(QQQ) == "QQQ"
+    assert feed.streamed_subjects("QQQ") == [QQQ]
+    at[0] = EVENING + 1
+    assert feed.streamed_subjects("QQQ") == [], "streamed no more once it lapsed"
+    assert await feed.symbol_of(QQQ) is None
+
+
+async def test_a_ticker_named_listing_is_not_kept_in_storage(tmp_path: Path) -> None:
+    products = listings.Listings(tmp_path / "products.json")
+    feed, _ = ticker_lake(ticker_only("QQQ", ARCA), products=products, ticker_venues=(ARCA,))
+    assert await feed.symbol_of(QQQ) == "QQQ"
+    assert QQQ not in listings.Listings(tmp_path / "products.json").symbols
+    unlisted, _ = ticker_lake(ticker_only("QQQ", ARCA), products=products, ticker_venues=())
+    assert await unlisted.symbol_of(QQQ) is None, "a feed listing no venue serves none"
+
+
+async def test_two_tickers_under_one_listed_venue_name_none() -> None:
+    record = ticker_only("FB", ARCA)
+    record.identifiers.append(ops.Identifier(scheme="ticker", value="META", source=ARCA))
+    feed, _ = ticker_lake(record, ticker_venues=(ARCA,))
+    assert await feed.symbol_of(QQQ) is None
+
+
+async def test_a_want_outside_a_tickers_validity_is_declined_not_covered() -> None:
+    since = listings.close_of(dt.date(2022, 1, 3))
+    feed, recorder = ticker_lake(
+        ticker_only("QQQ", ARCA, valid_from_ns=since), ticker_venues=(ARCA,)
+    )
+    broker = feed.source
+    await feed.daily([QQQ], dt.date(2019, 1, 2), dt.date(2019, 1, 2), want_id="WNT-1")
+    (declined,) = recorder.on("DeclineWant")
+    assert declined.reason == ops.UNANSWERED_REASON_NOT_COVERED
+    assert broker.asked == [], "the source is never asked under a ticker not yet valid"
+    await feed.daily([QQQ], DAY, DAY, want_id="WNT-2")
+    assert broker.asked == [("QQQ",)]
+
+
+class Served(Lake):
+    """A plugin's feed naming the venues its source serves in its class."""
+
+    ticker_venues = (ARCA,)
+
+
+async def test_a_feed_naming_its_venues_in_its_class_is_honoured() -> None:
+    feed, _ = ticker_lake(ticker_only("QQQ", ARCA), kind=Served)
+    assert await feed.symbol_of(QQQ) == "QQQ"
+    given, _ = ticker_lake(ticker_only("QQQ", ARCA), kind=Served, ticker_venues=())
+    assert await given.symbol_of(QQQ) is None, "an argument given overrides the class"
