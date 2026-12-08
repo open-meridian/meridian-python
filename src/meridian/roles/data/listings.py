@@ -123,7 +123,6 @@ import asyncio
 import datetime as dt
 import json
 import logging
-import re
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
@@ -133,7 +132,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from ..._durable import write_whole
-from ...errors import MeridianError, NotGranted
+from ...errors import MeridianError
 from ...figures import Figure
 from ...operations import (
     Bar,
@@ -151,7 +150,8 @@ from ...plugin.v1 import operations_pb2 as ops
 from ...plugin.v1.operations_pb2 import Identifier
 from ...receive import Heard
 from .._generated.data import Role
-from .._tickers import Ticker, TickerVenues
+from .._tickers import SYMBOL as SYMBOL
+from .._tickers import Ticker, TickerVenues, _feed_symbol_of, _listed, spelled
 from ._pages import _arrives, _terms
 from ._records import ConnectionRead as RoleConnectionRead
 from ._records import DatasetsRead as RoleDatasetsRead
@@ -200,8 +200,6 @@ NS = 1_000_000_000
 NEW_YORK = ZoneInfo("America/New_York")
 #: A US listing's session closes at 16:00 New York.
 DAY_END_MINUTE = 16 * 60
-#: A US listing's symbol in its one spelling: `BRK.B`.
-SYMBOL = re.compile(r"[A-Z][A-Z0-9]{0,5}(?:\.[A-Z0-9]{1,4})?")
 
 DAILY = "daily"
 LIVE = "live"
@@ -233,14 +231,6 @@ RECENT_TRADES = 50_000
 REMEMBERED_ROWS = 100_000
 #: How many declines are remembered, each for the date it was for.
 REMEMBERED_DECLINES = 100_000
-
-
-def spelled(symbol: str) -> str | None:
-    """The listing in its one spelling (`BRK.B`), from a symbol in any of the
-    usual spellings (`BRK.B`, `BRK/B`, `BRK-B`, `brk.b`), or None where it
-    is not a US listing's symbol."""
-    candidate = symbol.strip().upper().replace("/", ".").replace("-", ".")
-    return candidate if SYMBOL.fullmatch(candidate) else None
 
 
 def new_york_date(at_ns: int) -> dt.date:
@@ -655,7 +645,7 @@ class Feed(Role):
         out: list[str] = []
         for standing in self.standing.values():
             for subject in standing.subjects:
-                if self._listed(subject) == symbol and subject not in out:
+                if _listed(self, subject) == symbol and subject not in out:
                     out.append(subject)
         return out
 
@@ -669,82 +659,7 @@ class Feed(Role):
         A listing named by its ticker is named only while the ticker is
         valid, and, for a read `over` a range, only where it is valid over
         all of it."""
-        known = self.products.symbols.get(entity_id)
-        if known:
-            return known
-        named = self._named(entity_id)
-        if named is not None:
-            return named.value if over is None or named.covers(*over) else None
-        if not self.reads_instruments:
-            return None
-        try:
-            found = await self.resolve_instrument(
-                instrument_id=entity_id, as_of_ns=self.clock_ns()
-            )
-        except NotGranted:
-            # A runtime from before the ruling of 2026-10-10 grants a data plugin no
-            # read of what an instrument is (W3.6): a subject it did not
-            # resolve itself is not one it can name to its source. Asked
-            # once, and said on the Datasets page.
-            log.warning("this data plugin may not read an instrument's record; serving its own")
-            self.reads_instruments = False
-            return None
-        if not found.found:
-            return None
-        record = found.instrument
-        if record.currency and record.currency != self.currency:
-            return None
-        symbols = [i for i in record.identifiers if i.scheme == "symbol"]
-        own = next(
-            (i for i in symbols if i.source == self.source_name and spelled(i.value)), None
-        )
-        if own is not None:
-            symbol = spelled(own.value) or own.value
-        else:
-            other = next((i for i in symbols if spelled(i.value)), None)
-            if other is None:
-                return await self._ticker_of(entity_id, record, over)
-            symbol = spelled(other.value) or other.value
-            await self._join(entity_id, symbol, other)
-        self.products.put(entity_id, symbol)
-        return symbol
-
-    async def _ticker_of(
-        self, entity_id: str, record: ops.InstrumentRecord, over: tuple[int, int] | None
-    ) -> str | None:
-        """A record holding no symbol: its ticker under a venue the source
-        serves (`ticker_venues`), in the source's spelling, held in memory
-        with when it is valid (`_named`); None for none."""
-        found = await self._tickers.ticker(self, record, self.clock_ns())
-        symbol = spelled(found.value) if found else None
-        if symbol is None:
-            return None
-        named = replace(found, value=symbol)
-        self._by_ticker[entity_id] = named
-        return symbol if over is None or named.covers(*over) else None
-
-    def _named(self, entity_id: str) -> Ticker | None:
-        """A listing named by its ticker, while the ticker is valid and the
-        source lists venues; forgotten once it is not."""
-        named = self._by_ticker.get(entity_id)
-        if named is None:
-            return None
-        now = self.clock_ns()
-        if self._tickers and named.covers(now, now + 1):
-            return named
-        del self._by_ticker[entity_id]
-        return None
-
-    def _listed(self, entity_id: str, over: tuple[int, int] | None = None) -> str:
-        """The listing a subject was named as, by its symbol or a ticker
-        still valid (over `over`, where given); "" for none."""
-        known = self.products.symbols.get(entity_id)
-        if known:
-            return known
-        named = self._named(entity_id)
-        if named is None or (over is not None and not named.covers(*over)):
-            return ""
-        return named.value
+        return await _feed_symbol_of(self, entity_id, over)
 
     async def _join(self, entity_id: str, symbol: str, other: ops.Identifier) -> None:
         """Report this source's symbol beside the one another source gave the
@@ -1251,7 +1166,7 @@ class Feed(Role):
             data_type=want.data_type,
         )
         past = self.restream()
-        over = [s for s in covered if self._listed(s) in past]
+        over = [s for s in covered if _listed(self, s) in past]
         # Past what one session may stream: settled for today's stream
         # alone, so the same subject's prices are still asked.
         await self._decline(
@@ -1283,7 +1198,7 @@ class Feed(Role):
         """The trades the source states of `last`'s subject since it, as rows."""
         subject = last.meta.subjects[0].entity_id if last.meta.subjects else ""
         since, now = last.meta.valid_from_ns, self.clock_ns()
-        symbol = self._listed(subject, (max(since, now - self.backfill_ns), now))
+        symbol = _listed(self, subject, (max(since, now - self.backfill_ns), now))
         if not symbol or self.source is None:
             return []
         source: Any = self.source
@@ -1304,7 +1219,7 @@ class Feed(Role):
         ordered: list[str] = []
         for standing in self.standing.values() if self.streaming else ():
             for subject in standing.subjects:
-                symbol = self._listed(subject)
+                symbol = _listed(self, subject)
                 if symbol and symbol not in ordered:
                     ordered.append(symbol)
         limit = self.stream_limit

@@ -51,6 +51,7 @@ latency.
 
 from ..._numbers import number
 from .._generated.connectivity import Role
+from .._tickers import symbol_of
 from ._bookkeeping import (
     Placed,
     Sent,
@@ -105,7 +106,6 @@ from ._trader import (
     basis_of,
     charged_file,
     moment,
-    symbol_of,
     trading_files,
 )
 
