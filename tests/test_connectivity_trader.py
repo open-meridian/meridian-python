@@ -475,3 +475,170 @@ def test_what_an_order_had_filled_at_the_first_read_is_history() -> None:
     (fill,) = recorder.on("ReportExecution")
     assert as_decimal(fill.quantity) == Decimal(3) and fill.placement_id == ""
     assert fill.venue_execution_id == "90:5" and fill.idempotency_key == "fill:4:90:5"
+
+
+# ── A record named by its ticker alone ──────────────────────────────────
+
+#: The listing venue's master ID, as the platform names Apple's listing.
+NASDAQ = "VEN-01M5XZVVMW5WSASNRRYCFJG0JN"
+
+
+def ticker_record(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord:
+    """A record the platform minted: its listing by `ticker` under the
+    listing venue, and no `symbol`."""
+    return ops.InstrumentRecord(
+        instrument_id=testing.INSTRUMENT,
+        currency="USD",
+        identifiers=[ops.Identifier(scheme="ticker", value=ticker, source=venue, **dated)],
+    )
+
+
+class Routed(Rig):
+    """A rig whose Trader lists the venues its connection routes to, and
+    maps a ticker to the broker's symbol where `ticker_symbol` is set."""
+
+    ticker_venues: tuple[str, ...] = (NASDAQ,)
+    ticker_symbol: Any = None
+
+    def make(self) -> connectivity.Trader:
+        trader = connectivity.Trader(
+            lambda: self.venue,
+            now=testing.clock,
+            sent=self.sent,
+            enabled=self.enabled,
+            scope=lambda: self.scope,
+            watched=self.watched,
+            market_zone=self.market_zone,
+            latency=self.latency,
+            ticker_venues=self.ticker_venues,
+            ticker_symbol=self.ticker_symbol,
+        )
+        self.recorder.bind(trader)
+        trader.started.set()
+        return trader
+
+
+def market_day(
+    recorder: Recorder, record: ops.InstrumentRecord, kind: type[Rig] = Routed, **rig: Any
+) -> Rig:
+    """A queued market day placement for `record`'s instrument, heard."""
+    made = kind(recorder, **rig)
+    recorder.answer(
+        "ResolveInstrument",
+        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
+    )
+    held = made.placement(tif=ops.TIME_IN_FORCE_DAY)
+    made.holds(held, order_type=ops.ORDER_TYPE_MARKET)
+    run(made.hear(held))
+    return made
+
+
+def why_rejected(rig: Rig) -> str:
+    """The reason kept beside an unsupported rejection."""
+    ((_, kept),) = [held for held in rig.fake.kept if held[0] == "offered"]
+    return str(kept["stated"]["why"])
+
+
+def test_a_record_named_by_its_ticker_under_a_listed_venue_is_placed_by_it() -> None:
+    recorder = Recorder("broker")
+    rig = market_day(recorder, ticker_record("AAPL", NASDAQ))
+    (order,) = rig.fake.held.values()
+    assert order.symbol == "AAPL"
+    assert rig.fake.asked == [("place", "PLC-01JAE00000000000000000001")]
+    (sent,) = recorder.on("ReportPlacement")
+    assert sent.event == ops.PLACEMENT_EVENT_ACKNOWLEDGED
+    assert recorder.on("ResolveVenue") == [], "a listed VEN- ID is matched as it is"
+
+
+def test_a_ticker_under_a_venue_not_listed_is_rejected_with_nothing_placed() -> None:
+    recorder = Recorder("broker")
+    recorder.answer(
+        "ResolveVenue",
+        lambda _: ops.ResolveVenueResult(
+            found=True, venue=ops.VenueRecord(venue_id="VEN-XLON")
+        ),
+    )
+    rig = market_day(recorder, ticker_record("AAPL", "VEN-01OTHERVENUE0000000000000"))
+    (rejected,) = recorder.on("ReportPlacement")
+    assert rejected.event == ops.PLACEMENT_EVENT_REJECTED
+    assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
+    assert not rig.fake.held and not [a for a in rig.fake.asked if a[0] == "place"]
+    assert (
+        why_rejected(rig) == "no symbol and no ticker under a venue this connection routes to"
+    )
+
+
+def test_the_mapping_hook_turns_a_share_class_into_the_brokers_symbol() -> None:
+    recorder = Recorder("broker")
+    seen: list[tuple[str, str]] = []
+
+    def slashed(ticker: str, venue: str) -> str:
+        seen.append((ticker, venue))
+        return ticker.replace(".", "/")
+
+    class Slashed(Routed):
+        ticker_symbol = staticmethod(slashed)
+
+    rig = market_day(recorder, ticker_record("BRK.B", NASDAQ), Slashed)
+    (order,) = rig.fake.held.values()
+    assert order.symbol == "BRK/B"
+    assert seen == [("BRK.B", NASDAQ)], "the ticker, and the venue as the plugin listed it"
+
+
+def test_a_plugin_listing_no_venue_is_unchanged() -> None:
+    recorder = Recorder("broker")
+    called: list[str] = []
+
+    class Unlisted(Routed):
+        ticker_venues = ()
+        ticker_symbol = staticmethod(lambda ticker, venue: called.append(ticker) or ticker)
+
+    rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Unlisted)
+    (rejected,) = recorder.on("ReportPlacement")
+    assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
+    assert not [a for a in rig.fake.asked if a[0] == "place"]
+    assert why_rejected(rig) == "the instrument's record holds no symbol to place it under"
+    assert called == [] and recorder.on("ResolveVenue") == []
+    # A record holding a symbol is placed by it, as before.
+    again = Recorder("broker")
+    held = market_day(again, testing.instrument("AAPL", "fakeb"), Unlisted)
+    assert [o.symbol for o in held.fake.held.values()] == ["AAPL"]
+
+
+def test_a_symbol_comes_before_a_ticker() -> None:
+    recorder = Recorder("broker")
+    record = ticker_record("AAPL", NASDAQ)
+    record.identifiers.append(ops.Identifier(scheme="symbol", value="AAPL.O", source="other"))
+    rig = market_day(recorder, record)
+    assert [o.symbol for o in rig.fake.held.values()] == ["AAPL.O"]
+
+
+def test_a_ticker_under_a_mic_is_placed_where_the_mic_names_a_listed_venue() -> None:
+    recorder = Recorder("broker")
+    asked: list[str] = []
+
+    def by_mic(params: Any) -> ops.ResolveVenueResult:
+        (named,) = params.identifiers
+        asked.append(f"{named.scheme}:{named.value}")
+        known = {"XNAS": NASDAQ}.get(named.value, "")
+        return ops.ResolveVenueResult(found=bool(known), venue=ops.VenueRecord(venue_id=known))
+
+    recorder.answer("ResolveVenue", by_mic)
+    rig = market_day(recorder, ticker_record("AAPL", "XNAS"))
+    assert [o.symbol for o in rig.fake.held.values()] == ["AAPL"]
+    assert asked == ["iso10383:XNAS"]
+    # A MIC naming another venue, or none, is not one it routes to.
+    other = Recorder("broker")
+    other.answer("ResolveVenue", by_mic)
+    refused = market_day(other, ticker_record("AAPL", "XLON"))
+    assert not refused.fake.held
+
+
+def test_a_ticker_no_longer_valid_is_not_placed() -> None:
+    recorder = Recorder("broker")
+    ended = int(testing.NOW.timestamp() * 1e9) - 1
+    rig = market_day(recorder, ticker_record("AAPL", NASDAQ, valid_until_ns=ended))
+    assert not rig.fake.held
+    assert (
+        why_rejected(rig) == "no symbol and no ticker under a venue this connection routes to"
+    )

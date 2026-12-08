@@ -304,3 +304,50 @@ async def test_a_pass_records_the_live_datasets_liveness_once_when_heard() -> No
     assert [r.liveness[0].alive_at_ns for r in recorder.on("RecordLiveness")] == [
         EVENING, EVENING + listings.NS,
     ]  # fmt: skip
+
+
+# ── A record named by its ticker alone ──────────────────────────────────
+
+#: The listing venue's master ID, as the platform names a listing.
+ARCA = "VEN-01M5XZVVMW5WSASNRRYCFJ0ARC"
+
+
+def ticker_lake(record: ops.InstrumentRecord, **routed: Any) -> tuple[Lake, Recorder]:
+    """A feed listing the venues its source serves (`ticker_venues`), the
+    deployment answering `record` for any instrument."""
+    recorder = Recorder("brokerage-1")
+    made = recorder.bind(
+        Lake(Broker(), listings.Listings(None), clock_ns=lambda: EVENING, **routed)
+    )
+    recorder.answer(
+        "ResolveInstrument",
+        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
+    )
+    return made, recorder
+
+
+def ticker_only(ticker: str, venue: str) -> ops.InstrumentRecord:
+    return ops.InstrumentRecord(
+        instrument_id=QQQ,
+        currency="USD",
+        identifiers=[ops.Identifier(scheme="ticker", value=ticker, source=venue)],
+    )
+
+
+async def test_a_ticker_under_a_listed_venue_names_the_listing() -> None:
+    feed, recorder = ticker_lake(ticker_only("brk/b", ARCA), ticker_venues=(ARCA,))
+    assert await feed.symbol_of(QQQ) == "BRK.B", "in the source's one spelling"
+    assert recorder.on("ResolveIdentifier") == [], "a ticker is the platform's, not joined"
+
+
+async def test_a_ticker_under_a_venue_not_listed_names_none() -> None:
+    feed, _ = ticker_lake(
+        ticker_only("QQQ", "VEN-01OTHERVENUE0000000000000"), ticker_venues=(ARCA,)
+    )
+    assert await feed.symbol_of(QQQ) is None
+
+
+async def test_a_feed_listing_no_venue_reads_no_ticker() -> None:
+    feed, recorder = ticker_lake(ticker_only("QQQ", ARCA), ticker_venues=())
+    assert await feed.symbol_of(QQQ) is None
+    assert recorder.on("ResolveVenue") == []
