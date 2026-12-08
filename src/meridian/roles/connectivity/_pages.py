@@ -151,7 +151,7 @@ def trading_read(
                     for t, _ in (trader.offered(code) if trader is not None else ())
                 ],
                 mapped=code in mapped,
-                instruction=_instruction(trader, code),
+                trading_instruction=_instruction(trader, code),
             )
             for code in reached
         ],

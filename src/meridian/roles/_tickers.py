@@ -6,9 +6,7 @@ under a venue the plugin lists in code (`ticker_venues`), each by its venue
 master ID or its MIC, in the order the plugin prefers them. A plugin that
 lists none reads no ticker, as before. From 0.39.0 a ticker is read only for
 a record of an asset class the plugin names (`ticker_asset_classes`), equity
-alone unless it names more: a ticker says nothing of which security it is,
-so a record of another class -- an option holding its underlying's ticker,
-say -- is never taken for the listing it names.
+alone unless it names its own.
 
 A ticker is read only while it is valid: from its `valid_from_ns` and
 before its `valid_until_ns`, where either is set. Under the first listed

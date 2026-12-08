@@ -5,8 +5,8 @@
     `may_enable`, posting to `enable`; where `merged`, beside Connection's
     own sections, the key's row left out, Connection having said it, and an
     account's order types and mapping left to the tool's answer. From 0.39.0
-    each account's trading instruction (Active, Pause or Stop) heads its
-    Trading cell, and the last error heads "Orders last read" (its text the
+    a pause or a stop in force on an account heads its Trading cell (an
+    active account shows none), and the last error heads "Orders last read" (its text the
     row's note), so neither costs a row. -#}
 {% import "meridian/kit.html" as kit %}
 {% import "meridian/roles/_rows.html" as om %}
@@ -31,7 +31,7 @@
 <thead><tr><th>Venue account code</th><th>Trading</th>{% if full %}<th class="wide-only">Order types</th><th class="wide-only">Mapped by its ems</th>{% endif %}{% if acts %}<th style="width:10rem"></th>{% endif %}</tr></thead>
 <tbody>
 {% for row in trading.accounts %}
-<tr><td><code>{{ row.venue_account_code }}</code></td><td>{{ kit.badge(row.instruction|capitalize, {"pause": "warn", "stop": "bad"}.get(row.instruction, "good")) }} {{ "Enabled" if row.trading else "Read-only" }}</td>{% if full %}<td class="wide-only">{{ row.order_types|join(", ") or "None" }}</td><td class="wide-only">{{ "Yes" if row.mapped else "No" }}</td>{% endif %}
+<tr><td><code>{{ row.venue_account_code }}</code></td><td>{% if row.trading_instruction in ("pause", "stop") %}{{ kit.badge(row.trading_instruction|capitalize, {"pause": "warn", "stop": "bad"}[row.trading_instruction]) }} {% endif %}{{ "Enabled" if row.trading else "Read-only" }}</td>{% if full %}<td class="wide-only">{{ row.order_types|join(", ") or "None" }}</td><td class="wide-only">{{ "Yes" if row.mapped else "No" }}</td>{% endif %}
 {% if acts %}<td>{% if not row.trading %}{{ kit.action(enable, "Enable trading", kind="primary", fields={"venue_account_code": row.venue_account_code}, label="Enable trading on " ~ row.venue_account_code) }}{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody></table>

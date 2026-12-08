@@ -1137,7 +1137,8 @@ def instructed(rig: Rig, value: Any, **target: Any) -> None:
 
 
 def shown_instructions(rig: Rig) -> list[str]:
-    return [a.instruction for a in connectivity.trading_read(rig.trader, [], "Paper").accounts]
+    accounts = connectivity.trading_read(rig.trader, [], "Paper").accounts
+    return [a.trading_instruction for a in accounts]
 
 
 def test_each_account_shows_the_trading_instruction_in_force() -> None:
@@ -1159,7 +1160,6 @@ def test_each_account_shows_the_trading_instruction_in_force() -> None:
 def test_the_trading_page_shows_an_accounts_instruction_in_its_trading_cell() -> None:
     rig = Rig(Recorder("broker"))
     run(rig.poll())
-    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_PAUSE)
     pages = meridian.Pages("Fake broker", kit="0.12.0")
 
     @pages.page("/admin/connections", "Trading", levels="admin",
@@ -1169,8 +1169,18 @@ def test_the_trading_page_shows_an_accounts_instruction_in_its_trading_cell() ->
         return pages.answer("meridian/roles/connectivity/trading.html", read, venue="Fake")
 
     client = PageClient(pages)
-    (row,) = [r for r in client.get("/admin/connections", "admin").text.split("<tr>")
-              if "<code>ACC-NUMBER-1</code>" in r]  # fmt: skip
+
+    def account_row() -> str:
+        (row,) = [r for r in client.get("/admin/connections", "admin").text.split("<tr>")
+                  if "<code>ACC-NUMBER-1</code>" in r]  # fmt: skip
+        return row
+
+    row = account_row()
+    assert "Enabled" in row and "badge" not in row, "an active account shows no badge"
+    data = client.call_tool("read_trading", level="admin").data
+    assert data["accounts"][0]["trading_instruction"] == "active"
+    instructed(rig, ops.TRADING_INSTRUCTION_VALUE_PAUSE)
+    row = account_row()
     assert "Enabled" in row and ">Pause<" in row
     data = client.call_tool("read_trading", level="admin").data
-    assert data["accounts"][0]["instruction"] == "pause"
+    assert data["accounts"][0]["trading_instruction"] == "pause"

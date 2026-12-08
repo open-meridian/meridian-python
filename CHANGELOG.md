@@ -8,17 +8,17 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Added
 
-- Trading's Accounts table shows each account's trading instruction (Active, Pause or Stop), and `read_trading` answers it as `instruction`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- Trading's Accounts table shows a pause or a stop in force on an account, and `read_trading` answers each account's `trading_instruction`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
 
 ### Changed
 
-- **Breaking:** the connectivity `Trader` and the listings `Feed` read a ticker only for a record of an asset class named in `ticker_asset_classes`, equity unless the plugin names more; a plugin naming funds by ticker adds `ops.ASSET_CLASS_FUND`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- **Breaking:** the connectivity `Trader` and the listings `Feed` read a ticker only for a record whose asset class is in `ticker_asset_classes`, equity by default; for ETFs, name `ops.ASSET_CLASS_EQUITY` and `ops.ASSET_CLASS_FUND`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
 - Trading shows the last error beside "Orders last read", not in a row of its own. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
-- When `symbol_of_ticker` spells no symbol, the refusal says so; the hook's name and error go to the log. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- Where `symbol_of_ticker` spells no symbol, the refusal no longer names the hook or its error; both go to the log. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
 
 ### Fixed
 
-- A poll that could not read an account's orders keeps that error on Trading. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- Trading shows the error when a poll cannot read an account's orders. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
 
 ## 0.38.2 - 2026-12-08
 
