@@ -10,7 +10,7 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Added
 
-- The connectivity `Trader` and the listings `Feed` take `ticker_venues`: a record holding no `symbol` is named by its `ticker` under one of those venues. ([#PR](https://github.com/open-meridian/meridian-python/pull/PR))
+- The connectivity `Trader` and the listings `Feed` take `ticker_venues`: a record holding no `symbol` is named by its `ticker` under the first of those venues it holds one under. The `Trader` also takes `symbol_of_ticker`, which spells that ticker for the broker. ([#PR](https://github.com/open-meridian/meridian-python/pull/PR))
 
 ## 0.38.1 - 2026-12-07
 

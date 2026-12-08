@@ -618,15 +618,15 @@ class Trader(Role):
         session: str = "orders",
         poll_seconds: Callable[[], float] | float = 5.0,
         ticker_venues: Iterable[str] = (),
-        ticker_symbol: Callable[[str, str], str] | None = None,
+        symbol_of_ticker: Callable[[str, str], str] | None = None,
     ) -> None:
         #: From 0.38.2: the venues its connection routes to, each a venue
         #: master ID or a MIC, preferred first. A record holding no `symbol`
         #: is placed by its `ticker` under the first of them it holds one
-        #: under, as `ticker_symbol(ticker, venue)` spells it for the venue
+        #: under, as `symbol_of_ticker(ticker, venue)` spells it for the venue
         #: (the venue as listed here), else as it is. None listed, none read.
         self.ticker_venues = TickerVenues(ticker_venues)
-        self.ticker_symbol = ticker_symbol
+        self.symbol_of_ticker = symbol_of_ticker
         #: How long between its reads of the venue's orders (0.35: given
         #: here, where `run` took it before).
         self.poll_seconds = poll_seconds
@@ -1174,12 +1174,17 @@ class Trader(Role):
         if found is None:
             return ""
         ticker, listed = found
-        return ticker if self.ticker_symbol is None else self.ticker_symbol(ticker, listed)
+        return (
+            ticker if self.symbol_of_ticker is None else self.symbol_of_ticker(ticker, listed)
+        )
 
     def _no_symbol(self) -> str:
         if not self.ticker_venues:
             return "the instrument's record holds no symbol to place it under"
-        return "no symbol and no ticker under a venue this connection routes to"
+        return (
+            "the instrument's record holds no symbol, "
+            "and no ticker under a venue this connection routes to"
+        )
 
     async def _reject_unsupported(
         self, venue: Venue, placement: ops.Placement, why: str

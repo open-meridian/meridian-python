@@ -495,10 +495,10 @@ def ticker_record(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord
 
 class Routed(Rig):
     """A rig whose Trader lists the venues its connection routes to, and
-    maps a ticker to the broker's symbol where `ticker_symbol` is set."""
+    maps a ticker to the broker's symbol where `symbol_of_ticker` is set."""
 
     ticker_venues: tuple[str, ...] = (NASDAQ,)
-    ticker_symbol: Any = None
+    symbol_of_ticker: Any = None
 
     def make(self) -> connectivity.Trader:
         trader = connectivity.Trader(
@@ -511,7 +511,7 @@ class Routed(Rig):
             market_zone=self.market_zone,
             latency=self.latency,
             ticker_venues=self.ticker_venues,
-            ticker_symbol=self.ticker_symbol,
+            symbol_of_ticker=self.symbol_of_ticker,
         )
         self.recorder.bind(trader)
         trader.started.set()
@@ -531,6 +531,13 @@ def market_day(
     made.holds(held, order_type=ops.ORDER_TYPE_MARKET)
     run(made.hear(held))
     return made
+
+
+#: The reason an unsupported rejection keeps where no ticker is listed.
+NO_TICKER = (
+    "the instrument's record holds no symbol, "
+    "and no ticker under a venue this connection routes to"
+)
 
 
 def why_rejected(rig: Rig) -> str:
@@ -563,9 +570,7 @@ def test_a_ticker_under_a_venue_not_listed_is_rejected_with_nothing_placed() -> 
     assert rejected.event == ops.PLACEMENT_EVENT_REJECTED
     assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
     assert not rig.fake.held and not [a for a in rig.fake.asked if a[0] == "place"]
-    assert (
-        why_rejected(rig) == "no symbol and no ticker under a venue this connection routes to"
-    )
+    assert why_rejected(rig) == NO_TICKER
 
 
 def test_the_mapping_hook_turns_a_share_class_into_the_brokers_symbol() -> None:
@@ -577,7 +582,7 @@ def test_the_mapping_hook_turns_a_share_class_into_the_brokers_symbol() -> None:
         return ticker.replace(".", "/")
 
     class Slashed(Routed):
-        ticker_symbol = staticmethod(slashed)
+        symbol_of_ticker = staticmethod(slashed)
 
     rig = market_day(recorder, ticker_record("BRK.B", NASDAQ), Slashed)
     (order,) = rig.fake.held.values()
@@ -591,7 +596,7 @@ def test_a_plugin_listing_no_venue_is_unchanged() -> None:
 
     class Unlisted(Routed):
         ticker_venues = ()
-        ticker_symbol = staticmethod(lambda ticker, venue: called.append(ticker) or ticker)
+        symbol_of_ticker = staticmethod(lambda ticker, venue: called.append(ticker) or ticker)
 
     rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Unlisted)
     (rejected,) = recorder.on("ReportPlacement")
@@ -639,6 +644,4 @@ def test_a_ticker_no_longer_valid_is_not_placed() -> None:
     ended = int(testing.NOW.timestamp() * 1e9) - 1
     rig = market_day(recorder, ticker_record("AAPL", NASDAQ, valid_until_ns=ended))
     assert not rig.fake.held
-    assert (
-        why_rejected(rig) == "no symbol and no ticker under a venue this connection routes to"
-    )
+    assert why_rejected(rig) == NO_TICKER
