@@ -1,0 +1,62 @@
+# S1 in the SDK: the import layers of the meridian package (decisions/038 in
+# meridian-design; tools/check_layers.py reads this). A table and its keys are
+# candidates until the names batch adopts them. It is a baseline: a change to
+# it carries a `Baseline-Change:` trailer saying why.
+#
+# layers     lowest first. A module is in the layer whose glob names it most
+#            closely, and imports only from its own layer or one below.
+# allowed    by layer, or by module where only that module may: the packages
+#            from outside the standard library a module may import, and the
+#            standard library's network modules (socket, ssl, http, urllib
+#            and their kind), which stay in the modules that hold the
+#            sidecar's transport. Anything not allowed fails.
+# forbidden  never allowed, with the reason the refusal gives. Transport to a
+#            venue -- a FIX engine, a stream's session -- is the plugin's
+#            (synthesis R8; CLAUDE.md, "Placement").
+
+[[layers]]
+name = "wire"
+# The bindings and typed operations generated from meridian-schema.
+modules = ["src/meridian/v1/*", "src/meridian/plugin/*", "src/meridian/operations.py",
+           "src/meridian/bounds.py"]
+
+[[layers]]
+name = "foundation"
+# Values, rules and helpers that reach no sidecar.
+modules = ["src/meridian/errors.py", "src/meridian/_numbers.py", "src/meridian/statements.py",
+           "src/meridian/params.py", "src/meridian/dictionary.py", "src/meridian/_transitions.py",
+           "src/meridian/_execution_id.py", "src/meridian/_durable.py", "src/meridian/helpers/*"]
+
+[[layers]]
+name = "sdk"
+# The client of the sidecar, its pages and each role's common logic.
+modules = ["src/meridian/*"]
+
+[[layers]]
+name = "migrations"
+# `meridian migrate`'s rewrites (the migrate extra). Nothing imports them.
+modules = ["src/meridian/migrations/*"]
+
+[allowed]
+wire = ["google.protobuf", "grpc"]
+foundation = []
+sdk = ["google.protobuf"]
+migrations = ["libcst"]
+"src/meridian/roles/_generated/*" = ["grpc"]
+"src/meridian/client.py" = ["grpc"]
+"src/meridian/receive.py" = ["grpc"]
+"src/meridian/_run.py" = ["grpc"]
+"src/meridian/views.py" = ["grpc"]
+"src/meridian/behaviours.py" = ["grpc"]
+"src/meridian/edge.py" = ["urllib", "boto3"]
+"src/meridian/pages.py" = ["http", "urllib", "jinja2", "markupsafe"]
+"src/meridian/testing.py" = ["urllib", "markupsafe"]
+"src/meridian/roles/connectivity/_bookkeeping.py" = ["urllib"]
+"src/meridian/roles/data/testing.py" = ["urllib"]
+
+[forbidden]
+quickfix = "a FIX engine: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
+simplefix = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
+pyfixmsg = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
+websockets = "a stream's session: a venue's stream and its socket are its plugin's (R8)"
+websocket = "a stream's session: a venue's stream and its socket are its plugin's (R8)"

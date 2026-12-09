@@ -364,8 +364,10 @@ class LiveValues:
                 return
             self.sequence += 1
             self._changed_at = time.monotonic()
+            # Each stream's queue is unbounded, so `put` never waits and
+            # nothing is dropped (S11).
             for queue in list(self._listeners):
-                queue.put_nowait((self.sequence, changed, removed, anew))
+                await queue.put((self.sequence, changed, removed, anew))
 
     async def snapshot(self) -> dict[str, Any]:
         """`om-live`'s snapshot: the values worked out now, at their

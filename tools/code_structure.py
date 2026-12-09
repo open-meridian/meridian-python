@@ -11,6 +11,7 @@ not byte for byte the same. Standard library only.
     python3 tools/code_structure.py size --base <ref>
     python3 tools/code_structure.py failing-first --base <ref>
     python3 tools/code_structure.py licences
+    python3 tools/code_structure.py write-paths
     python3 tools/code_structure.py baselines --base <ref>
     python3 tools/code_structure.py --self-test
 
@@ -23,6 +24,9 @@ Each reads its settings from tools/code-structure.toml:
     size_baseline     S2: the files over the limit today, with their lines
     size_exempt       S2: generated and vendored globs
     licence_scan      S10: the globs that ship under Apache-2.0
+    write_paths       S11: the modules that are write paths (globs)
+    layers_table      S1: the import layers' table, a baseline (the SDK)
+    clock_baseline    S12: each file's count of time sites, a ratchet (the SDK)
     notice            S10: true where NOTICE must ship beside LICENSE
 
 S4  INTERIM(vNN): reason. A marker is `INTERIM(` then a version (v31a, v32),
@@ -50,6 +54,11 @@ S2  A hand-written file over 1,500 lines, per change against the merge base
 S7  Every `Failing-First: <file>::<test name>` line in the change names a
     test found in a file that is there and that the change touches; a fix,
     a branch whose name starts `fix-` (GITHUB_HEAD_REF in CI), carries one.
+S11 In a module write_paths lists, a non-blocking send or acquire (Python's
+    put_nowait, acquire(False), a .locked() test; Rust's try_send,
+    try_reserve, try_acquire(_owned), try_lock) carries `S11: counted
+    <where>; re-sent by <who>` in a comment on its line or above its
+    statement. Removing a write path needs a `Baseline-Change:` line naming it.
 S10 What ships under Apache-2.0 (licence_scan) carries no GPL or AGPL
     licence text; where notice is set, NOTICE ships beside LICENSE.
     Baselines and allowlists change only in a commit with a
@@ -442,6 +451,53 @@ def check_failing_first(root: Path, base: str, branch: str) -> list[str]:
     return failures
 
 
+# ── S11 ─────────────────────────────────────────────────────────────────────
+
+# A non-blocking send or acquire: each language's tokens, and its comment.
+NON_BLOCKING = {
+    ".py": (re.compile(r"\.put_nowait\(|\.acquire\(\s*(?:blocking\s*=\s*)?False\s*\)|\.locked\(\)"), "#"),
+    ".rs": (re.compile(r"\b(?:try_send|try_reserve|try_acquire|try_acquire_owned|try_lock)\s*\("), "//"),
+}
+S11_LINE = re.compile(r"S11: counted \S.*; re-sent by \S")
+
+
+def check_write_paths(root: Path, cfg: dict) -> list[str]:
+    """S11 (decisions/038): in a module `write_paths` lists, a non-blocking send
+    or acquire is refused unless its line, or the comment above its statement,
+    says `S11: counted <where>; re-sent by <who>`."""
+    failures = []
+    for path in tracked(root):
+        kind = NON_BLOCKING.get(Path(path).suffix)
+        if kind is None or not matches(path, cfg.get("write_paths", [])):
+            continue
+        token, mark = kind
+        lines = (text_of(root, path) or "").splitlines()
+        for n, line in enumerate(lines):
+            code, _, said = line.partition(mark)
+            found = token.search(code)
+            if not found:
+                continue
+            if S11_LINE.search(said) or said_above(lines, n, mark):
+                continue
+            failures.append(f"S11: {path}:{n + 1}: `{found.group(0).strip('.(')}` on a write path, with no "
+                            f"`{mark} S11: counted <where>; re-sent by <who>` on its line or above its "
+                            "statement: name where the loss is counted and re-sent, or block")
+    return failures
+
+
+def said_above(lines: list[str], n: int, mark: str) -> bool:
+    """Whether the comment lines above line `n`'s statement say S11's line: up
+    through the statement's earlier lines, then the comment block over it."""
+    i = n - 1
+    while i >= 0 and lines[i].rstrip().endswith(("(", ",", "\\", "[", "{", "=")):
+        i -= 1
+    while i >= 0 and lines[i].strip().startswith(mark):
+        if S11_LINE.search(lines[i]):
+            return True
+        i -= 1
+    return False
+
+
 # ── S10 ─────────────────────────────────────────────────────────────────────
 
 COPYLEFT = re.compile(r"GNU (Affero )?General Public License|SPDX-License-Identifier:\s*\(?\s*A?GPL")
@@ -473,9 +529,15 @@ def git(root: Path, *args: str) -> str:
     return out.stdout if out.returncode == 0 else ""
 
 
+def read_rows(text: str) -> dict[str, int]:
+    """A ratchet's rows, `<path>\t<figure>`, comments and blanks skipped."""
+    return {l.split("\t")[0]: int(l.split("\t")[1]) for l in text.splitlines()
+            if l.strip() and not l.startswith("#")}
+
+
 def check_baselines(root: Path, cfg: dict, base: str) -> list[str]:
     files = [cfg["size_baseline"], cfg["interims_register"]]
-    for key in ("pins_allowlist",):
+    for key in ("pins_allowlist", "layers_table", "clock_baseline"):
         if cfg.get(key):
             files.append(cfg[key])
     if cfg.get("shellouts"):
@@ -492,16 +554,25 @@ def check_baselines(root: Path, cfg: dict, base: str) -> list[str]:
         after = (root / cfg["shellouts"]["baseline"]).read_text().split()
         if before and after and int(after[0]) > int(before[0]):
             failures.append(f"S9: the baseline rose from {before[0]} to {after[0]}; it only goes down")
-    # A baseline new on this branch starts at today's figures: nothing to rise from.
-    was = git(root, "show", f"{base}:{cfg['size_baseline']}")
-    if cfg["size_baseline"] in watched and was:
-        old = {l.split("\t")[0]: int(l.split("\t")[1]) for l in was.splitlines()
-               if l.strip() and not l.startswith("#")}
-        for path, lines in read_size_baseline(root, cfg).items():
-            if lines > old.get(path, 0):
-                failures.append(f"S2: {cfg['size_baseline']} raises {path} to {lines}; it only goes down")
+    # A ratchet's rows only go down, and a file it doesn't list may not join
+    # it; a ratchet new on this branch starts at today's figures.
+    for rule, key in (("S2", "size_baseline"), ("S12", "clock_baseline")):
+        name = cfg.get(key)
+        was = git(root, "show", f"{base}:{name}") if name else ""
+        if name in watched and was:
+            old = read_rows(was)
+            for path, figure in read_rows((root / name).read_text(encoding="utf-8")).items():
+                if figure > old.get(path, 0):
+                    failures.append(f"{rule}: {name} raises {path} to {figure}; it only goes down")
     trailers = [line for line in git(root, "log", "--format=%B", f"{base}..HEAD").splitlines()
                 if line.startswith(TRAILER)]
+    was_cfg = git(root, "show", f"{base}:tools/code-structure.toml")
+    if was_cfg:
+        removed = set(tomllib.loads(was_cfg).get("write_paths", [])) - set(cfg.get("write_paths", []))
+        for glob in sorted(removed):
+            if not any(glob in line for line in trailers):
+                failures.append(f"S11: write_paths no longer lists {glob}, with no `{TRAILER}` trailer "
+                                "line naming it; a write path stays listed while it writes")
     for place, was, now in moved_interims(root, cfg, base):
         if not any(f"INTERIM({was})" in line for line in trailers):
             failures.append(f"S4: {place}: INTERIM({was}) moved to INTERIM({now}) with no "
@@ -616,6 +687,14 @@ def self_test() -> int:
                         "grow\n\nBaseline-Change: grew"], check=True)
         expect("S2: a baseline entry may not rise, trailer or not",
                any("raises src/big.py to 1800" in f for f in check_baselines(root, cfg_new, "HEAD~1")))
+        cfg_clock = dict(cfg_new, clock_baseline="tools/clock.tsv")
+        write("tools/clock.tsv", "src/a.py\t2\n")
+        subprocess.run(["git", *env, "-C", str(root), "commit", "-qm", "clock\n\nBaseline-Change: x"], check=True)
+        write("tools/clock.tsv", "src/a.py\t3\nsrc/b.py\t1\n")
+        subprocess.run(["git", *env, "-C", str(root), "commit", "-qm", "more\n\nBaseline-Change: x"], check=True)
+        found = check_baselines(root, cfg_clock, "HEAD~1")
+        expect("S12: a clock row may not rise", any("raises src/a.py to 3" in f for f in found))
+        expect("S12: a file may not join the clock ratchet", any("raises src/b.py to 1" in f for f in found))
         write("tools/shellouts.txt", "2\n")
         subprocess.run(["git", *env, "-C", str(root), "commit", "-qm", "raise it"], check=True)
         found = check_baselines(root, cfg, "HEAD~1")
@@ -724,6 +803,38 @@ def self_test() -> int:
         expect("S7: a pytest id with its class and case holds",
                check_failing_first(root, "trunk", "fix-x") == [])
 
+        listed = dict(cfg, write_paths=["src/w.py", "src/w.rs"])
+        write("src/w.py", "async def f(q):\n    q.put_nowait(1)\n")
+        expect("S11: a put_nowait on a write path with no comment fails",
+               any("src/w.py:2: `put_nowait`" in f for f in check_write_paths(root, listed)))
+        expect("S11: a module not listed is not a write path", check_write_paths(root, cfg) == [])
+        write("src/w.py", "async def f(q):\n    q.put_nowait(1)  # S11: counted in drops; re-sent by the poll\n")
+        expect("S11: the comment on its line holds", check_write_paths(root, listed) == [])
+        write("src/w.py", "async def f(q):\n    # S11: counted in drops; re-sent by the poll\n    q.put_nowait(\n        1)\n")
+        expect("S11: the comment above its statement holds", check_write_paths(root, listed) == [])
+        write("src/w.py", "def f(lock):\n    # S11: counted\n    if lock.locked() or lock.acquire(blocking=False):\n        pass\n")
+        found = check_write_paths(root, listed)
+        expect("S11: a comment not in S11's form does not hold", any("src/w.py:3" in f for f in found))
+        write("src/w.py", "# put_nowait( is said here only\n")
+        expect("S11: a token in a comment is not a call", check_write_paths(root, listed) == [])
+        write("src/w.rs", "fn f() { let _ = tx.try_send(x); }\n")
+        expect("S11: a try_send on a write path with no comment fails",
+               any("src/w.rs:1: `try_send`" in f for f in check_write_paths(root, listed)))
+        write("src/w.rs", "// S11: counted by bus_dropped; re-sent by the subscriber's resync\n"
+                          "fn f() { let _ = tx.try_send(x); }\n")
+        expect("S11: a Rust comment above holds", check_write_paths(root, listed) == [])
+        write("tools/code-structure.toml", 'write_paths = ["src/w.py", "src/w.rs"]\n')
+        subprocess.run(["git", *env, "-C", str(root), "commit", "-qm", "list them"], check=True)
+        write("tools/code-structure.toml", 'write_paths = ["src/w.rs"]\n')
+        subprocess.run(["git", *env, "-C", str(root), "commit", "-qm", "drop one"], check=True)
+        no_py = dict(cfg, write_paths=["src/w.rs"])
+        expect("S11: a write path removed with no trailer naming it fails",
+               any("no longer lists src/w.py" in f for f in check_baselines(root, no_py, "HEAD~1")))
+        subprocess.run(["git", *env, "-C", str(root), "commit", "-q", "--amend", "-m",
+                        "drop one\n\nBaseline-Change: src/w.py writes nothing now"], check=True)
+        expect("S11: a write path removed with its trailer holds",
+               not any("no longer lists" in f for f in check_baselines(root, no_py, "HEAD~1")))
+
     for name in failed:
         print(f"FAIL  {name}", file=sys.stderr)
     if failed:
@@ -760,6 +871,8 @@ def main(argv: list[str]) -> int:
         found = check_failing_first(root, argv[argv.index("--base") + 1], branch_of(root))
     elif command == "licences":
         found = check_licences(root, cfg)
+    elif command == "write-paths":
+        found = check_write_paths(root, cfg)
     elif command == "baselines":
         if "--base" not in argv:
             return 2

@@ -24,3 +24,15 @@ size_exempt = [
 # S10: the SDK, its template and its role templates ship under Apache-2.0.
 notice = true
 licence_scan = ["src/*", "template/*", "templates/*"]
+
+# S1: the SDK's import layers (tools/check_layers.py), a baseline.
+layers_table = "tools/import-layers.toml"
+
+# S12: each file's count of time sites outside the sidecar's Now
+# (tools/check_one_clock.py), a ratchet: no row rises, and no file joins it.
+clock_baseline = "tools/clock-baseline.tsv"
+
+# S11: the write paths. A non-blocking send or acquire in one says where its
+# loss is counted and re-sent (`# S11: counted <where>; re-sent by <who>`).
+# Removing an entry is a baseline change, with a `Baseline-Change:` line naming it.
+write_paths = ["src/meridian/live.py", "src/meridian/views.py", "src/meridian/edge.py"]

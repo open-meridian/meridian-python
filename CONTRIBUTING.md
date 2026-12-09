@@ -68,10 +68,26 @@ reduction lowers it.
   Apache-2.0, so a plugin built on them stays its author's. No GPL or AGPL
   code enters them (`make check-licences`), and NOTICE ships beside the
   licence.
-- **File size.** A new hand-written file stays under 1,500 lines. An
-  existing file over that may grow only with a `Size-Exception:` trailer
-  giving the reason. Generated files are exempt. `make check-size` reports
-  both against `tools/size-baseline.tsv`; it warns for now and will fail.
+- **Layering.** The `meridian` package's modules import along the layers
+  in `tools/import-layers.toml`, lowest first, and import from outside the
+  standard library only what it allows for their layer or module. A FIX
+  engine or a venue's stream session is never allowed: that transport is a
+  plugin's (`make check-layers`).
+- **File size.** A new hand-written file stays under 1,500 lines. A file
+  listed in `tools/size-baseline.tsv` may grow only where a line
+  `Size-Exception: <path>: <reason>` in the change's commits names it; a
+  file that crosses 1,500 lines is split. Generated files are exempt
+  (`make check-size`).
+- **A fix names its test.** On a branch whose name starts `fix-`, a commit
+  carries `Failing-First: <file>::<test name>`, naming a test in a file
+  the change touches (`make check-failing-first`).
+- **No silent loss on a write path.** In a module `write_paths` lists in
+  `tools/code-structure.toml`, a non-blocking send or acquire carries
+  `# S11: counted <where>; re-sent by <who>` on its line or above its
+  statement (`make check-write-paths`).
+- **One clock.** Time comes from the sidecar's Now. Every other read of
+  time, or timer, is counted per file in `tools/clock-baseline.tsv`; a
+  file not listed has none, and no count rises (`make check-one-clock`).
 - **Baselines change in the open.** A change to a baseline or an allowlist
   carries a `Baseline-Change:` trailer saying why, and a baseline only goes
   down (`make check-baselines`).

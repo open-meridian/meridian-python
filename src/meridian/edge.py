@@ -987,6 +987,8 @@ class _Moves:
         )
         fd = None
         try:
+            # S11: counted as the TimeoutError its caller gets; re-sent by the next
+            # heartbeat's pass (Client._return_due), the one caller with no wait.
             if self._local.locked() and within <= 0:
                 raise busy
             try:
