@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.38.1", "0.38.2")
+    assert (steps[-1].source, steps[-1].target) == ("0.38.2", "0.39.0")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -3820,3 +3820,104 @@ def test_the_renamed_fields_are_the_sdks() -> None:
             # request, which a book of contract 31 refuses (row 43).
             kept = (op, old) == ("report_execution", "package_execution_id")
             assert new in taken and (kept or old not in taken), (op, new)
+
+
+# ── 0.38.2 to 0.39.0: a ticker read by asset class, a symbol as held ─────
+
+
+def test_0390_names_ticker_venues_symbol_of_ticker_and_symbol_of_untimed() -> None:
+    """Nothing is rewritten: the asset classes are what a plugin trades, a
+    broker's rows are matched to a ticker by equality, never a spelling, and
+    the send's time is the plugin's. Venues listed with their classes, or
+    none, a `symbol_of` timed, and one not the SDK's, are not named."""
+    trading = textwrap.dedent(
+        """\
+        from meridian.roles import connectivity
+        from meridian.roles.connectivity import symbol_of as held
+
+        def spell(ticker, venue):
+            return ticker.replace(".", "/")
+
+        trader = connectivity.Trader(
+            Broker(),
+            ticker_venues=("XNYS",),
+            symbol_of_ticker=spell,
+        )
+        equities = connectivity.Trader(B(), ticker_venues=["XNAS"], ticker_asset_classes=(1,))
+        none = connectivity.Trader(Broker(), ticker_venues=())
+
+        def send(record, at_ns):
+            a = connectivity.symbol_of(record, "broker")
+            b = connectivity.symbol_of(record, "broker", at_ns)
+            c = held(record, source="broker")
+            d = held(record, "broker", at_ns=at_ns)
+            return a, b, c, d
+        """
+    )
+    feed = textwrap.dedent(
+        """\
+        from meridian.roles.data import listings
+
+
+        class Listings(listings.Feed):
+            ticker_venues = ("XNYS", "ARCX")
+
+            def symbol_of_ticker(self, ticker, venue):
+                return ticker
+
+
+        class Funds(listings.Feed):
+            ticker_venues = ("ARCX",)
+            ticker_asset_classes = (1, 2)
+        """
+    )
+    own = textwrap.dedent(
+        """\
+        from p.lookup import symbol_of
+        from meridian.roles.data import option_chains
+
+        symbol_of("x")
+        option_chains.Feed(Source()).symbol_of("x")
+        """
+    )
+    test = "def test_spelled(trader):\n    trader.symbol_of_ticker = lambda t, v: t\n"
+    files = {
+        "src/p/trading.py": trading,
+        "src/p/feed.py": feed,
+        "src/p/own.py": own,
+        "tests/test_trading.py": test,
+    }
+    result = migrate(files, "0.38.2", "0.39.0")
+    assert result.files == {}, "nothing rewritten: only the pins move"
+    assert left_by_hand(result) == [
+        ("ticker-asset-classes", "src/p/feed.py", 5),
+        ("symbol-of-ticker", "src/p/feed.py", 7),
+        ("ticker-asset-classes", "src/p/trading.py", 9),
+        ("symbol-of-ticker", "src/p/trading.py", 10),
+        ("symbol-of-send-time", "src/p/trading.py", 16),
+        ("symbol-of-send-time", "src/p/trading.py", 18),
+        ("symbol-of-ticker", "tests/test_trading.py", 2),
+    ]
+    (step,) = result.steps
+    assert step.migration.breaking
+
+
+def test_0390s_by_hand_names_are_the_sdks() -> None:
+    """What the step's rules tell a person to write is the SDK's."""
+    import inspect
+
+    from meridian.plugin.v1 import operations_pb2 as ops
+    from meridian.roles import connectivity
+    from meridian.roles.data import listings
+
+    for role in (connectivity.Trader, listings.Feed):
+        taken = set(inspect.signature(role.__init__).parameters)
+        assert {"ticker_venues", "ticker_asset_classes"} <= taken, role
+    assert "listed_symbols" in inspect.signature(connectivity.Trader.__init__).parameters
+    assert set(connectivity.ListedSymbol.__dataclass_fields__) >= {"symbol", "venue"}
+    assert list(inspect.signature(connectivity.symbol_of).parameters) == [
+        "record",
+        "source",
+        "at_ns",
+    ]
+    assert ops.ASSET_CLASS_EQUITY and ops.ASSET_CLASS_FUND

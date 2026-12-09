@@ -1,0 +1,57 @@
+# open-meridian 0.38.2 to 0.39.0: breaking, with no contract change. Nothing is
+# rewritten: which asset classes a plugin reads by ticker is what it trades, a
+# broker's rows are matched to a ticker by equality, never by a spelling, so no
+# `listed_symbols` can be written from a `symbol_of_ticker`, and a send's time
+# is the plugin's own. Each place is named, left by hand.
+from = "0.38.2"
+to = "0.39.0"
+summary = """
+Breaking, with no contract change. The connectivity `Trader` and the listings
+`Feed` read a ticker only for a record whose asset class is in
+`ticker_asset_classes`, equity alone by default. Trading shows a pause or a
+stop in force on each account, and the error of a poll that could not read an
+account's orders. The `Trader` sends only the symbol a record holds under its
+venue's source, valid at the send: another source's symbol is not sent, a
+ticker is not sent as it is, and `symbol_of_ticker` is accepted and not
+called; `listed_symbols(ticker, venue)` looks a ticker up, answering
+`ListedSymbol` rows. `connectivity.symbol_of` takes the time. The listings
+`Feed` no longer records its own symbol from another source's. `meridian
+plugin migrate` moves the pins and changes no code: it names `ticker_venues`
+listed without `ticker_asset_classes`, each `symbol_of_ticker`, and each
+`connectivity.symbol_of` called without the time, left by hand.
+"""
+breaking = true
+rewrite = "rewrite.py"
+
+[[by_hand]]
+rule = "ticker-asset-classes"
+what = """`ticker_venues` listed without `ticker_asset_classes`, as a call's keyword or \
+an attribute in a class body: from 0.39.0 the connectivity `Trader` and the listings \
+`Feed` read a ticker only for a record whose asset class is in `ticker_asset_classes`, \
+equity alone by default, so an ETF or another fund placed or priced by its ticker is \
+no longer read"""
+instead = """where the plugin places or prices ETFs or other funds by ticker, set \
+`ticker_asset_classes = (ops.ASSET_CLASS_EQUITY, ops.ASSET_CLASS_FUND)` on its \
+`Trader` and its `Feed`, beside `ticker_venues`; what it sets replaces the default. \
+A plugin trading equities alone changes nothing"""
+
+[[by_hand]]
+rule = "symbol-of-ticker"
+what = """the `Trader`'s `symbol_of_ticker`, as a call's keyword, a method or an \
+attribute set: from 0.39.0 it is accepted and not called, the log saying so once, and \
+a ticker is not sent as it is; the `Trader` sends only the symbol a record holds under \
+its venue's source. No `listed_symbols` is written from it: the broker's rows are \
+matched to the ticker by equality, never by a spelling"""
+instead = """give the `Trader` `listed_symbols(ticker, venue)`, sync or async, answering \
+the broker's `ListedSymbol(symbol, venue)` rows for the ticker: the one row equal to a \
+record's ticker on its listing venue is resolved onto the record, and the record's \
+symbol is sent. Or a person records the broker's symbol on the record under the \
+plugin's source. Then drop `symbol_of_ticker`"""
+
+[[by_hand]]
+rule = "symbol-of-send-time"
+what = """a call of `connectivity.symbol_of(record, source)` without the time: from \
+0.39.0 it takes `at_ns` and answers the one symbol under the source valid then, so a \
+call without it raises TypeError"""
+instead = """pass the send's time, in nanoseconds: `connectivity.symbol_of(record, \
+source, at_ns)`"""
