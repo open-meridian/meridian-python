@@ -49,9 +49,9 @@ lake keeps it unchanged.
 **Every subject is the deployment's own instrument** (W3.6): the plugin asks
 the instrument store what the record is and takes the listing's symbol from
 its identifiers -- the one this source reported, else another source's, in
-this source's one spelling of a share class (`spelled`), reporting its own
-beside it (W3.1); where that resolve is ambiguous it is reported as a miss
-(W3.2). A subject whose record carries no symbol is declined, not covered,
+this source's one spelling of a share class (`spelled`), held in memory and
+from 0.39.0 never recorded under this source from another's (W3.1). A
+subject whose record carries no symbol is declined, not covered,
 and so is one whose symbol the source answered it cannot take
 (`Source.invalid`), once for the date where the plugin settles declines
 (`settles_declines`). Which symbol each subject is, is kept in the plugin's
@@ -661,27 +661,6 @@ class Feed(Role):
         valid, and, for a read `over` a range, only where it is valid over
         all of it."""
         return await _feed_symbol_of(self, entity_id, over)
-
-    async def _join(self, entity_id: str, symbol: str, other: ops.Identifier) -> None:
-        """Report this source's symbol beside the one another source gave the
-        record (W3.1): one identifier in common is one security, so the
-        record gains this source's code. Ambiguous is a miss (W3.2)."""
-        own = Identifier(scheme="symbol", value=symbol, source=self.source_name)
-        given = Identifier(scheme=other.scheme, value=other.value, source=other.source)
-        now = self.clock_ns()
-        found = await self.resolve_identifier(
-            identifiers=[own, given], as_of_ns=now, stated_currency=self.currency
-        )
-        if found.found and found.instrument_id == entity_id:
-            return
-        reason = found.miss_reason or ops.MISS_REASON_AMBIGUOUS
-        if found.found:
-            # Matched another record: two records for one listing, which a
-            # person merges (W3.13).
-            reason = ops.MISS_REASON_AMBIGUOUS
-        await self.report_missing_instrument(
-            source=self.source_name, identifiers=[own, given], as_of_ns=now, reason=reason
-        )
 
     async def seed_symbols(self, symbols: Iterable[str]) -> None:
         """Resolve listings by this source's own symbol (W3.1), so the lake's

@@ -51,7 +51,7 @@ latency.
 
 from ..._numbers import number
 from .._generated.connectivity import Role
-from .._tickers import symbol_of
+from .._tickers import ListedSymbol, symbol_of
 from ._bookkeeping import (
     Placed,
     Sent,
@@ -137,6 +137,7 @@ __all__ = [
     "Catalogue",
     "Change",
     "Fill",
+    "ListedSymbol",
     "Originated",
     "Placed",
     "Sent",

@@ -28,6 +28,7 @@ from meridian.roles.connectivity import (
     Asked,
     Catalogue,
     Change,
+    ListedSymbol,
     Sent,
     VenueOrder,
     VenueQuote,
@@ -499,12 +500,60 @@ def ticker_record(ticker: str, venue: str, **dated: int) -> ops.InstrumentRecord
     )
 
 
+def echoed(ticker: str, venue: str) -> list[ListedSymbol]:
+    """A broker listing the ticker asked, as it is, on the venue asked."""
+    return [ListedSymbol(ticker, venue)]
+
+
+class Core:
+    """The deployment's record as core answers a `Trader`: read whole
+    (`ResolveInstrument`), and a resolve joining its symbol where `joins`
+    (an instance holding custody or data), or answered found with nothing
+    joined (one holding connectivity alone: read only). Made after the rig,
+    whose own answer it replaces."""
+
+    def __init__(
+        self, recorder: Recorder, record: ops.InstrumentRecord, *, joins: bool = True
+    ) -> None:
+        self.record, self.joins = record, joins
+        self.resolved: list[ops.ResolveIdentifierParams] = []
+        #: What a resolve answers instead, where a test says.
+        self.answer: Any = None
+        #: Done to the record as the resolve is answered: a person's write.
+        self.meanwhile: Any = None
+        recorder.answer("ResolveInstrument", self.read)
+        recorder.answer("ResolveIdentifier", self.resolve)
+
+    def read(self, _: Any) -> ops.ResolveInstrumentResult:
+        held = ops.InstrumentRecord()
+        held.CopyFrom(self.record)
+        return ops.ResolveInstrumentResult(found=True, instrument=held)
+
+    def resolve(self, params: ops.ResolveIdentifierParams) -> Any:
+        self.resolved.append(params)
+        if self.meanwhile is not None:
+            self.meanwhile(self.record)
+        if self.answer is not None:
+            return self.answer(params)
+        if self.joins:
+            for asked in params.identifiers:
+                if asked.scheme == "symbol":
+                    self.record.identifiers.append(
+                        ops.Identifier(
+                            scheme="symbol", value=asked.value, source=asked.source,
+                            valid_from_ns=params.as_of_ns,
+                        )
+                    )  # fmt: skip
+        return ops.ResolveIdentifierResult(found=True, instrument_id=self.record.instrument_id)
+
+
 class Routed(Rig):
     """A rig whose Trader lists the venues its connection routes to, and
-    maps a ticker to the broker's symbol where `symbol_of_ticker` is set."""
+    looks a ticker up at the broker by `listed_symbols`, which lists it."""
 
     ticker_venues: tuple[str, ...] = (NASDAQ,)
     symbol_of_ticker: Any = None
+    listed_symbols: Any = staticmethod(echoed)
     ticker_asset_classes: Any = None
     now: Any = staticmethod(testing.clock)
 
@@ -520,6 +569,7 @@ class Routed(Rig):
             latency=self.latency,
             ticker_venues=self.ticker_venues,
             symbol_of_ticker=self.symbol_of_ticker,
+            listed_symbols=self.listed_symbols,
             ticker_asset_classes=self.ticker_asset_classes,
         )
         self.recorder.bind(trader)
@@ -530,12 +580,10 @@ class Routed(Rig):
 def market_day(
     recorder: Recorder, record: ops.InstrumentRecord, kind: type[Rig] = Routed, **rig: Any
 ) -> Rig:
-    """A queued market day placement for `record`'s instrument, heard."""
+    """A queued market day placement for `record`'s instrument, heard, the
+    deployment's record answered by a `Core` that joins."""
     made = kind(recorder, **rig)
-    recorder.answer(
-        "ResolveInstrument",
-        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
-    )
+    Core(recorder, record)
     held = made.placement(tif=ops.TIME_IN_FORCE_DAY)
     made.holds(held, order_type=ops.ORDER_TYPE_MARKET)
     run(made.hear(held))
@@ -544,9 +592,11 @@ def market_day(
 
 #: The reason an unsupported rejection keeps where no ticker is listed.
 NO_TICKER = (
-    "the instrument's record holds no symbol, "
+    "the instrument's record holds no symbol under fakeb, "
     "and no ticker under a venue this connection routes to"
 )
+#: Where it holds none and nothing is looked up.
+NO_LOOKUP = "the instrument's record holds no symbol under fakeb to place it under"
 
 
 def why_rejected(rig: Rig) -> str:
@@ -555,7 +605,7 @@ def why_rejected(rig: Rig) -> str:
     return str(kept["stated"]["why"])
 
 
-def test_a_record_named_by_its_ticker_under_a_listed_venue_is_placed_by_it() -> None:
+def test_a_record_named_by_its_ticker_under_a_listed_venue_is_placed_by_the_lookup() -> None:
     recorder = Recorder("broker")
     rig = market_day(recorder, ticker_record("AAPL", NASDAQ))
     (order,) = rig.fake.held.values()
@@ -563,6 +613,7 @@ def test_a_record_named_by_its_ticker_under_a_listed_venue_is_placed_by_it() -> 
     assert rig.fake.asked == [("place", "PLC-01JAE00000000000000000001")]
     (sent,) = recorder.on("ReportPlacement")
     assert sent.event == ops.PLACEMENT_EVENT_ACKNOWLEDGED
+    assert len(recorder.on("ResolveIdentifier")) == 1, "recorded, then sent"
     assert recorder.on("ResolveVenue") == [], "a listed VEN- ID is matched as it is"
 
 
@@ -582,49 +633,33 @@ def test_a_ticker_under_a_venue_not_listed_is_rejected_with_nothing_placed() -> 
     assert why_rejected(rig) == NO_TICKER
 
 
-def test_the_mapping_hook_turns_a_share_class_into_the_brokers_symbol() -> None:
-    recorder = Recorder("broker")
-    seen: list[tuple[str, str]] = []
-
-    def slashed(ticker: str, venue: str) -> str:
-        seen.append((ticker, venue))
-        return ticker.replace(".", "/")
-
-    class Slashed(Routed):
-        symbol_of_ticker = staticmethod(slashed)
-
-    rig = market_day(recorder, ticker_record("BRK.B", NASDAQ), Slashed)
-    (order,) = rig.fake.held.values()
-    assert order.symbol == "BRK/B"
-    assert seen == [("BRK.B", NASDAQ)], "the ticker, and the venue as the plugin listed it"
-
-
-def test_a_plugin_listing_no_venue_is_unchanged() -> None:
+def test_a_plugin_listing_no_venue_looks_nothing_up() -> None:
     recorder = Recorder("broker")
     called: list[str] = []
 
     class Unlisted(Routed):
         ticker_venues = ()
-        symbol_of_ticker = staticmethod(lambda ticker, venue: called.append(ticker) or ticker)
+        listed_symbols = staticmethod(lambda ticker, venue: called.append(ticker) or [])
 
     rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Unlisted)
     (rejected,) = recorder.on("ReportPlacement")
     assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
     assert not [a for a in rig.fake.asked if a[0] == "place"]
-    assert why_rejected(rig) == "the instrument's record holds no symbol to place it under"
+    assert why_rejected(rig) == NO_LOOKUP
     assert called == [] and recorder.on("ResolveVenue") == []
-    # A record holding a symbol is placed by it, as before.
+    # A record holding a symbol under the venue's source is placed by it.
     again = Recorder("broker")
     held = market_day(again, testing.instrument("AAPL", "fakeb"), Unlisted)
     assert [o.symbol for o in held.fake.held.values()] == ["AAPL"]
 
 
-def test_a_symbol_comes_before_a_ticker() -> None:
+def test_a_symbol_under_the_source_comes_before_a_ticker() -> None:
     recorder = Recorder("broker")
     record = ticker_record("AAPL", NASDAQ)
-    record.identifiers.append(ops.Identifier(scheme="symbol", value="AAPL.O", source="other"))
+    record.identifiers.append(ops.Identifier(scheme="symbol", value="AAPL.O", source="fakeb"))
     rig = market_day(recorder, record)
     assert [o.symbol for o in rig.fake.held.values()] == ["AAPL.O"]
+    assert recorder.on("ResolveIdentifier") == []
 
 
 def test_a_ticker_under_a_mic_is_placed_where_the_mic_names_a_listed_venue() -> None:
@@ -668,7 +703,7 @@ def test_a_ticker_valid_until_now_is_not_placed() -> None:
     assert not rig.fake.held and why_rejected(rig) == NO_TICKER
 
 
-def test_a_mic_the_plugin_lists_matches_its_venue_and_the_hook_is_given_it() -> None:
+def test_a_mic_the_plugin_lists_matches_its_venue_and_the_lookup_is_given_it() -> None:
     recorder = Recorder("broker")
     seen: list[tuple[str, str]] = []
     recorder.answer(
@@ -678,8 +713,8 @@ def test_a_mic_the_plugin_lists_matches_its_venue_and_the_hook_is_given_it() -> 
 
     class ByMic(Routed):
         ticker_venues = ("XNAS",)
-        symbol_of_ticker = staticmethod(
-            lambda ticker, venue: seen.append((ticker, venue)) or ticker
+        listed_symbols = staticmethod(
+            lambda ticker, venue: seen.append((ticker, venue)) or echoed(ticker, venue)
         )
 
     rig = market_day(recorder, ticker_record("AAPL", NASDAQ), ByMic)
@@ -702,47 +737,7 @@ def test_a_ticker_under_a_mic_naming_another_venue_is_rejected() -> None:
     assert not rig.fake.held and why_rejected(rig) == NO_TICKER
 
 
-# ── The hook failing, two tickers, a restart: never the wrong security ──
-
-
-#: The reason kept where the plugin's hook spelled no symbol: the hook's name
-#: and its exception go to the log, never to a desk.
-SPELLED_NONE = (
-    "the instrument's record holds no symbol, "
-    "and the plugin spelled no symbol for its ticker {}"
-)
-
-
-def raising(ticker: str, venue: str) -> str:
-    raise KeyError(ticker)
-
-
-def test_a_hook_that_raises_rejects_naming_it_with_nothing_placed() -> None:
-    recorder = Recorder("broker")
-
-    class Raising(Routed):
-        symbol_of_ticker = staticmethod(raising)
-
-    rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Raising)
-    (rejected,) = recorder.on("ReportPlacement")
-    assert rejected.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED
-    assert not [a for a in rig.fake.asked if a[0] == "place"]
-    assert why_rejected(rig) == SPELLED_NONE.format("AAPL")
-
-
-def test_an_async_or_blank_hook_rejects_with_nothing_placed() -> None:
-    async def later(ticker: str, venue: str) -> str:
-        return ticker
-
-    for hook in (later, lambda ticker, venue: " ", lambda ticker, venue: None):
-        recorder = Recorder("broker")
-
-        class Odd(Routed):
-            symbol_of_ticker = staticmethod(hook)
-
-        rig = market_day(recorder, ticker_record("AAPL", NASDAQ), Odd)
-        assert not [a for a in rig.fake.asked if a[0] == "place"], hook
-        assert why_rejected(rig) == SPELLED_NONE.format("AAPL"), hook
+# ── The venue master failing, two tickers, a restart: never the wrong security ──
 
 
 def test_a_venue_master_failing_rejects_naming_it_with_nothing_placed() -> None:
@@ -775,16 +770,16 @@ def ticker_placement(rig: Rig, pid: str, order_id: str) -> ops.Placement:
     return rig.placement(pid, state=ops.PLACEMENT_STATE_WORKING, venue_order_id=order_id)
 
 
-def test_a_start_with_a_raising_hook_works_every_placement_again() -> None:
+def test_a_start_with_a_failing_lookup_works_every_placement_again() -> None:
     recorder = Recorder("broker")
     called: list[str] = []
 
-    def failing(ticker: str, venue: str) -> str:
+    def failing(ticker: str, venue: str) -> list[ListedSymbol]:
         called.append(ticker)
         raise KeyError(ticker)
 
     class Raising(Routed):
-        symbol_of_ticker = staticmethod(failing)
+        listed_symbols = staticmethod(failing)
 
     broker = FakeVenue(Rig.code)
     for order_id in ("1", "2"):
@@ -793,12 +788,7 @@ def test_a_start_with_a_raising_hook_works_every_placement_again() -> None:
             side="buy", quantity=Decimal(10), placed_at=testing.NOW, updated_at=testing.NOW,
         )  # fmt: skip
     rig = Raising(recorder, broker=broker)
-    recorder.answer(
-        "ResolveInstrument",
-        lambda _: ops.ResolveInstrumentResult(
-            found=True, instrument=ticker_record("AAPL", NASDAQ)
-        ),
-    )
+    Core(recorder, ticker_record("AAPL", NASDAQ))
     first = ticker_placement(rig, "PLC-01JAE00000000000000000001", "1")
     second = ticker_placement(rig, "PLC-01JAE00000000000000000002", "2")
     rig.holds(first, second, order_type=ops.ORDER_TYPE_MARKET)
@@ -807,37 +797,31 @@ def test_a_start_with_a_raising_hook_works_every_placement_again() -> None:
     broker.fill("2", "10", "230")
     run(rig.poll())
     assert [f.placement_id for f in recorder.on("ReportExecution")] == [second.placement_id]
-    assert called == [], "a placement worked again is never named again"
+    assert called == [], "a placement worked again is never looked up again"
 
 
 def test_a_restart_works_a_ticker_placement_under_the_symbol_it_sent(tmp_path: Path) -> None:
     recorder = Recorder("broker")
-    record = ticker_record("BRK.B", NASDAQ)
-
-    class Slashed(Routed):
-        symbol_of_ticker = staticmethod(lambda ticker, venue: ticker.replace(".", "/"))
-
     sent = tmp_path / "trading" / "sent.json"
-    rig = market_day(recorder, record, Slashed, sent=Sent(sent))
-    assert [o.symbol for o in rig.fake.held.values()] == ["BRK/B"]
-    # Restarted with the hook and the list gone: the symbol sent is read back.
+    rig = market_day(recorder, ticker_record("AAPL", NASDAQ), sent=Sent(sent))
+    assert [o.symbol for o in rig.fake.held.values()] == ["AAPL"]
+    # Restarted with the lookup and the list gone, and the record holding no
+    # symbol: the symbol sent is read back.
     again = Recorder("broker")
 
     class Unlisted(Routed):
         ticker_venues = ()
+        listed_symbols = None
 
     restarted = Unlisted(again, sent=Sent(sent), broker=rig.fake)
-    again.answer(
-        "ResolveInstrument",
-        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
-    )
+    Core(again, ticker_record("AAPL", NASDAQ))
     restarted.holds(
         ticker_placement(restarted, "PLC-01JAE00000000000000000001", "1"),
         order_type=ops.ORDER_TYPE_MARKET,
     )
     run(restarted.trader.start())
     (worked,) = restarted.trader.working.values()
-    assert worked.symbol == "BRK/B"
+    assert worked.symbol == "AAPL"
     rig.fake.fill("1", "10", "230")
     run(restarted.poll())
     assert len(again.on("ReportExecution")) == 1
@@ -888,10 +872,7 @@ def picked(rig: Rig) -> ops.Placement:
 
 
 def quoting(recorder: Recorder, record: ops.InstrumentRecord) -> None:
-    recorder.answer(
-        "ResolveInstrument",
-        lambda _: ops.ResolveInstrumentResult(found=True, instrument=record),
-    )
+    Core(recorder, record)
     recorder.answer(
         "ResolveVenue",
         lambda p: ops.ResolveVenueResult(found=True, venue=ops.VenueRecord(venue_id="VEN-DLR")),
@@ -906,25 +887,24 @@ def quoting(recorder: Recorder, record: ops.InstrumentRecord) -> None:
     )
 
 
-def test_an_rfq_accepted_after_a_restart_asks_under_the_ticker_sent(tmp_path: Path) -> None:
-    record = ticker_record("AAPL", NASDAQ, valid_until_ns=NOW_NS + SECOND)
+def test_an_rfq_accepted_after_a_restart_asks_under_the_symbol_sent(tmp_path: Path) -> None:
     sent = tmp_path / "trading" / "sent.json"
     recorder = Recorder("broker")
     rig = Routed(recorder, sent=Sent(sent), broker=Quoting(Rig.code))
-    quoting(recorder, record)
+    quoting(recorder, ticker_record("AAPL", NASDAQ, valid_until_ns=NOW_NS + SECOND))
     held = rig.placement(placement_type=ops.PLACEMENT_TYPE_RFQ)
     rig.holds(held, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(rig.hear(held))
     assert rig.fake.asked == [("rfq", "AAPL")]
-    # Restarted two seconds on, the ticker no longer valid: accepted under
-    # the ticker it was sent under.
+    # Restarted two seconds on, the ticker no longer valid and the record
+    # holding no symbol: accepted under the symbol it was sent under.
     again = Recorder("broker")
 
     class Later(Routed):
         now = staticmethod(lambda: testing.NOW + timedelta(seconds=2))
 
     restarted = Later(again, sent=Sent(sent), broker=rig.fake)
-    quoting(again, record)
+    quoting(again, ticker_record("AAPL", NASDAQ, valid_until_ns=NOW_NS + SECOND))
     restarted.holds(picked(restarted), order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(restarted.trader.start())
     assert rig.fake.asked == [("rfq", "AAPL"), ("accept", "AAPL")]
@@ -966,12 +946,12 @@ def run_answer(work: Any) -> Any:
 
 
 class ClassLevel(connectivity.Trader):
-    """A plugin's Trader naming its venues and its hook in its class."""
+    """A plugin's Trader naming its venues and its lookup in its class."""
 
     ticker_venues = (NASDAQ,)
 
-    def symbol_of_ticker(self, ticker: str, venue: str) -> str:
-        return ticker.replace(".", "/")
+    def listed_symbols(self, ticker: str, venue: str) -> list[ListedSymbol]:
+        return echoed(ticker, venue)
 
 
 class Subclassed(Rig):
@@ -994,31 +974,35 @@ class Subclassed(Rig):
         return trader
 
 
-def test_a_subclass_naming_its_venues_and_hook_in_its_class_is_honoured() -> None:
+def test_a_subclass_naming_its_venues_and_lookup_in_its_class_is_honoured() -> None:
     rig = market_day(Recorder("broker"), ticker_record("BRK.B", NASDAQ), Subclassed)
-    assert [o.symbol for o in rig.fake.held.values()] == ["BRK/B"]
+    assert [o.symbol for o in rig.fake.held.values()] == ["BRK.B"]
 
 
 def test_an_argument_given_overrides_the_class() -> None:
-    class Spaced(Subclassed):
-        given = {"symbol_of_ticker": lambda ticker, venue: ticker.replace(".", " ")}
+    class Unlisting(Subclassed):
+        given = {"listed_symbols": lambda ticker, venue: []}
 
-    rig = market_day(Recorder("broker"), ticker_record("BRK.B", NASDAQ), Spaced)
-    assert [o.symbol for o in rig.fake.held.values()] == ["BRK B"]
+    none = market_day(Recorder("broker"), ticker_record("BRK.B", NASDAQ), Unlisting)
+    assert not none.fake.held
+    assert why_rejected(none) == (
+        "the instrument's record holds no symbol under fakeb, "
+        "and fakeb lists no symbol equal to its ticker BRK.B"
+    )
 
     class Unlisted(Subclassed):
         given = {"ticker_venues": ()}
 
     refused = market_day(Recorder("broker"), ticker_record("BRK.B", NASDAQ), Unlisted)
     assert not refused.fake.held
-    assert why_rejected(refused) == "the instrument's record holds no symbol to place it under"
+    assert why_rejected(refused) == NO_LOOKUP
 
 
 # ── The asset classes a plugin reads tickers for: equity unless it says ──
 
 #: The reason kept where a record's asset class is not one the plugin reads.
 NOT_ITS_CLASS = (
-    "the instrument's record holds no symbol, "
+    "the instrument's record holds no symbol under fakeb, "
     "and the plugin reads no ticker for its asset class"
 )
 
