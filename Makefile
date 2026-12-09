@@ -9,13 +9,13 @@ PY    := python3
 unexport GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
          GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 
-.PHONY: help check-structure check-structure-selftest check-interims check-pins check-licences check-size check-baselines ci-local ci-remote ci-local-deep ci-stage pre-push pre-push-run install-hooks ci-mirror-check contract-diff \
+.PHONY: help check-structure check-structure-selftest check-interims check-pins check-licences check-size check-failing-first check-layers check-write-paths check-one-clock check-baselines ci-local ci-remote ci-local-deep ci-stage pre-push pre-push-run install-hooks ci-mirror-check contract-diff \
         build package test lint conformance fmt vendor-schema check-vendored check-contract check-contract-coverage \
         base-image check-scaffold check-migrations oracle-live oracle-regenerate
 
 help:
 	@echo "  make pre-push       the fast gate the pre-push hook runs: lint, and the stages the changed paths select"
-	@echo "  make check-structure  the code-structure rules: S3, S4, S5, S10, and S2 as a warning"
+	@echo "  make check-structure  the code-structure rules: S1, S2, S3, S4, S5, S7 (its trailer), S10, S11 and S12"
 	@echo "  make ci-local       every gate, CI's and conformance: optional, for when CI is down"
 	@echo "  make ci-stage STAGE=<job>  one CI job, as it runs there ($(CI_STAGES))"
 	@echo "  make build          install the package and prove it imports"
@@ -151,12 +151,26 @@ ci-mirror-check:
 #   S5  check-pins: pyproject and the workflows pin other repositories by a
 #       release or a full SHA; exceptions listed with their marker.
 #   S10 check-licences: nothing shipped carries a GPL or AGPL licence; NOTICE.
-#   S2  check-size: files over 1,500 lines reported, a warning until v31b.
+#   S2  check-size: per change against PRE_PUSH_BASE's merge base, a listed
+#       file over 1,500 lines grows only where a `Size-Exception: <path>:
+#       <reason>` line in the change's commits names it; a new file over the
+#       limit, or one crossing it, fails (decisions/038).
+#   S7  check-failing-first: every `Failing-First: <file>::<test name>` line
+#       names a test that is there, in a file the change touches; a branch
+#       named fix-... carries one.
+#   S1  check-layers: the meridian package's imports follow the layers of
+#       tools/import-layers.toml, and outside the standard library import
+#       only what it allows; R8's forbidden imports fail with their reason.
+#   S11 check-write-paths: a non-blocking send or acquire in a module
+#       write_paths lists says `# S11: counted <where>; re-sent by <who>`.
+#   S12 check-one-clock: each file's time sites outside the sidecar's Now,
+#       counted against tools/clock-baseline.tsv; none new, no row rises.
 #   check-baselines: a baseline or allowlist changes only with a
 #       `Baseline-Change:` trailer, and a ratchet only goes down; an
 #       INTERIM marker moved to a later version needs that trailer naming it.
-# tools/code_structure.py is the same in every repository that runs it.
-check-structure: check-structure-selftest check-interims check-pins check-licences check-size check-baselines
+# tools/code_structure.py shares its common checks with core's and the CLI's copies.
+check-structure: check-structure-selftest check-interims check-pins check-licences check-size \
+                 check-failing-first check-layers check-write-paths check-one-clock check-baselines
 
 check-structure-selftest:
 	@$(PY) tools/code_structure.py --self-test
@@ -171,7 +185,21 @@ check-licences:
 	@$(PY) tools/code_structure.py licences
 
 check-size:
-	@$(PY) tools/code_structure.py size
+	@$(PY) tools/code_structure.py size --base "$(PRE_PUSH_BASE)"
+
+check-failing-first:
+	@$(PY) tools/code_structure.py failing-first --base "$(PRE_PUSH_BASE)"
+
+check-layers:
+	@$(PY) tools/check_layers.py --self-test
+	@$(PY) tools/check_layers.py
+
+check-write-paths:
+	@$(PY) tools/code_structure.py write-paths
+
+check-one-clock:
+	@$(PY) tools/check_one_clock.py --self-test
+	@$(PY) tools/check_one_clock.py
 
 check-baselines:
 	@$(PY) tools/code_structure.py baselines --base "$(PRE_PUSH_BASE)"

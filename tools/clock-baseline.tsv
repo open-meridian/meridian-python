@@ -1,0 +1,29 @@
+# S12: each file's count of time sites outside the sidecar's Now (tools/check_one_clock.py).
+# Lowered as each moves; never raised, and a file not listed has none (CLAUDE.md, "Code structure").
+src/meridian/_raw.py	5
+src/meridian/_run.py	4
+src/meridian/analytics/__init__.py	1
+src/meridian/behaviours.py	2
+src/meridian/client.py	2
+src/meridian/dev.py	4
+src/meridian/edge.py	3
+src/meridian/helpers/calendars.py	1
+src/meridian/helpers/sessions.py	4
+src/meridian/live.py	5
+src/meridian/pages.py	4
+src/meridian/receive.py	2
+src/meridian/roles/_latency.py	2
+src/meridian/roles/connectivity/_trader.py	2
+src/meridian/roles/data/_rows.py	1
+src/meridian/roles/data/_timetable.py	1
+src/meridian/roles/data/_wants.py	1
+src/meridian/roles/data/event_contracts.py	7
+src/meridian/roles/data/listings.py	1
+src/meridian/roles/data/option_chains.py	2
+src/meridian/roles/data/pairs.py	6
+src/meridian/roles/data/quality.py	1
+src/meridian/roles/data/rates.py	1
+src/meridian/roles/data/testing.py	1
+src/meridian/roles/ems.py	1
+src/meridian/storage.py	3
+src/meridian/views.py	10

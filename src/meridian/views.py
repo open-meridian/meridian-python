@@ -807,8 +807,10 @@ class _Views:
             rows = [_json(row, key) for key, (row, _) in pending.items() if row is not None]
             removed = [key for key, (row, _) in pending.items() if row is None]
             waits = [now - since for _, since in pending.values()]
+            # Each stream's queue is unbounded, so `put` never waits and
+            # nothing is dropped (S11).
             for queue in list(shared.listeners):
-                queue.put_nowait((shared.sequence, rows, removed, waits))
+                await queue.put((shared.sequence, rows, removed, waits))
 
 
 def _measure_text(measure: Any) -> str:
