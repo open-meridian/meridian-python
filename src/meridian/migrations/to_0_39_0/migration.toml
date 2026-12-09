@@ -33,7 +33,9 @@ no longer read"""
 instead = """where the plugin places or prices ETFs or other funds by ticker, set \
 `ticker_asset_classes = (ops.ASSET_CLASS_EQUITY, ops.ASSET_CLASS_FUND)` on its \
 `Trader` and its `Feed`, beside `ticker_venues`; what it sets replaces the default. \
-A plugin trading equities alone changes nothing"""
+A plugin reading equities alone sets nothing. A `Trader` that placed by a ticker as \
+it is, with no `symbol_of_ticker`, now sends nothing for it: give it `listed_symbols`, \
+as `symbol-of-ticker` says"""
 
 [[by_hand]]
 rule = "symbol-of-ticker"
@@ -45,8 +47,9 @@ matched to the ticker by equality, never by a spelling"""
 instead = """give the `Trader` `listed_symbols(ticker, venue)`, sync or async, answering \
 the broker's `ListedSymbol(symbol, venue)` rows for the ticker: the one row equal to a \
 record's ticker on its listing venue is resolved onto the record, and the record's \
-symbol is sent. Or a person records the broker's symbol on the record under the \
-plugin's source. Then drop `symbol_of_ticker`"""
+symbol is sent. A plugin holding only the connectivity role records none by that; \
+there, and where the broker lists no equal row, a person records the broker's symbol \
+on the record under the plugin's source. Then drop `symbol_of_ticker`"""
 
 [[by_hand]]
 rule = "symbol-of-send-time"
