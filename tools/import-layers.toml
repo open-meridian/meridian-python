@@ -12,7 +12,7 @@
 #            sidecar's transport. Anything not allowed fails.
 # forbidden  never allowed, with the reason the refusal gives. Transport to a
 #            venue -- a FIX engine, a stream's session -- is the plugin's
-#            (synthesis R8; CLAUDE.md, "Placement").
+#            (CLAUDE.md, "Placement").
 
 [[layers]]
 name = "wire"
@@ -42,7 +42,6 @@ wire = ["google.protobuf", "grpc"]
 foundation = []
 sdk = ["google.protobuf"]
 migrations = ["libcst"]
-"src/meridian/roles/_generated/*" = ["grpc"]
 "src/meridian/client.py" = ["grpc"]
 "src/meridian/receive.py" = ["grpc"]
 "src/meridian/_run.py" = ["grpc"]
@@ -55,8 +54,8 @@ migrations = ["libcst"]
 "src/meridian/roles/data/testing.py" = ["urllib"]
 
 [forbidden]
-quickfix = "a FIX engine: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
-simplefix = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
-pyfixmsg = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's (R8)"
-websockets = "a stream's session: a venue's stream and its socket are its plugin's (R8)"
-websocket = "a stream's session: a venue's stream and its socket are its plugin's (R8)"
+quickfix = "a FIX engine: FIX stays out of the SDK; a venue's session is its plugin's"
+simplefix = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's"
+pyfixmsg = "a FIX library: FIX stays out of the SDK; a venue's session is its plugin's"
+websockets = "a stream's session: a venue's stream and its socket are its plugin's"
+websocket = "a stream's session: a venue's stream and its socket are its plugin's"

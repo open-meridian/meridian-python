@@ -114,7 +114,7 @@ def read_baseline(root: Path) -> dict[str, int]:
 
 HEADER = ("# S12: each file's count of time sites outside the sidecar's Now "
           "(tools/check_one_clock.py).\n# Lowered as each moves; never raised, and a file not "
-          "listed has none (CONTRIBUTING.md, \"Code structure\").\n")
+          "listed has none (CLAUDE.md, \"Code structure\").\n")
 
 
 def check(root: Path, exempt: list[str]) -> list[str]:

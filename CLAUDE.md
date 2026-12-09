@@ -59,7 +59,7 @@ lookup is a bug waiting for the day an identifier gets reassigned.
 
 Standing rules (2026-11-20), each a check in `make check-structure`, which runs
 in the pre-push gate and in CI and is red on a planted violation
-(`make check-structure-selftest`). CONTRIBUTING.md states each in full.
+(`make check-structure-selftest`).
 
 - **S3 generated is generated:** `make check-vendored` (bindings, bounds and
   the contract's JSON are the schema's) and `make check-interims` (the
@@ -75,14 +75,15 @@ in the pre-push gate and in CI and is red on a planted violation
 - **S10 licences by layer:** `make check-licences`. Nothing here carries GPL
   or AGPL code; NOTICE ships.
 - **S1 layering:** `make check-layers`. Imports follow
-  tools/import-layers.toml; FIX and a venue's session stay out (R8).
+  tools/import-layers.toml; FIX and a venue's session stay out.
 - **S2 file size:** `make check-size`. Per change: a listed file grows only
   with `Size-Exception: <path>: <reason>`; a new file over 1,500 lines, or
   one crossing it, is split.
 - **S7 a fix names its test:** `make check-failing-first`. A `fix-` branch
   carries `Failing-First: <file>::<test name>`.
 - **S11 no silent loss:** `make check-write-paths`. In `write_paths`, a
-  non-blocking send carries `# S11: counted <where>; re-sent by <who>`.
+  non-blocking send or acquire carries `# S11: counted <where>; re-sent by
+  <who>`.
 - **S12 one clock:** `make check-one-clock`. Time sites outside the
   sidecar's Now are counted per file in tools/clock-baseline.tsv.
 - A baseline or allowlist changes only in a commit with a `Baseline-Change:`

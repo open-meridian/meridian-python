@@ -152,7 +152,7 @@ def self_test() -> int:
         put(TABLE, '[[layers]]\nname = "low"\nmodules = ["src/meridian/low.py"]\n'
                    '[[layers]]\nname = "high"\nmodules = ["src/meridian/*"]\n'
                    '[allowed]\nlow = []\nhigh = ["grpc"]\n"src/meridian/net.py" = ["urllib"]\n'
-                   '[forbidden]\nquickfix = "FIX is the plugin\'s (R8)"\n')
+                   '[forbidden]\nquickfix = "FIX is the plugin\'s"\n')
         put("src/meridian/__init__.py", "")
         put("src/meridian/low.py", "import json\n")
         put("src/meridian/high.py", "import grpc\nfrom . import low\n")
@@ -175,7 +175,7 @@ def self_test() -> int:
                any("high.py:1 imports urllib" in f for f in check(root, files)))
         put("src/meridian/high.py", "import quickfix as qf\n")
         expect("a forbidden import fails with its reason",
-               any("imports quickfix: FIX is the plugin's (R8)" in f for f in check(root, files)))
+               any("imports quickfix: FIX is the plugin's" in f for f in check(root, files)))
         put("src/meridian/high.py", "def f():\n    import yaml\n")
         expect("an import inside a function is still an import",
                any("imports yaml" in f for f in check(root, files)))

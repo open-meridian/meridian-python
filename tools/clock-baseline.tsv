@@ -1,5 +1,5 @@
 # S12: each file's count of time sites outside the sidecar's Now (tools/check_one_clock.py).
-# Lowered as each moves; never raised, and a file not listed has none (CONTRIBUTING.md, "Code structure").
+# Lowered as each moves; never raised, and a file not listed has none (CLAUDE.md, "Code structure").
 src/meridian/_raw.py	5
 src/meridian/_run.py	4
 src/meridian/analytics/__init__.py	1

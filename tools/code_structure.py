@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The code-structure rules' checks (standing rules adopted 2026-11-20; each
-repository's CONTRIBUTING.md states them in full; decisions/038 in
-meridian-design is their record). The copies in core, the SDK and the CLI
-share their common checks, each holding those its repository runs; they are
-not byte for byte the same. Standard library only.
+repository's CLAUDE.md lists those it runs). Core, the SDK and the CLI each
+hold a copy, and the copies are not the same file. A check two copies share
+is the same in both, function for function, kept so by hand: a change to one
+goes to the other in the same piece of work, and nothing checks that yet.
+`check_baselines`, `main` and the self-test differ, since each copy watches
+its own repository's baselines. Standard library only.
 
     python3 tools/code_structure.py interims [--write]
     python3 tools/code_structure.py pins

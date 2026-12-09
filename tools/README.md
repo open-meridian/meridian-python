@@ -16,5 +16,5 @@ source, and holds the committed file to a fresh generation
 (`make check-contract-coverage`).
 
 `code_structure.py`, `check_layers.py` and `check_one_clock.py` are the
-code-structure rules' checks (CONTRIBUTING.md, "Code structure"), each with a
+code-structure rules' checks (CLAUDE.md, "Code structure"), each with a
 self-test that plants a violation; `make check-structure` runs them all.
