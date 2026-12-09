@@ -139,7 +139,7 @@ from ...operations import (
 )
 from ...plugin.v1 import operations_pb2 as ops
 from .._generated.connectivity import Role
-from .._tickers import TickerVenues, _noting, _symbol, _symbol_filled, _symbol_noted, symbol_of
+from .._tickers import TickerVenues, _hooks, _noting, _symbol, _symbol_filled, _symbol_noted
 from ._bookkeeping import (
     Sent,
     VenueRefused,
@@ -603,15 +603,17 @@ class Trader(Role):
 
     #: The book is read on start (`start`), so nothing is seeded.
     seed = False
-    #: From 0.38.2: the venues its connection routes to, each a venue master
-    #: ID or a MIC, preferred first. A record holding no `symbol` is placed
-    #: by its `ticker` under the first of them it holds one under, as
-    #: `symbol_of_ticker(ticker, venue)` spells it for the venue (the venue
-    #: as listed here), else as it is. None listed, none read. From 0.39.0
-    #: only for a record of an asset class named (`ops.ASSET_CLASS_*`). A
+    #: From 0.39.0 a placement is sent under the `symbol` its record holds
+    #: under the venue's source, valid at the send. Where it holds none, its
+    #: `ticker` under the first of `ticker_venues` (venue master IDs or MICs)
+    #: it holds one under, for an asset class named, is looked up at the
+    #: broker (`listed_symbols(ticker, venue)`, `ListedSymbol` rows), the one
+    #: equal row's symbol resolved onto the record, and the record read again
+    #: (`_tickers`). `symbol_of_ticker` is accepted and never called. A
     #: subclass may name each here, the hook as a method; a keyword overrides.
     ticker_venues: Iterable[str] = ()
     symbol_of_ticker: Callable[[str, str], str] | None = None
+    listed_symbols: Callable[[str, str], Any] | None = None
     ticker_asset_classes: Iterable[int] = (ops.ASSET_CLASS_EQUITY,)
 
     def __init__(
@@ -632,14 +634,14 @@ class Trader(Role):
         poll_seconds: Callable[[], float] | float = 5.0,
         ticker_venues: Iterable[str] | None = None,
         symbol_of_ticker: Callable[[str, str], str] | None = None,
+        listed_symbols: Callable[[str, str], Any] | None = None,
         ticker_asset_classes: Iterable[int] | None = None,
     ) -> None:
         self._tickers = TickerVenues.of(self, ticker_venues, ticker_asset_classes)
         self.ticker_venues = self._tickers
         #: The symbols noted beside sends, by placement, as last read.
         self._noted: dict[str, str] | None = None
-        if symbol_of_ticker is not None:
-            self.symbol_of_ticker = symbol_of_ticker
+        _hooks(self, symbol_of_ticker, listed_symbols)
         #: How long between its reads of the venue's orders (0.35: given
         #: here, where `run` took it before).
         self.poll_seconds = poll_seconds
@@ -1072,9 +1074,6 @@ class Trader(Role):
         if not symbol:
             await self._reject_unsupported(venue, placement, why)
             return
-        # A symbol its record does not hold is noted beside its send, so the
-        # placement worked again is named as it was sent (`_worked`).
-        keep = "" if symbol == symbol_of(found.instrument, venue.source) else symbol
         asked = _asked(placement, order, symbol)
         worked = Worked(
             placement_id=pid,
@@ -1086,14 +1085,15 @@ class Trader(Role):
             symbol=symbol,
         )
         if placement.placement_type == ops.PLACEMENT_TYPE_RFQ:
-            await self._request_quotes(venue, worked, asked, keep)
+            await self._request_quotes(venue, worked, asked, symbol)
             return
         sent_at = self._clock_ns()
         placed = await place_once(
             self,
             self._sent,
             pid,
-            _noting(self, pid, keep, lambda: self._call(venue.place, code, asked)),
+            # Noted beside its send: worked again, it is named as it was sent.
+            _noting(self, pid, symbol, lambda: self._call(venue.place, code, asked)),
             source=venue.source,
         )
         if placed.state == "placed" and self.latency is not None:
@@ -1222,11 +1222,7 @@ class Trader(Role):
             or self.default_currency,
             venue_order_id=placement.venue_order_id,
             # As it was sent: never named again, by a ticker or the hook.
-            symbol=_symbol_noted(
-                self,
-                placement.placement_id,
-                symbol_of(found.instrument, venue.source) if found.found else "",
-            ),
+            symbol=_symbol_noted(self, placement.placement_id, found, venue.source),
             account_id=placement.account_id,
             # A status not mapped that the book holds said: said no more
             # while the venue says it still.

@@ -20,6 +20,15 @@ Here too, each role's handling of a record's symbol around its ticker: the
 `Trader`'s symbol a placement is sent under, noted beside its send, and
 its venue's symbol on a fill; the `Feed`'s listing a subject is, in its
 source's spelling, and the listings named by their ticker it holds.
+
+From 0.39.0 the `Trader` sends only the `symbol` a record holds under its
+venue's source, valid at the send. Where the record holds none there, and
+none has ended, its ticker is looked up at the broker (`listed_symbols`):
+the one row equal to it, on the record's listing venue, is resolved beside
+the ticker, and the record read again. A plugin holding only the
+connectivity role records no symbol by that resolve; a person records it.
+The `Feed` names a listing by another source's symbol in memory, and
+records nothing under its own source from it.
 """
 
 from __future__ import annotations
@@ -35,7 +44,7 @@ from typing import Any
 from ..errors import NotGranted
 from ..plugin.v1 import operations_pb2 as ops
 
-__all__ = ["SYMBOL", "Ticker", "TickerVenues", "spelled", "spelled_by", "symbol_of"]
+__all__ = ["SYMBOL", "ListedSymbol", "Ticker", "TickerVenues", "spelled", "symbol_of"]
 
 log = logging.getLogger("meridian.roles")
 #: The roles' own logs, which their handling below writes to as before.
@@ -48,6 +57,10 @@ VENUE_ID = "VEN-"
 MIC = "iso10383"
 #: A MIC's venue master ID is asked again after this long.
 VENUE_AGE_NS = 3600 * 1_000_000_000
+#: Why a record names no symbol under a source (`{}`) to send: two
+#: different ones valid at once; an ended one and none current.
+TWO = "the instrument's record holds more than one symbol under {}"
+ENDED = "the instrument's record holds an ended symbol under {} and no current one"
 #: A US listing's symbol in its one spelling: `BRK.B`.
 SYMBOL = re.compile(r"[A-Z][A-Z0-9]{0,5}(?:\.[A-Z0-9]{1,4})?")
 
@@ -63,6 +76,8 @@ class Ticker:
     valid_from_ns: int = 0
     valid_until_ns: int = 0
     why: str = ""
+    #: The source the record holds it under, as it holds it (0.39.0).
+    source: str = ""
 
     def __bool__(self) -> bool:
         return bool(self.value)
@@ -72,6 +87,15 @@ class Ticker:
         if self.valid_from_ns and from_ns < self.valid_from_ns:
             return False
         return not (self.valid_until_ns and until_ns > self.valid_until_ns)
+
+
+@dataclass(frozen=True)
+class ListedSymbol:
+    """A row the broker lists for a ticker asked (`listed_symbols`): its
+    symbol, and the exchange it lists it on, a MIC or a venue master ID."""
+
+    symbol: str
+    venue: str
 
 
 class TickerVenues:
@@ -139,7 +163,10 @@ class TickerVenues:
             if len({str(each.value) for each in under}) > 1:
                 return Ticker(venue=listed, why=f"more than one ticker under {listed}")
             first = under[0]
-            return Ticker(str(first.value), listed, first.valid_from_ns, first.valid_until_ns)
+            return Ticker(
+                str(first.value), listed, first.valid_from_ns, first.valid_until_ns,
+                source=str(first.source),
+            )  # fmt: skip
         return Ticker()
 
     async def venue_id(self, role: Any, venue: str, at_ns: int) -> str:
@@ -161,31 +188,6 @@ class TickerVenues:
         return venue_id
 
 
-def spelled_by(hook: Callable[[str, str], Any] | None, found: Ticker) -> tuple[str, str]:
-    """A ticker as the plugin's `symbol_of_ticker(ticker, venue)` spells it
-    for its broker, else as it is; and why none where none. A hook that
-    raises, or answers anything but a string holding a symbol -- an async
-    hook's awaitable too -- gives none, and never raises here: the hook and
-    what it did go to the log, and the reason says the plugin spelled none."""
-    if hook is None:
-        return found.value, ""
-    none = (
-        "the instrument's record holds no symbol, "
-        f"and the plugin spelled no symbol for its ticker {found.value}"
-    )
-    try:
-        said = hook(found.value, found.venue)
-    except Exception as failed:  # noqa: BLE001 - the plugin's hook, said
-        log.warning("symbol_of_ticker failed on the ticker %s: %r", found.value, failed)
-        return "", none
-    if inspect.iscoroutine(said):
-        said.close()
-    if not isinstance(said, str) or not said.strip():
-        log.warning("symbol_of_ticker gave no symbol for the ticker %s: %r", found.value, said)
-        return "", none
-    return said, ""
-
-
 def _valid(identifier: ops.Identifier, at_ns: int) -> bool:
     """Whether an identifier names its record at `at_ns`: unset bounds are
     open."""
@@ -205,35 +207,160 @@ def spelled(symbol: str) -> str | None:
 # ── The connectivity role's Trader: the symbol a placement is sent under ──
 
 
-def symbol_of(record: ops.InstrumentRecord, source: str) -> str:
-    """The symbol the venue names an instrument by: a symbol under the
-    venue's own source first, any symbol else; "" for none."""
-    symbols = [held for held in record.identifiers if held.scheme == "symbol" and held.value]
-    for held in symbols:
-        if held.source == source:
-            return str(held.value)
-    return str(symbols[0].value) if symbols else ""
+def _held(record: ops.InstrumentRecord, source: str, at_ns: int) -> tuple[str, str]:
+    """The record's `symbol` under `source` valid at `at_ns`, and why none
+    where there is more to say than none held: two different ones valid at
+    once, or an ended one and none current."""
+    under = [
+        i for i in record.identifiers if i.scheme == "symbol" and i.value and i.source == source
+    ]
+    valid = {str(i.value) for i in under if _valid(i, at_ns)}
+    if len(valid) > 1:
+        return "", TWO.format(source)
+    if valid:
+        return valid.pop(), ""
+    if any(i.valid_until_ns and i.valid_until_ns <= at_ns for i in under):
+        return "", ENDED.format(source)
+    return "", ""
+
+
+def symbol_of(record: ops.InstrumentRecord, source: str, at_ns: int) -> str:
+    """The symbol the venue names an instrument by at `at_ns`: the one
+    `symbol` its record holds under the venue's `source`, valid then; ""
+    for none, or for two different ones (0.39.0: another source's symbol
+    is not the venue's, and the time is the send's)."""
+    return _held(record, source, at_ns)[0]
+
+
+def _hooks(role: Any, symbol_of_ticker: Any, listed_symbols: Any) -> None:
+    """A `Trader`'s hooks as given: `listed_symbols` kept; `symbol_of_ticker`
+    accepted, never called, and said once in the log for each class."""
+    if listed_symbols is not None:
+        role.listed_symbols = listed_symbols
+    if symbol_of_ticker is not None:
+        role.symbol_of_ticker = symbol_of_ticker
+    kind = type(role)
+    if role.symbol_of_ticker is not None and kind not in _WITHDRAWN:
+        _WITHDRAWN.add(kind)
+        trading_log.warning(
+            "%s: symbol_of_ticker is no longer called; a record's ticker is looked "
+            "up by listed_symbols",
+            kind.__name__,
+        )
+
+
+#: The `Trader` classes `symbol_of_ticker` was said for.
+_WITHDRAWN: set[type] = set()
 
 
 async def _symbol(role: Any, record: ops.InstrumentRecord, source: str) -> tuple[str, str]:
     """The symbol a `Trader` places a record under at its venue's `source`,
-    and why none where none: `symbol_of`'s, else its ticker under a venue
-    its connection routes to (`ticker_venues`), as `symbol_of_ticker`
-    spells it. Never raises."""
-    symbol = symbol_of(record, source)
-    if symbol:
-        return symbol, ""
-    if not role._tickers:
-        return "", "the instrument's record holds no symbol to place it under"
+    and why none where none. Only a `symbol` the record holds under the
+    source, valid at the send, is sent (`_held`). Where it holds none, and
+    none ended, its ticker under a venue its connection routes to is looked
+    up (`_looked_up`) and the one equal row recorded (`_recorded`). Never
+    raises."""
+    at_ns = role._clock_ns()
+    symbol, why = _held(record, source, at_ns)
+    if symbol or why:
+        return symbol, why
+    held = f"the instrument's record holds no symbol under {source}"
+    hook = role.listed_symbols
+    if hook is None or not role._tickers:
+        return "", f"{held} to place it under"
     try:
-        found = await role._tickers.ticker(role, record, role._clock_ns())
+        found = await role._tickers.ticker(role, record, at_ns)
     except Exception as failed:  # noqa: BLE001 - the venue master's failure, said
         trading_log.warning("a ticker's venue was not read: %s", failed)
         found = Ticker(why="the venue master was not reached to read its ticker")
     if not found:
         why = found.why or "no ticker under a venue this connection routes to"
-        return "", f"the instrument's record holds no symbol, and {why}"
-    return spelled_by(role.symbol_of_ticker, found)
+        return "", f"{held}, and {why}"
+    symbol, why = await _looked_up(role, hook, found, source, at_ns)
+    if not symbol:
+        return "", f"{held}, and {why}"
+    return await _recorded(role, record, found, symbol, source, at_ns)
+
+
+async def _looked_up(
+    role: Any, hook: Callable[[str, str], Any], found: Ticker, source: str, at_ns: int
+) -> tuple[str, str]:
+    """The one row the broker lists equal to the record's ticker, on its
+    listing venue, by the plugin's `listed_symbols(ticker, venue)`, sync
+    or async; else why none. Equality, never a spelling. A hook that raises,
+    or answers anything but `ListedSymbol` rows, was not reached: it and
+    what it did go to the log."""
+    ticker = found.value
+    try:
+        said = hook(ticker, found.venue)
+        if inspect.isawaitable(said):
+            said = await said
+        rows = set(said)
+        if not all(isinstance(row, ListedSymbol) for row in rows):
+            raise TypeError(f"not ListedSymbol rows: {said!r}")
+    except Exception as failed:  # noqa: BLE001 - the plugin's hook, said
+        trading_log.warning("listed_symbols failed on the ticker %s: %r", ticker, failed)
+        return "", f"{source} was not reached to look up its ticker {ticker}"
+    try:
+        wanted = await role._tickers.venue_id(role, found.venue, at_ns)
+        equal = [
+            row
+            for row in rows
+            if row.symbol == ticker
+            and (
+                row.venue == found.venue
+                or bool(
+                    wanted and await role._tickers.venue_id(role, row.venue, at_ns) == wanted
+                )
+            )
+        ]
+    except Exception as failed:  # noqa: BLE001 - the venue master's failure, said
+        trading_log.warning("a listed symbol's venue was not read: %s", failed)
+        return "", "the venue master was not reached to read its ticker"
+    if not equal:
+        return "", f"{source} lists no symbol equal to its ticker {ticker}"
+    if len(equal) > 1:
+        return "", f"{source} lists more than one symbol equal to its ticker {ticker}"
+    return equal[0].symbol, ""
+
+
+async def _recorded(
+    role: Any, record: ops.InstrumentRecord, found: Ticker, symbol: str, source: str, at_ns: int
+) -> tuple[str, str]:
+    """The listed `symbol` resolved beside the record's ticker, as the record
+    holds it, and the record read again: what it then holds under `source`,
+    valid at the send, is sent, never the lookup's value. A resolve that
+    fails, mints, or joins nothing -- from an instance whose roles may not
+    record it, or a write that met another -- sends none, and is not tried
+    again until the next placement."""
+    held = f"the instrument's record holds no symbol under {source}"
+    none = f"{held}, and the symbol {source} lists, {symbol}, was not recorded on it"
+    ticker = ops.Identifier(scheme="ticker", value=found.value, source=found.source)
+    own = ops.Identifier(scheme="symbol", value=symbol, source=source)
+    try:
+        answer = await role.resolve_identifier(identifiers=[ticker, own], as_of_ns=at_ns)
+    except Exception as failed:  # noqa: BLE001 - the resolve's failure, said
+        trading_log.warning("the symbol %s was not resolved: %s", symbol, failed)
+        return "", none
+    if not answer.found and answer.miss_reason == ops.MISS_REASON_AMBIGUOUS:
+        return "", (
+            f"{held}, and the symbol {source} lists, {symbol}, "
+            "was not recorded: more than one record matches"
+        )
+    if answer.minted:
+        trading_log.warning(
+            "the symbol %s resolved to %s, a record minted from an order: nothing sent",
+            symbol,
+            answer.instrument_id,
+        )
+        return "", none
+    try:
+        again = await role.resolve_instrument(instrument_id=record.instrument_id)
+    except Exception as failed:  # noqa: BLE001 - the read's failure, said
+        trading_log.warning("the record was not read again: %s", failed)
+        return "", none
+    value, why = _held(again.instrument, source, at_ns) if again.found else ("", "")
+    return (value, why) if value or why == TWO.format(source) else ("", none)
 
 
 def _noting(
@@ -261,10 +388,12 @@ def _noting(
     return noted
 
 
-def _symbol_noted(role: Any, pid: str, held: str) -> str:
+def _symbol_noted(role: Any, pid: str, found: ops.ResolveInstrumentResult, source: str) -> str:
     """The symbol a `Trader`'s placement was sent under: as noted beside its
-    send (`_noting`), else `held`, its record's own. The notes are read once
-    a start, and again for a record holding no symbol of its own."""
+    send (`_noting`), else, for a placement sent before 0.39.0 noted every
+    send, its record's own now (`symbol_of`). The notes are read once a
+    start, and again for a record holding no symbol of its own."""
+    held = symbol_of(found.instrument, source, role._clock_ns()) if found.found else ""
     if role._noted is None or (not held and pid not in role._noted):
         role._noted = {}
         with contextlib.suppress(OSError):
@@ -278,8 +407,8 @@ def _symbol_noted(role: Any, pid: str, held: str) -> str:
 
 
 def _symbol_sent(placement_id: str, symbol: str) -> str:
-    """The name a placement's symbol is noted under, beside its send, where
-    its record does not hold it (0.38.2)."""
+    """The name a placement's symbol is noted under, beside its send: every
+    send from 0.39.0, where 0.38.2 noted one its record did not hold."""
     return f"symbol:{placement_id}:{symbol}"
 
 
@@ -318,7 +447,8 @@ async def _feed_symbol_of(
     feed: Any, entity_id: str, over: tuple[int, int] | None
 ) -> str | None:
     """The `Feed`'s `symbol_of`: the listing a subject is, in its source's
-    spelling, by the symbols its record holds, else its ticker."""
+    spelling, by the symbols its record holds -- its own source's first --
+    else its ticker; held in memory, never joined to the record."""
     known: str | None = feed.products.symbols.get(entity_id)
     if known:
         return known
@@ -353,8 +483,9 @@ async def _feed_symbol_of(
         other = next((i for i in symbols if spelled(i.value)), None)
         if other is None:
             return await _ticker_of(feed, entity_id, record, over)
+        # Named in memory, never recorded under this source (0.39.0): its
+        # record holds this source's symbol only as the source states it.
         symbol = spelled(other.value) or other.value
-        await feed._join(entity_id, symbol, other)
     feed.products.put(entity_id, symbol)
     return symbol
 

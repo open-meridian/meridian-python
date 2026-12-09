@@ -9,12 +9,20 @@ before 0.37.2 are in the README's upgrade table.
 ### Added
 
 - Trading's Accounts table shows a pause or a stop in force on an account, and `read_trading` answers each account's `trading_instruction`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- The connectivity `Trader` takes `listed_symbols(ticker, venue)`, answering `ListedSymbol(symbol, venue)` rows: where a record holds no symbol under the venue's source, the one row equal to its ticker on its listing venue is resolved onto the record, and the record's symbol is sent. A plugin that holds only the connectivity role records none. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
 
 ### Changed
 
 - **Breaking:** the connectivity `Trader` and the listings `Feed` read a ticker only for a record whose asset class is in `ticker_asset_classes`, equity by default; for ETFs, name `ops.ASSET_CLASS_EQUITY` and `ops.ASSET_CLASS_FUND`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
 - Trading shows the last error beside "Orders last read", not in a row of its own. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
-- Where `symbol_of_ticker` spells no symbol, the refusal no longer names the hook or its error; both go to the log. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
+- **Breaking:** the connectivity `Trader` sends a placement only under the symbol its record holds under the venue's source, valid at the send; another source's symbol, or a ticker as it is, is not sent, and the refusal says why. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
+- **Breaking:** `connectivity.symbol_of(record, source, at_ns)` takes the time, and answers the one symbol under the source valid then. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
+- **Breaking:** the listings `Feed` no longer records a symbol under its own source from another source's. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
+- The `Trader` notes the symbol sent beside every send, so a working order keeps it after its record's symbol changes. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
+
+### Deprecated
+
+- The `Trader`'s `symbol_of_ticker` is accepted and no longer called; the log says so once. ([#79](https://github.com/open-meridian/meridian-python/pull/79))
 
 ### Fixed
 
