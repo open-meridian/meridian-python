@@ -6,6 +6,8 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+## 0.39.0 - 2026-12-08
+
 ### Added
 
 - Trading's Accounts table shows a pause or a stop in force on an account, and `read_trading` answers each account's `trading_instruction`. ([#77](https://github.com/open-meridian/meridian-python/pull/77))
