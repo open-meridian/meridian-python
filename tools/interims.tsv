@@ -1,4 +1,4 @@
-# Interims (S4), generated from the INTERIM(vNN) markers by `tools/code_structure.py interims --write`. Roadmap version: v31a.
+# Interims (S4), generated from the INTERIM(vNN) markers by `tools/code_structure.py interims --write`. Roadmap version: v31b.
 # version	place	reason
 v35	src/meridian/fields.json:12309	no length bound in contract 31; a cited bound arrives by proposal, at v35 at the latest",
 v35	src/meridian/fields.json:14408	no length bound in contract 31; a cited bound arrives by proposal, at v35 at the latest",
