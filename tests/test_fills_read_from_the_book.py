@@ -86,3 +86,13 @@ def test_the_books_filled_counts_the_latest_of_each_chain(later: str, filled: De
         held_fill("E2", later, "T-1", supersedes="E1"),
     ]
     assert connectivity.filled_in_book(PLC, executions) == filled
+
+
+# ── The venue's nanoseconds kept ──────────────────────────────────────────
+
+
+def test_a_time_stated_in_nanoseconds_keeps_them() -> None:
+    at = connectivity.moment("2026-09-29T14:30:00.123456789Z")
+    assert at is not None and _ns(at) == NOW_NS + 123_456_789
+    assert _ns(connectivity.moment("2026-09-29T14:30:00.5Z")) == NOW_NS + 500_000_000
+    assert as_decimal(testing.decimal("1")) == 1

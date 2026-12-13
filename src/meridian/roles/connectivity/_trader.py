@@ -202,8 +202,20 @@ EXPIRED, SUSPENDED, DONE_FOR_DAY, REPLACED = "expired", "suspended", "done for d
 ENDING = {CANCELLED: "cancelled", REJECTED: "rejected", EXPIRED: "expired", FILLED: "filled"}
 
 
+class Stated(datetime):
+    """A time as the venue stated it, past the microsecond a `datetime`
+    holds: `nanos`, the nanoseconds beyond it (0 to 999), which the
+    derivation's trade time keeps (M8 section 9 item 3, field 5)."""
+
+    nanos: int = 0
+
+
 def _ns(moment: datetime) -> int:
-    return int(moment.timestamp()) * 1_000_000_000 + moment.microsecond * 1000
+    return (
+        int(moment.timestamp()) * 1_000_000_000
+        + moment.microsecond * 1000
+        + getattr(moment, "nanos", 0)
+    )
 
 
 def _ns_or_0(moment: datetime | None) -> int:
@@ -224,20 +236,41 @@ def _recorded(done: Any) -> str:
 
 
 def moment(value: Any) -> datetime | None:
+    """A time the venue states, in ISO 8601, to the nanosecond: a `Stated`
+    where it states places past the microsecond, which a `datetime` cannot
+    hold; UTC where it states no zone. None where it is not a time."""
     if not isinstance(value, str) or not value:
         return None
     text = value.replace("Z", "+00:00")
-    # Python takes at most six places of a second.
+    # Python takes at most six places of a second; the next three are kept.
     head, dot, rest = text.partition(".")
+    nanos = 0
     if dot:
         digits = "".join(c for c in rest if c.isdigit())
         zone = rest[len(digits) :]
         text = f"{head}.{digits[:6]}{zone}"
+        nanos = int(digits[6:9].ljust(3, "0"))
     try:
         parsed = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    if not nanos:
+        return parsed
+    stated = Stated(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+        parsed.hour,
+        parsed.minute,
+        parsed.second,
+        parsed.microsecond,
+        parsed.tzinfo,
+        fold=parsed.fold,
+    )
+    stated.nanos = nanos
+    return stated
 
 
 # ── What the adapter speaks in ──────────────────────────────────────────
