@@ -29,6 +29,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import warnings
 from collections.abc import (
     AsyncGenerator,
@@ -155,6 +156,21 @@ _load_log = logging.getLogger("meridian.client")
 _FOR_LOAD = frozenset(
     {sidecar_pb2.REFUSAL_REASON_OVERLOADED, sidecar_pb2.REFUSAL_REASON_RATE_LIMITED}
 )
+
+#: How long before an act whose outcome is not known
+#: (REFUSAL_REASON_OUTCOME_NOT_KNOWN, or a reply lost at the transport: it
+#: may be recorded) is sent again,
+#: under the same key, doubling each time up to the most, while the act has
+#: time left; past it the refusal is raised.
+NOT_KNOWN_WAIT_SECONDS = 0.5
+NOT_KNOWN_WAIT_MOST_SECONDS = 8.0
+
+
+def act_key() -> str:
+    """A key for one act: 128 random bits, in hexadecimal. Minted once for
+    an act sent with none and held across every re-send of it, so a re-send
+    after a lost reply is the same act and a new act is a new one."""
+    return secrets.token_hex(16)
 
 
 def load_wait(
@@ -2027,12 +2043,19 @@ class Plugin:
         self._check_open()
         operation = type(params).__name__.removesuffix("Params")
         checked(params)
+        # An act sent with no key is given one, once: every re-send below
+        # carries it, so the book records the act once however often it is
+        # asked; the next act mints its own.
+        keyed = "idempotency_key" in type(params).DESCRIPTOR.fields_by_name
+        if keyed and not params.idempotency_key:
+            params.idempotency_key = act_key()
         given = READ_DEADLINE.get()
         loop = asyncio.get_running_loop()
         # The act's or read's own deadline, where it has one, held across
         # every time it is asked (SDK 0.36.0); with none, a refusal for
         # load is waited out at most LOAD_WAIT_MOST_SECONDS in all.
         ends = loop.time() + (given if given is not None else LOAD_WAIT_MOST_SECONDS)
+        not_known = NOT_KNOWN_WAIT_SECONDS
         while True:
             try:
                 if given is None:
@@ -2041,15 +2064,25 @@ class Plugin:
                 answered: _Answer = await cast(Any, method)(params, timeout=left)
                 return answered
             except grpc.aio.AioRpcError as failed:
-                wait = load_wait(_refusal(failed), failed.code(), ends - loop.time())
-                if wait is None:
-                    _translated(operation, failed)
-                _load_log.info(
-                    "%s refused for load (%s); asked again in %.1f s",
-                    operation,
-                    sidecar_pb2.RefusalReason.Name(_refusal(failed).reason),
-                    wait,
-                )
+                said = _refusal(failed)
+                if keyed and _not_known(failed, said) and not_known < ends - loop.time():
+                    # It may be recorded: sent again under the same key,
+                    # answered "already recorded" if it was.
+                    wait, not_known = not_known, min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
+                    _load_log.info(
+                        "%s: its outcome is not known; sent again in %.1f s", operation, wait
+                    )
+                else:
+                    waited = load_wait(said, failed.code(), ends - loop.time())
+                    if waited is None:
+                        _translated(operation, failed, params.idempotency_key if keyed else "")
+                    wait = waited
+                    _load_log.info(
+                        "%s refused for load (%s); asked again in %.1f s",
+                        operation,
+                        sidecar_pb2.RefusalReason.Name(said.reason),
+                        wait,
+                    )
                 await asyncio.sleep(wait)
 
     def _check_open(self) -> None:
@@ -2140,9 +2173,39 @@ class Plugin:
         return _with_bytes(self._stored, self._storage)
 
 
-def _translated(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
+#: A reply lost at the transport, the act perhaps recorded: no answer in
+#: time, the sidecar gone, or an unknown failure carrying no refusal.
+_LOST = frozenset(
+    {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNKNOWN}
+)
+
+
+def _not_known(failed: grpc.aio.AioRpcError, said: sidecar_pb2.Refusal) -> bool:
+    """Whether an act's outcome is not known: the far end said so
+    (REFUSAL_REASON_OUTCOME_NOT_KNOWN), or its reply was lost at the
+    transport with no refusal beside it."""
+    if said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN:
+        return True
+    return said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED and failed.code() in _LOST
+
+
+def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> NoReturn:
     """A sidecar's refusal of `operation` in this package's terms, raised,
-    with the fields it named beside it."""
+    with the fields it named beside it, and the key the act was sent under
+    (`idempotency_key`), so a caller asking again sends the same act. An
+    act whose last reply was an UNKNOWN with its outcome not known, past
+    its time, is a "timeout": no answer known in its time."""
+    try:
+        unknown = failed.code() is grpc.StatusCode.UNKNOWN
+        if key and unknown and _not_known(failed, _refusal(failed)):
+            raise CallFailed(operation, "timeout", failed.details() or "") from failed
+        _raised(operation, failed)
+    except Exception as raised:
+        raised.idempotency_key = key  # type: ignore[attr-defined]
+        raise
+
+
+def _raised(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
     detail = failed.details() or ""
     refusal = _refusal(failed)
     fields = tuple(refusal.fields)

@@ -91,6 +91,22 @@ class LegFill:
     venue_execution_id: str
 
 
+async def _first_source_held(role: Any, placement_id: str) -> int:
+    """The source of the first execution the book holds on a placement
+    (`ops.EXECUTION_ID_SOURCE_*`), its scope read to the last page; one
+    stated none is the venue's; 0 where it holds none."""
+    cursor = ""
+    while True:
+        listed = await role.list_orders(cursor=cursor)
+        held = [e for order in listed.orders for e in order.executions]
+        for execution in (*held, *listed.executions):
+            if execution.placement_id == placement_id:
+                return int(execution.execution_id_source) or ops.EXECUTION_ID_SOURCE_VENUE
+        if not listed.next_cursor or listed.next_cursor == cursor:
+            return 0
+        cursor = listed.next_cursor
+
+
 async def report_fill(
     role: Any,
     *,
@@ -112,11 +128,21 @@ async def report_fill(
 
     Report each fill at one finality level (final unless `finality` is
     given; none stated is level 0). The key carries the level, so the same
-    fill reported again at a later level is booked again, the package and
-    each leg. `supersedes` is refused: one value would be put
-    on every leg."""
+    fill reported again at a later level is its finality move: the book
+    supersedes the fill it holds with it, the package and each leg, and
+    counts the fill once. `supersedes` is refused: one value would be put
+    on every leg.
+
+    The IDs' source (`execution_id_source`) is the first the book holds
+    for the placement, read before the fill is sent, since the book keeps
+    one source a placement; one it holds unstated is the venue's. Where
+    the book holds none yet, the IDs are stated as the venue's unless
+    `execution_id_source` says they were derived."""
     if "supersedes" in more:
         raise TypeError("report_fill takes no supersedes: one value would be put on every leg")
+    held = await _first_source_held(role, placement_id)
+    if held:
+        more["execution_id_source"] = held
     common: dict[str, Any] = {
         "placement_id": placement_id,
         "venue_account_code": venue_account_code,
@@ -126,6 +152,7 @@ async def report_fill(
         "trade_date": trade_date,
         "finality": Finality(level="final", at_ns=trade_time_ns),
         "raw_record": raw_record,
+        "execution_id_source": "venue",
         **more,
     }
     # The fact's key carries the finality level the fill is sent at

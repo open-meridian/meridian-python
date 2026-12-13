@@ -98,7 +98,13 @@ class CallFailed(MeridianError):
     names `target.user_group_id`, and a service account's call naming an
     algorithm its version does not declare names `algorithm_id`. `detail`
     holds the sidecar's or the book's words, for a log; act on `fields`.
+
+    `idempotency_key` is the key the act was sent under (empty for a read):
+    an act whose reply was lost past its time raises with it, and the same
+    act asked again under it is recorded once.
     """
+
+    idempotency_key: str = ""
 
     def __init__(
         self, topic: str, kind: str, detail: str, *, fields: tuple[str, ...] = ()

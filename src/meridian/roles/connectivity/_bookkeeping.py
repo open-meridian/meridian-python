@@ -32,10 +32,11 @@ mapping does not know is outcome unknown, `venue status not mapped`, the
 status as reported (`report_status_not_mapped`).
 
 **Fills** (W11.11): a fill read from an order's filled quantity growing is
-the same fill however often it is read -- its ID derived from the venue's
-order and the quantity it brought the order to (`execution_id`), a bust's
-from the fill's (`bust_id`) -- and what the book already holds filled on a
-placement is the sum of its fills, each bust taken off (`filled_in_book`).
+reported once, beyond what the book already holds filled on its placement,
+the sum of its fills, each bust taken off (`filled_in_book`); its ID is
+derived from the fill alone (`fill_id`), a bust's from the fill's
+(`bust_id`). `execution_id`, the venue's order and the quantity a fill
+brought it to, is the earlier form.
 A fill's price from two averages is `fill_price`.
 
 Which orders a venue offers, how it is asked, and its words for a status
@@ -56,6 +57,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import quote, unquote
 
+from ..._execution_id import derived
 from ...operations import as_decimal
 from ...plugin.v1 import operations_pb2 as ops
 
@@ -410,13 +412,71 @@ async def report_status_not_mapped(
 
 def execution_id(order_id: str, filled: Decimal) -> str:
     """A fill's derived ID: the venue's order and the filled quantity it
-    brought the order to, the same however often, and however, it is read."""
+    brought the order to, the same however often, and however, it is read.
+    The `Trader` derives its fills' IDs with `fill_id` instead."""
     return f"{order_id}:{filled.normalize():f}"
+
+
+def fill_id(
+    venue_order_id: str, held: int, updated_ns: int, price: Decimal, quantity: Decimal
+) -> str | None:
+    """A fill's ID, derived where the venue states only the order's
+    cumulative quantity (the one derivation, `d1:`): the venue's order; the
+    fill's place, one more than the `held` executions on its placement (on
+    none, on its venue order); the order's update time as the venue states
+    it, 0 for none; the price the venue states (the last fill's, else the
+    order's average, never one computed from it); and the fill's own
+    quantity, never a cumulative one. None where it derives nothing."""
+    return derived(
+        venue_order_id,
+        index=held + 1,
+        trade_time_ns=updated_ns,
+        price=str(price),
+        quantity=str(quantity),
+    )
 
 
 def bust_id(fill: str) -> str:
     """The ID of the bust taking back the fill `fill`."""
     return f"{fill}:busted"
+
+
+#: The kinds a venue's fact is reported under. The book's record names no
+#: sender, so an execution of another kind (a person's, a cross) or from a
+#: drop copy is told apart as another sender's by these.
+_VENUES_KINDS = frozenset(
+    {
+        ops.EXECUTION_KIND_UNSPECIFIED,
+        ops.EXECUTION_KIND_VENUE_REPORTED,
+        ops.EXECUTION_KIND_INFERRED,
+    }
+)
+
+
+def venues_executions(
+    placement_id: str, executions: Sequence[ops.Execution]
+) -> list[ops.Execution]:
+    """The executions on a placement its connectivity reported, as the venue
+    stated or as derived, busts and every finality held, in the book's
+    order: a fill's place counts them (M8 section 9 item 3, field 4)."""
+    return [
+        e
+        for e in executions
+        if e.placement_id == placement_id
+        and e.kind in _VENUES_KINDS
+        and e.source != ops.EXECUTION_SOURCE_DROP_COPY
+    ]
+
+
+def first_source(placement_id: str, executions: Sequence[ops.Execution]) -> int:
+    """Where the ID of the first execution the book holds on a placement came
+    from (`ops.EXECUTION_ID_SOURCE_*`): the book keeps one source per
+    placement. One that stated none is taken as the venue's; 0 where the
+    book holds none."""
+    for execution in executions:
+        if execution.placement_id == placement_id:
+            return int(execution.execution_id_source) or ops.EXECUTION_ID_SOURCE_VENUE
+    return 0
 
 
 def fill_price(
@@ -440,17 +500,25 @@ def fill_price(
 def filled_in_book(
     placement_id: str, executions: Sequence[ops.Execution], besides: str = ""
 ) -> Decimal:
-    """What the book holds filled on a placement, each bust taken off; with
-    `besides`, only the fills of venue orders other than it (the fills a
-    replaced order carried)."""
-    busted = {e.supersedes for e in executions if e.supersedes}
+    """What the book holds filled on a placement, as the book counts it:
+    the latest of each chain of executions, never one superseded -- a bust
+    taking its fill to none, a correction to its own quantity, a finality
+    move keeping it; with `besides`, only the fills of venue orders other
+    than it (the fills a replaced order carried)."""
+    superseded = {e.supersedes for e in executions if e.supersedes}
     total = Decimal(0)
     for execution in executions:
-        if execution.placement_id != placement_id or execution.execution_id in busted:
+        if execution.placement_id != placement_id or execution.execution_id in superseded:
             continue
-        if execution.supersedes:
-            continue
-        if besides and execution.venue_execution_id.startswith(f"{besides}:"):
+        if besides and (
+            execution.venue_order_id == besides
+            or (
+                # A fill booked before the venue order was stated on it
+                # carries it in its cumulative ID's prefix.
+                not execution.venue_order_id
+                and execution.venue_execution_id.startswith(f"{besides}:")
+            )
+        ):
             continue
         total += as_decimal(execution.quantity)
     return total
