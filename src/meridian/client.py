@@ -2071,23 +2071,21 @@ class Plugin:
                 ):
                     # It may be recorded: sent again under the same key,
                     # answered "already recorded" if it was.
+                    wait, not_known = not_known, min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
                     _load_log.info(
-                        "%s: its outcome is not known; sent again in %.1f s",
-                        operation,
-                        not_known,
+                        "%s: its outcome is not known; sent again in %.1f s", operation, wait
                     )
-                    await asyncio.sleep(not_known)
-                    not_known = min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
-                    continue
-                wait = load_wait(said, failed.code(), ends - loop.time())
-                if wait is None:
-                    _translated(operation, failed)
-                _load_log.info(
-                    "%s refused for load (%s); asked again in %.1f s",
-                    operation,
-                    sidecar_pb2.RefusalReason.Name(said.reason),
-                    wait,
-                )
+                else:
+                    waited = load_wait(said, failed.code(), ends - loop.time())
+                    if waited is None:
+                        _translated(operation, failed)
+                    wait = waited
+                    _load_log.info(
+                        "%s refused for load (%s); asked again in %.1f s",
+                        operation,
+                        sidecar_pb2.RefusalReason.Name(said.reason),
+                        wait,
+                    )
                 await asyncio.sleep(wait)
 
     def _check_open(self) -> None:
