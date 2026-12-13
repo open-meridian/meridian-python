@@ -19,6 +19,8 @@ the request for one fill is the same however often it is sent.
 - An adopted placement, and a package's fill, state the first source the
   book holds for the placement (one stated none is the venue's).
 - A time the venue states in nanoseconds keeps them.
+- An adopted placement counts on from what the accept moved, after a
+  restart too: its later fills are not derived again.
 """
 
 from __future__ import annotations
@@ -340,3 +342,47 @@ def test_a_time_stated_in_nanoseconds_keeps_them() -> None:
     assert at is not None and _ns(at) == NOW_NS + 123_456_789
     assert _ns(connectivity.moment("2026-09-29T14:30:00.5Z")) == NOW_NS + 500_000_000
     assert as_decimal(testing.decimal("1")) == 1
+
+
+# ── An adopted placement's base, across a restart ─────────────────────────
+
+
+def adopted_after_history(tmp_path: Any, dk: bool = False) -> Rig:
+    """Venue order 90 filled 10 at the first read (history), then to 15 on
+    no placement (and, with `dk`, to 17 on no placement, that fill DK'd and
+    left unplaced); a person's accept moves the fill to 15 onto the
+    placement, and the venue fills it to 18, reported there."""
+    rig = Rig(Recorder("broker"), broker=FakeVenue("ACC-NUMBER-1"))
+    rig.watched = connectivity.Watched(tmp_path / "originated.json")
+    rig.trader = rig.make()
+    rig.fake.held["90"] = VenueOrder("90", "", "partially_filled", symbol="AAPL", side="buy",
+                                     quantity=Decimal(30), filled=Decimal(10),
+                                     average=Decimal(230), updated_at=testing.NOW)  # fmt: skip
+    run(rig.poll())
+    rig.fake.fill("90", "15", "230")
+    run(rig.poll())
+    if dk:
+        rig.fake.fill("90", "17", "230")
+        run(rig.poll())
+    unplaced = rig.executions[0]
+    unplaced.placement_id = PLC
+    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="90"))
+    run(rig.hear(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="90")))
+    rig.fake.fill("90", "20" if dk else "18", "230")
+    run(rig.poll())
+    return rig
+
+
+@pytest.mark.parametrize("dk", [False, True], ids=["history", "history-and-a-dk"])
+def test_an_adopted_placement_after_a_restart_derives_no_fill_again(
+    tmp_path: Any, dk: bool
+) -> None:
+    rig = adopted_after_history(tmp_path, dk)
+    on_p = [s for s in rig.recorder.on("ReportExecution") if s.placement_id == PLC]
+    assert [as_decimal(s.quantity) for s in on_p] == [Decimal(3)]
+    rig.watched = connectivity.Watched(tmp_path / "originated.json")
+    rig.trader = rig.make()
+    run(rig.trader.start())
+    run(rig.poll())
+    on_p = [s for s in rig.recorder.on("ReportExecution") if s.placement_id == PLC]
+    assert len(on_p) == 1, "the fill of 3 on the placement is not derived again"

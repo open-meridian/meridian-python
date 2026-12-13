@@ -561,6 +561,10 @@ class Originated:
     #: the order to and its trade date -- kept before it is sent: the book
     #: is read for it before another is derived.
     sent: tuple[str, Decimal, str] | None = None
+    #: What the venue states filled that an accept's placement never held:
+    #: the order's history and its fills left on no placement, kept at the
+    #: first adoption, so a restart counts on from the same.
+    base: Decimal | None = None
 
     def held(self) -> Json:
         return {
@@ -580,6 +584,7 @@ class Originated:
             "sent": None
             if self.sent is None
             else [self.sent[0], str(self.sent[1]), self.sent[2]],
+            "base": None if self.base is None else str(self.base),
         }
 
     @staticmethod
@@ -602,6 +607,7 @@ class Originated:
             adopted=str(held.get("adopted") or ""),
             charges={str(k): dict(v) for k, v in (held.get("charges") or {}).items()},
             sent=_sent_of(held.get("sent")),
+            base=number(held.get("base")),
         )
 
 
@@ -945,17 +951,26 @@ class Trader(Role):
             acknowledged=True,
             adopted=True,
         )
-        # What the venue states filled beyond the fills the book moved onto
-        # the placement is the order's history, never reported: counted on
-        # from, as the book is read before each fill.
+        # What the venue states filled beyond the fills on no placement the
+        # accept moved onto the placement -- those this process reported, by
+        # their IDs, never the placement's later fills -- is the order's
+        # history, or fills left on no placement, never reported: counted on
+        # from, as the book is read before each fill. Kept at the first
+        # adoption, so a restart counts on from the same (M8 section 9
+        # item 3).
         book = await self._book_holds(worked)
-        moved = filled_in_book(
-            worked.placement_id, venues_executions(worked.placement_id, book)
-        )
-        worked.base, worked.base_order = (
-            max(held.filled - moved, Decimal(0)),
-            held.venue_order_id,
-        )
+        if held.base is None:
+            moved = filled_in_book(
+                worked.placement_id,
+                [
+                    e
+                    for e in venues_executions(worked.placement_id, book)
+                    if e.venue_execution_id in held.executions
+                ],
+            )
+            held.base = max(held.filled - moved, Decimal(0))
+            self.watched.save()
+        worked.base, worked.base_order = held.base, held.venue_order_id
         self._read_back(worked, book)
         self.decided.add(placement.placement_id)
         self.venue_orders.add(held.venue_order_id)
