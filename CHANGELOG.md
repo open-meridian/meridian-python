@@ -19,6 +19,11 @@ before 0.37.2 are in the README's upgrade table.
 - The suites' connectivity `Rig` pages ListOrders as the book does, each order carrying its executions. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 - **Breaking:** the connectivity `Trader` derives a fill's venue execution ID from the fill alone (`d1:` and a SHA-256), no longer from its order and cumulative filled quantity; a fill booked under its earlier ID is not reported again. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 - **Breaking:** the `Trader` keys a bust `fill:0:<fill>:busted` (was `bust:<fill>`). ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- The connectivity `Trader` sends a fill whose outcome is not known again, as it was, before it derives another; a fill or bust the book refuses is logged and derived again from the book, no longer stopping the poll. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+
+### Fixed
+
+- After a restart, the connectivity `Trader` no longer reports again the later fills of a placement an accept created for a venue order filled before it. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 
 ## 0.39.0 - 2026-12-08
 
