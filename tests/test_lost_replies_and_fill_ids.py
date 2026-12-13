@@ -1,5 +1,5 @@
 """An act's key, held across its re-sends; a fill's derived ID and a bust's
-key.
+key; the source of a fill's ID, kept per placement.
 
 - An act sent with no idempotency key is given one, 128 random bits, once:
   every re-send of that act carries it (a refusal for load waited out, and
@@ -11,10 +11,15 @@ key.
   order's update time, the price as the venue stated it and the fill's own
   quantity. A bust is keyed as a fact, `fill:<level>:<ID>`. A fill booked
   under its earlier, cumulative ID is not reported again after the upgrade.
+- Every venue fact states where its ID came from. A placement keeps its
+  first fact's source: a later fact stating another is sent under the
+  first, with a notice once, since the book would refuse it and the fill
+  would be missing; a first fact that stated none is taken as the venue's.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -26,7 +31,8 @@ import pytest
 import meridian
 from conftest import FakeSidecar
 from meridian._execution_id import derived, fact_key
-from meridian.operations import as_decimal
+from meridian.helpers import packages
+from meridian.operations import Money, as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.plugin.v1 import operations_pb2_grpc
 from meridian.roles import connectivity
@@ -237,3 +243,99 @@ def test_a_replaced_orders_fills_are_told_by_their_venue_order() -> None:
     ]
     assert connectivity.filled_in_book("PLC-1", executions) == Decimal(6)
     assert connectivity.filled_in_book("PLC-1", executions, besides="ORD-2") == Decimal(3)
+
+
+# ── The source of a fill's ID, kept per placement ───────────────────────
+
+
+def test_every_fill_and_bust_the_trader_derives_states_it_derived() -> None:
+    recorder = Recorder("broker")
+    rig = placed(recorder)
+    rig.fake.fill("1", "10", "230")
+    run(rig.poll())
+    rig.fake.held["1"] = replace(rig.fake.held["1"], filled=Decimal(4), last_fill=None)
+    run(rig.poll())
+    fill, bust, refill = recorder.on("ReportExecution")
+    assert bust.supersedes == "EXE-1" and as_decimal(refill.quantity) == Decimal(4)
+    assert {s.execution_id_source for s in (fill, bust, refill)} == {
+        ops.EXECUTION_ID_SOURCE_DERIVED
+    }
+
+
+def resumed(recorder: Recorder, first_source: int) -> Rig:
+    """A placement working at the venue, 4 of 10 filled, whose first fill
+    the book holds under `first_source`, worked again after a restart."""
+    rig = Rig(recorder)
+    rig.fake.held["1"] = VenueOrder(
+        "1",
+        "PLC-01JAE00000000000000000001",
+        "partially_filled",
+        symbol="AAPL",
+        side="buy",
+        quantity=Decimal(10),
+        filled=Decimal(4),
+        average=Decimal(230),
+        updated_at=testing.NOW,
+    )
+    rig.executions = [
+        ops.Execution(
+            execution_id="EXE-FIRST",
+            placement_id="PLC-01JAE00000000000000000001",
+            venue_order_id="1",
+            venue_execution_id="T-1",
+            quantity=testing.decimal("4"),
+            execution_id_source=first_source,
+        )
+    ]
+    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1"))
+    run(rig.trader.start())
+    return rig
+
+
+@pytest.mark.parametrize(
+    "first", [ops.EXECUTION_ID_SOURCE_VENUE, ops.EXECUTION_ID_SOURCE_UNSPECIFIED]
+)
+def test_a_placements_first_source_is_kept_with_a_notice_once(first: int, caplog) -> None:
+    recorder = Recorder("broker")
+    rig = resumed(recorder, first)
+    caplog.set_level(logging.WARNING, logger="meridian.roles.connectivity")
+    rig.fake.fill("1", "6", "230")
+    run(rig.poll())
+    rig.fake.fill("1", "10", "230")
+    run(rig.poll())
+    sent = recorder.on("ReportExecution")
+    assert [s.execution_id_source for s in sent] == [ops.EXECUTION_ID_SOURCE_VENUE] * 2
+    notices = [r for r in caplog.records if "PLC-01JAE00000000000000000001" in r.getMessage()]
+    assert len(notices) == 1 and "venue" in notices[0].getMessage()
+
+
+def test_a_placement_first_filled_derived_states_derived() -> None:
+    recorder = Recorder("broker")
+    rig = resumed(recorder, ops.EXECUTION_ID_SOURCE_DERIVED)
+    rig.fake.fill("1", "10", "230")
+    run(rig.poll())
+    (sent,) = recorder.on("ReportExecution")
+    assert sent.execution_id_source == ops.EXECUTION_ID_SOURCE_DERIVED
+
+
+async def test_a_packages_fill_states_the_venues_source_unless_told() -> None:
+    async def fill(**more: object) -> list[int]:
+        recorder = Recorder("broker-1")
+        await packages.report_fill(
+            recorder,
+            placement_id="PLC-1",
+            venue_account_code="A-1",
+            venue_execution_id="EX:77:1",
+            quantity=1,
+            net_price=Money(Decimal("1.85"), "USD"),
+            leg_fills=[
+                packages.LegFill("INS-C1", "buy", 1, Money(Decimal("4.20"), "USD"), "L1")
+            ],
+            trade_time_ns=1,
+            trade_date="2026-10-23",
+            **more,
+        )
+        return [s.execution_id_source for s in recorder.on("ReportExecution")]
+
+    assert await fill() == [ops.EXECUTION_ID_SOURCE_VENUE] * 2
+    assert await fill(execution_id_source="derived") == [ops.EXECUTION_ID_SOURCE_DERIVED] * 2

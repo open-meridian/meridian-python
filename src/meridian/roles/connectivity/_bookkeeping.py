@@ -441,6 +441,17 @@ def bust_id(fill: str) -> str:
     return f"{fill}:busted"
 
 
+def first_source(placement_id: str, executions: Sequence[ops.Execution]) -> int:
+    """Where the ID of the first execution the book holds on a placement came
+    from (`ops.EXECUTION_ID_SOURCE_*`): the book keeps one source per
+    placement. One that stated none is taken as the venue's; 0 where the
+    book holds none."""
+    for execution in executions:
+        if execution.placement_id == placement_id:
+            return int(execution.execution_id_source) or ops.EXECUTION_ID_SOURCE_VENUE
+    return 0
+
+
 def fill_price(
     before: Decimal,
     average_before: Decimal | None,

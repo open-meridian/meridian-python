@@ -114,7 +114,9 @@ async def report_fill(
     given; none stated is level 0). The key carries the level, so the same
     fill reported again at a later level is booked again, the package and
     each leg. `supersedes` is refused: one value would be put
-    on every leg."""
+    on every leg. The IDs are stated as the venue's
+    (`execution_id_source`) unless `execution_id_source` says they were
+    derived; a placement keeps one source, its first fill's."""
     if "supersedes" in more:
         raise TypeError("report_fill takes no supersedes: one value would be put on every leg")
     common: dict[str, Any] = {
@@ -126,6 +128,7 @@ async def report_fill(
         "trade_date": trade_date,
         "finality": Finality(level="final", at_ns=trade_time_ns),
         "raw_record": raw_record,
+        "execution_id_source": "venue",
         **more,
     }
     # The fact's key carries the finality level the fill is sent at

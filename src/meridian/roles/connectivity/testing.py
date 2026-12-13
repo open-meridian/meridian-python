@@ -276,6 +276,7 @@ class Rig:
             venue_execution_id=params.venue_execution_id,
             quantity=params.quantity,
             supersedes=params.supersedes,
+            execution_id_source=params.execution_id_source,
         )
         self.executions.append(held)
         return ops.ReportExecutionResult(execution=held)

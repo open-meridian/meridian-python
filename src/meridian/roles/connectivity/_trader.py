@@ -149,6 +149,7 @@ from ._bookkeeping import (
     fill_id,
     fill_price,
     filled_in_book,
+    first_source,
     place_once,
     raw_or_unkept,
     report_status_not_mapped,
@@ -208,6 +209,13 @@ def _ns(moment: datetime) -> int:
 def _ns_or_0(moment: datetime | None) -> int:
     """A time the venue states, in nanoseconds; 0 where it states none."""
     return 0 if moment is None else _ns(moment)
+
+
+#: A source of an execution ID, in the words a notice says it in.
+_SOURCE_WORDS: dict[int, str] = {
+    ops.EXECUTION_ID_SOURCE_VENUE: "venue",
+    ops.EXECUTION_ID_SOURCE_DERIVED: "derivation",
+}
 
 
 def _recorded(done: Any) -> str:
@@ -473,6 +481,11 @@ class Worked:
     #: An accept refused for want of the symbol its request was sent under,
     #: logged once.
     no_symbol: bool = False
+    #: Where its first fill's ID came from (`ops.EXECUTION_ID_SOURCE_*`), 0
+    #: before one: every later fact states it, the book keeping one per
+    #: placement; and whether a fill derived under another was said, once.
+    source: int = 0
+    source_said: bool = False
 
 
 @dataclass
@@ -820,6 +833,7 @@ class Trader(Role):
                 if execution.placement_id == placement.placement_id:
                     worked.executions[execution.venue_execution_id] = execution.execution_id
             worked.filled = filled_in_book(placement.placement_id, executions)
+            worked.source = first_source(placement.placement_id, executions)
             if worked.venue_order_id:
                 worked.carried = filled_in_book(
                     placement.placement_id, executions, besides=worked.venue_order_id
@@ -1919,6 +1933,7 @@ class Trader(Role):
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
             idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+            execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
         )
         held.executions[derived] = _recorded(done)
         held.fills.append((derived, record.filled, traded.isoformat()))
@@ -1998,6 +2013,7 @@ class Trader(Role):
                     supersedes=busted,
                     raw_record=self._raw(key),
                     idempotency_key=fact_key(None, bust_id(fill)),
+                    execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
                 )
                 held.executions[bust_id(fill)] = _recorded(done)
             held.fills.remove((fill, cumulative, traded))
@@ -2268,6 +2284,7 @@ class Trader(Role):
             settlement_date_basis=basis_of(settles.basis) if computed else None,
             raw_record=self._raw(key),
             idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+            execution_id_source=cast(Any, self._source(worked)),
         )
         worked.executions[derived] = _recorded(done)
         worked.fills.append((derived, filled, traded.isoformat()))
@@ -2298,6 +2315,7 @@ class Trader(Role):
                 supersedes=busted,
                 raw_record=self._raw(key),
                 idempotency_key=fact_key(None, bust_id(fill)),
+                execution_id_source=cast(Any, self._source(worked)),
             )
             worked.executions[bust_id(fill)] = _recorded(done)
             worked.fills.remove((fill, cumulative, traded))
@@ -2305,6 +2323,26 @@ class Trader(Role):
         worked.carried = min(worked.carried, worked.filled)
         if worked.filled == worked.carried:
             worked.average = None
+
+    def _source(self, worked: Worked) -> int:
+        """The source a fact on the placement states its ID's: derived, as
+        the Trader derives every fill's, unless the placement's first fill
+        stated another. Then the first is kept, since the book refuses a
+        fact under another source and the fill would be missing, and that
+        is said once (one that stated none is taken as the venue's)."""
+        derived = ops.EXECUTION_ID_SOURCE_DERIVED
+        if worked.source in (0, derived):
+            worked.source = derived
+            return derived
+        if not worked.source_said:
+            worked.source_said = True
+            log.warning(
+                "%s: its first fill's ID was stated as the %s's; its later fills' "
+                "derived IDs are stated the same, as the book keeps one source a placement",
+                worked.placement_id,
+                _SOURCE_WORDS.get(worked.source, "venue"),
+            )
+        return worked.source
 
     async def _execution_in_book(self, worked: Worked, fill: str) -> str:
         async for listed in self._book(worked.account_id):
