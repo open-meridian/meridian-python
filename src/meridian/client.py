@@ -157,8 +157,9 @@ _FOR_LOAD = frozenset(
     {sidecar_pb2.REFUSAL_REASON_OVERLOADED, sidecar_pb2.REFUSAL_REASON_RATE_LIMITED}
 )
 
-#: How long before an act whose outcome the far end could not know
-#: (REFUSAL_REASON_OUTCOME_NOT_KNOWN: it may be recorded) is sent again,
+#: How long before an act whose outcome is not known
+#: (REFUSAL_REASON_OUTCOME_NOT_KNOWN, or a reply lost at the transport: it
+#: may be recorded) is sent again,
 #: under the same key, doubling each time up to the most, while the act has
 #: time left; past it the refusal is raised.
 NOT_KNOWN_WAIT_SECONDS = 0.5
@@ -2064,11 +2065,7 @@ class Plugin:
                 return answered
             except grpc.aio.AioRpcError as failed:
                 said = _refusal(failed)
-                if (
-                    keyed
-                    and said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
-                    and not_known < ends - loop.time()
-                ):
+                if keyed and _not_known(failed, said) and not_known < ends - loop.time():
                     # It may be recorded: sent again under the same key,
                     # answered "already recorded" if it was.
                     wait, not_known = not_known, min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
@@ -2078,7 +2075,7 @@ class Plugin:
                 else:
                     waited = load_wait(said, failed.code(), ends - loop.time())
                     if waited is None:
-                        _translated(operation, failed)
+                        _translated(operation, failed, params.idempotency_key if keyed else "")
                     wait = waited
                     _load_log.info(
                         "%s refused for load (%s); asked again in %.1f s",
@@ -2176,9 +2173,34 @@ class Plugin:
         return _with_bytes(self._stored, self._storage)
 
 
-def _translated(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
+#: A reply lost at the transport, the act perhaps recorded: no answer in
+#: time, the sidecar gone, or an unknown failure carrying no refusal.
+_LOST = frozenset(
+    {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNKNOWN}
+)
+
+
+def _not_known(failed: grpc.aio.AioRpcError, said: sidecar_pb2.Refusal) -> bool:
+    """Whether an act's outcome is not known: the far end said so
+    (REFUSAL_REASON_OUTCOME_NOT_KNOWN), or its reply was lost at the
+    transport with no refusal beside it."""
+    if said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN:
+        return True
+    return said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED and failed.code() in _LOST
+
+
+def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> NoReturn:
     """A sidecar's refusal of `operation` in this package's terms, raised,
-    with the fields it named beside it."""
+    with the fields it named beside it, and the key the act was sent under
+    (`idempotency_key`), so a caller asking again sends the same act."""
+    try:
+        _raised(operation, failed)
+    except Exception as raised:
+        raised.idempotency_key = key  # type: ignore[attr-defined]
+        raise
+
+
+def _raised(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
     detail = failed.details() or ""
     refusal = _refusal(failed)
     fields = tuple(refusal.fields)

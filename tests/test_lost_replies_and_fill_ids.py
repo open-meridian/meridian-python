@@ -31,6 +31,7 @@ import pytest
 import meridian
 from conftest import FakeSidecar
 from meridian._execution_id import derived, fact_key
+from meridian.client import READ_DEADLINE
 from meridian.helpers import packages
 from meridian.operations import Money, as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
@@ -53,13 +54,16 @@ class Book(operations_pb2_grpc.PluginOperationsServicer):
     to (a status and a refusal), then answering; every request kept."""
 
     def __init__(self) -> None:
-        self.refusals: list[tuple[grpc.StatusCode, sidecar_pb2.Refusal]] = []
+        self.refusals: list[tuple[grpc.StatusCode, sidecar_pb2.Refusal | None]] = []
         self.asked: list[ops.AcknowledgeFlagParams] = []
 
     async def AcknowledgeFlag(self, request, context):  # noqa: N802
         self.asked.append(request)
         if self.refusals:
             code, said = self.refusals.pop(0)
+            if said is None:
+                # Lost at the transport: no refusal beside the status.
+                await context.abort(code, "lost")
             await context.abort(
                 code,
                 "refused",
@@ -119,6 +123,33 @@ async def test_a_refusal_for_load_is_asked_again_under_the_same_key(book) -> Non
     await plugin._acts.acknowledge_flag(order_id="ORD-1", reason="late")
     keys = [asked.idempotency_key for asked in held.asked]
     assert len(keys) == 2 and keys[0] == keys[1] and MINTED.match(keys[0])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNKNOWN],
+)
+async def test_a_reply_lost_at_the_transport_is_asked_again_under_the_same_key(
+    book, code: grpc.StatusCode
+) -> None:
+    held, plugin = book
+    held.refusals = [(code, None)]
+    await plugin._acts.acknowledge_flag(order_id="ORD-1", reason="late")
+    keys = [asked.idempotency_key for asked in held.asked]
+    assert len(keys) == 2 and keys[0] == keys[1] and MINTED.match(keys[0])
+
+
+async def test_past_its_time_a_lost_reply_raises_with_the_key_it_was_sent_under(book) -> None:
+    held, plugin = book
+    held.refusals = [(grpc.StatusCode.UNAVAILABLE, None)] * 20
+    token = READ_DEADLINE.set(0.3)
+    try:
+        with pytest.raises(meridian.MeridianError) as raised:
+            await plugin._acts.acknowledge_flag(order_id="ORD-1", reason="late")
+    finally:
+        READ_DEADLINE.reset(token)
+    keys = {asked.idempotency_key for asked in held.asked}
+    assert keys == {raised.value.idempotency_key}, "the caller can ask again under it"
 
 
 async def test_another_refusal_is_raised_at_once(book) -> None:
