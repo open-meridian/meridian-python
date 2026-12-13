@@ -6,6 +6,8 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+## 0.40.0 - 2026-12-13
+
 ### Added
 
 - The connectivity `Trader` states `execution_id_source` on every fill and bust, and keeps a placement's first source, logging once where a later fill's would differ; `helpers.packages.report_fill` states the first source the book holds for the placement, else the venue's unless given `execution_id_source`. ([#82](https://github.com/open-meridian/meridian-python/pull/82))

@@ -1,0 +1,77 @@
+# open-meridian 0.39.0 to 0.40.0: breaking, with no contract change. Nothing is
+# rewritten: whether a plugin's own fill IDs are the venue's or derived, the
+# finality level a fact's key carries, the IDs a test reads and how a venue's
+# time is read are each the plugin's own. Each place is named, left by hand.
+from = "0.39.0"
+to = "0.40.0"
+summary = """
+Breaking, with no contract change. An act sent with no idempotency key is
+given one, carried by every re-send of it, and an act whose outcome is not
+known, or whose reply is lost, is sent again under it; a `CallFailed` carries
+the key. The connectivity `Trader` derives a fill's venue execution ID from
+the fill alone (`d1:` and a SHA-256), no longer from its order and cumulative
+filled quantity, from the order's update time to the nanosecond; keys a bust
+`fill:0:<fill>:busted` (was `bust:<fill>`); and states `execution_id_source`
+on each fill and bust, a placement keeping its first.
+`helpers.packages.report_fill` states the first source the book holds for
+the placement, else the venue's. `meridian plugin migrate` moves the pins and
+changes no code: it names a fill a plugin reports with its own ID and no
+source stated, a fact keyed in the form before contract 31, a venue order's
+update time not read by `connectivity.moment`, a `report_fill` stating no
+source, and a test pinned to the `Trader`'s earlier fill IDs, left by hand.
+"""
+breaking = true
+rewrite = "rewrite.py"
+
+[[by_hand]]
+rule = "own-fill-ids"
+what = """a fill the plugin reports itself, `report_execution` given its own \
+`venue_execution_id` and no `execution_id_source`: the book keeps one source a \
+placement and takes a fill stating none as stating the venue's ID, which is wrong \
+for an ID the plugin derives, from an order and its cumulative filled quantity, say"""
+instead = """state `execution_id_source`: `ops.EXECUTION_ID_SOURCE_VENUE` where the \
+venue states the ID, `ops.EXECUTION_ID_SOURCE_DERIVED` where the plugin derives it. \
+Where it derives one from an order's cumulative filled quantity, report the order \
+through the SDK's connectivity `Trader`, which derives each fill's ID from the fill \
+alone and states it derived. A fill booked under an earlier ID is not reported again \
+under a new one"""
+
+[[by_hand]]
+rule = "fact-key-form"
+what = """a fill or a bust keyed in the form before contract 31, an \
+`idempotency_key` written `fill:<ID>` with no finality level, or `bust:<fill>`, \
+or a test reading one: the book still finds an act kept under the old form, for \
+a time, and a key in it is not the form the SDK's `Trader` and `report_fill` send"""
+instead = """key a fill `fill:<level>:<ID>`, the level the finality level the fill \
+states (`ops.FINALITY_LEVEL_*`, 0 where it states none), and a bust \
+`fill:0:<fill>:busted`, its venue execution ID `<fill>:busted`; a test reads the \
+same"""
+
+[[by_hand]]
+rule = "venue-time-nanoseconds"
+what = """a connectivity `VenueOrder`'s `updated_at` read by anything but \
+`connectivity.moment`: the `Trader` derives a fill's ID from the order's update \
+time to the nanosecond, and a `datetime` read another way keeps at most the \
+microsecond, so the ID differs from the one derived from the venue's own words"""
+instead = """read the venue's time with `connectivity.moment(value)`, which keeps \
+the places past the microsecond"""
+
+[[by_hand]]
+rule = "report-fill-source"
+what = """`helpers.packages.report_fill` called with no `execution_id_source`: \
+from 0.40.0 it states the first source the book holds for the placement, else the \
+venue's, so a package fill whose IDs the plugin derives is stated as the venue's"""
+instead = """where the plugin derives a package fill's IDs, pass \
+`execution_id_source="derived"` to `report_fill`; where \
+the venue states them, nothing changes"""
+
+[[by_hand]]
+rule = "fill-id-pinned"
+what = """a test reading a venue execution ID in the form the connectivity \
+`Trader` derived before 0.40.0, `<venue order>:<filled quantity>` (or a bust's \
+`<venue order>:<filled quantity>:busted`): the `Trader` now derives a fill's ID from \
+the fill alone, `d1:` and a SHA-256"""
+instead = """read the derived ID: that it starts `d1:`, that two fills' differ, and \
+that a fill heard and then read is reported once, rather than a literal; a bust's ID is \
+its fill's with `:busted`. `connectivity.execution_id`, the earlier form, is kept \
+and unchanged, so a test of it alone passes as it is"""

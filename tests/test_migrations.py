@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.38.2", "0.39.0")
+    assert (steps[-1].source, steps[-1].target) == ("0.39.0", "0.40.0")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -3921,3 +3921,127 @@ def test_0390s_by_hand_names_are_the_sdks() -> None:
         "at_ns",
     ]
     assert ops.ASSET_CLASS_EQUITY and ops.ASSET_CLASS_FUND
+
+
+# ── 0.39.0 to 0.40.0: keys held across re-sends, fill IDs from the fill ──
+
+
+def test_0400_names_own_fill_ids_old_keys_venue_times_package_sources_and_pins() -> None:
+    """Nothing is rewritten: whether an ID is the venue's or derived, the
+    level a key carries, how a venue's time is read and what a test means
+    are the plugin's. A fill stating its source, a key with its level, a
+    time read by the SDK's `moment` or held in a name, a `report_fill`
+    stating its source or not the SDK's, a test of `execution_id` alone, an
+    ID in another form and a venue's time in a test are not named."""
+    trading = textwrap.dedent(
+        """\
+        from datetime import datetime
+
+        from meridian.plugin.v1 import operations_pb2 as ops
+        from meridian.roles import connectivity
+
+
+        class Own:
+            async def fill(self, fill_id, level, at):
+                await self.report_execution(
+                    venue_execution_id=fill_id, idempotency_key=f"fill:{fill_id}"
+                )
+                await self.report_execution(
+                    venue_execution_id=fill_id,
+                    execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
+                    idempotency_key=f"fill:{level}:{fill_id}",
+                )
+                await self.report_execution(
+                    venue_execution_id=f"{fill_id}:busted", idempotency_key=f"bust:{fill_id}"
+                )
+                await self.report_execution(**at)
+                await self.send({"idempotency_key": "fill:4:x"})
+                await self.send({"idempotency_key": f"bust:{fill_id}"})
+
+
+        def order(held, at):
+            return [
+                connectivity.VenueOrder("1", "c", "", updated_at=datetime.fromisoformat(held)),
+                connectivity.VenueOrder("1", "c", "", updated_at=connectivity.moment(held)),
+                connectivity.VenueOrder("1", "c", "", updated_at=at),
+                connectivity.VenueOrder("1", "c", "", updated_at=None),
+            ]
+        """
+    )
+    package = textwrap.dedent(
+        """\
+        from meridian.helpers import packages
+        from meridian.helpers.packages import report_fill as fill
+
+
+        async def report(role, legs):
+            await packages.report_fill(role, placement_id="p", legs=legs)
+            await fill(role, placement_id="p", legs=legs, execution_id_source="derived")
+            await report_fill(role, placement_id="p", legs=legs)
+        """
+    )
+    test = textwrap.dedent(
+        """\
+        from decimal import Decimal
+
+        from meridian.roles.connectivity import VenueOrder, execution_id
+
+
+        def test_ids(fill, fills, bust):
+            assert fill.venue_execution_id == "syn-ord-0001:4"
+            assert [f.venue_execution_id for f in fills] == ["1:4", "1:10.5"]
+            assert bust.venue_execution_id == "SYN-1:1:busted"
+            assert bust.idempotency_key == "bust:1:10"
+            assert fill.idempotency_key == f"fill:{fill.venue_execution_id}"
+            assert fill.idempotency_key == f"fill:0:{fill.venue_execution_id}"
+            assert fill.venue_execution_id.startswith("d1:")
+            assert fill.venue_execution_id == "101-001:ABC"
+            assert execution_id("1", Decimal("4.0")) == "1:4"
+            assert VenueOrder("1", "c", "filled", updated_at=datetime(2026, 1, 1)).filled == 0
+        """
+    )
+    files = {
+        "src/p/trading.py": trading,
+        "src/p/package.py": package,
+        "tests/test_trading.py": test,
+    }
+    result = migrate(files, "0.39.0", "0.40.0")
+    assert result.files == {}, "nothing rewritten: only the pins move"
+    assert left_by_hand(result) == [
+        ("report-fill-source", "src/p/package.py", 6),
+        ("own-fill-ids", "src/p/trading.py", 9),
+        ("fact-key-form", "src/p/trading.py", 10),
+        ("own-fill-ids", "src/p/trading.py", 17),
+        ("fact-key-form", "src/p/trading.py", 18),
+        ("fact-key-form", "src/p/trading.py", 22),
+        ("venue-time-nanoseconds", "src/p/trading.py", 27),
+        ("fill-id-pinned", "tests/test_trading.py", 7),
+        ("fill-id-pinned", "tests/test_trading.py", 8),
+        ("fill-id-pinned", "tests/test_trading.py", 9),
+        ("fact-key-form", "tests/test_trading.py", 10),
+        ("fact-key-form", "tests/test_trading.py", 11),
+    ]
+    (step,) = result.steps
+    assert step.migration.breaking
+
+
+def test_0400s_by_hand_names_are_the_sdks() -> None:
+    """What the step's rules tell a person to write is the SDK's."""
+    import inspect
+
+    from meridian.errors import CallFailed
+    from meridian.helpers import packages
+    from meridian.operations import Operations
+    from meridian.plugin.v1 import operations_pb2 as ops
+    from meridian.roles import connectivity
+
+    taken = inspect.signature(Operations.report_execution).parameters
+    assert {"venue_execution_id", "execution_id_source", "idempotency_key"} <= set(taken)
+    assert ops.EXECUTION_ID_SOURCE_VENUE and ops.EXECUTION_ID_SOURCE_DERIVED
+    assert ops.FINALITY_LEVEL_FINAL
+    assert "more" in inspect.signature(packages.report_fill).parameters
+    assert "updated_at" in connectivity.VenueOrder.__dataclass_fields__
+    at = connectivity.moment("2026-12-13T14:30:00.123456789Z")
+    assert at is not None and getattr(at, "nanos", 0) == 789
+    assert callable(connectivity.execution_id) and connectivity.Trader
+    assert CallFailed("t", "timeout", "").idempotency_key == ""
