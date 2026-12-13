@@ -154,6 +154,7 @@ from ._bookkeeping import (
     raw_or_unkept,
     report_status_not_mapped,
     resolve_unanswered,
+    venues_executions,
 )
 
 log = logging.getLogger("meridian.roles.connectivity")
@@ -519,6 +520,13 @@ class Worked:
     #: placement; and whether a fill derived under another was said, once.
     source: int = 0
     source_said: bool = False
+    #: How many executions the book holds on the placement from this
+    #: sender, as last read (a fill's place is one more), and what the
+    #: venue states filled that the book never held: an adopted order's
+    #: history before it was watched, on the venue order `base_order`.
+    held: int = 0
+    base: Decimal = Decimal(0)
+    base_order: str = ""
 
 
 @dataclass
@@ -829,21 +837,16 @@ class Trader(Role):
             orders = {order.order_id: order for order in listed.orders}
             for order in listed.orders:
                 for placement in order.placements:
-                    await self._resume(placement, order, listed.executions)
+                    await self._resume(placement, order)
             for placement in listed.placements:
-                await self._resume(placement, orders.get(placement.order_id), listed.executions)
+                await self._resume(placement, orders.get(placement.order_id))
             if listed.HasField("watermark"):
                 self.watermark = listed.watermark
             if not listed.next_cursor:
                 return
             cursor = listed.next_cursor
 
-    async def _resume(
-        self,
-        placement: ops.Placement,
-        order: ops.Order | None,
-        executions: Sequence[ops.Execution],
-    ) -> None:
+    async def _resume(self, placement: ops.Placement, order: ops.Order | None) -> None:
         if placement.connectivity_instance_id != self.me:
             return
         if placement.status.state != ops.PLACEMENT_STATE_QUEUED:
@@ -862,15 +865,7 @@ class Trader(Role):
             if worked is None:
                 return
             worked.acknowledged = bool(placement.venue_order_id)
-            for execution in executions:
-                if execution.placement_id == placement.placement_id:
-                    worked.executions[execution.venue_execution_id] = execution.execution_id
-            worked.filled = filled_in_book(placement.placement_id, executions)
-            worked.source = first_source(placement.placement_id, executions)
-            if worked.venue_order_id:
-                worked.carried = filled_in_book(
-                    placement.placement_id, executions, besides=worked.venue_order_id
-                )
+            self._read_back(worked, await self._book_holds(worked, order))
             if worked.venue_order_id or worked.rfq_request:
                 worked.said_unknown = _unknown_in_book(placement)
             else:
@@ -903,7 +898,7 @@ class Trader(Role):
             return True
         held.adopted = placement.placement_id
         self.watched.save()
-        self.working[placement.placement_id] = Worked(
+        worked = self.working[placement.placement_id] = Worked(
             placement_id=placement.placement_id,
             order_id=placement.order_id,
             code=placement.venue_account_code or held.code,
@@ -919,6 +914,13 @@ class Trader(Role):
             acknowledged=True,
             adopted=True,
         )
+        # What the venue states filled beyond the fills the book moved onto
+        # the placement is the order's history, never reported: counted on
+        # from, as the book is read before each fill.
+        book = await self._book_holds(worked)
+        moved = filled_in_book(worked.placement_id, venues_executions(worked.placement_id, book))
+        worked.base, worked.base_order = max(held.filled - moved, Decimal(0)), held.venue_order_id
+        self._read_back(worked, book)
         self.decided.add(placement.placement_id)
         self.venue_orders.add(held.venue_order_id)
         log.info(
@@ -930,6 +932,43 @@ class Trader(Role):
         for charge_id, charge in sorted(held.charges.items()):
             await self._charge(placement.placement_id, charge_id, charge)
         return True
+
+    async def _book_holds(
+        self, worked: Worked, order: ops.Order | None = None
+    ) -> list[ops.Execution]:
+        """The executions the book holds on a worked placement, read whole:
+        its order's record's, which carries every one, where the read gave
+        it; else its account's book read to the last page, never one page
+        of it (M8 section 9 item 3)."""
+        if order is not None:
+            return [e for e in order.executions if e.placement_id == worked.placement_id]
+        found: dict[str, ops.Execution] = {}
+        async for listed in self._book(worked.account_id):
+            for each in listed.orders:
+                for execution in each.executions:
+                    if execution.placement_id == worked.placement_id:
+                        found[execution.execution_id] = execution
+            for execution in listed.executions:
+                if execution.placement_id == worked.placement_id:
+                    found.setdefault(execution.execution_id, execution)
+        return list(found.values())
+
+    def _read_back(self, worked: Worked, executions: Sequence[ops.Execution]) -> None:
+        """A worked placement's fills as the book holds them, from one whole
+        read: what it holds filled from this sender (with what the venue
+        states the book never held), what replaced orders carried, each
+        execution by its venue ID, how many there are and its first
+        source."""
+        pid = worked.placement_id
+        mine = venues_executions(pid, executions)
+        worked.held = len(mine)
+        worked.executions = {e.venue_execution_id: e.execution_id for e in mine}
+        worked.filled = worked.base + filled_in_book(pid, mine)
+        if worked.venue_order_id:
+            worked.carried = filled_in_book(pid, mine, besides=worked.venue_order_id)
+            if worked.base_order and worked.base_order != worked.venue_order_id:
+                worked.carried += worked.base
+        worked.source = first_source(pid, executions)
 
     async def _order_of(self, placement: ops.Placement) -> ops.Order | None:
         async for listed in self._book(placement.account_id):
@@ -957,7 +996,7 @@ class Trader(Role):
         if placement.connectivity_instance_id != self.me or not self.started.is_set():
             return
         async with self._lock:
-            await self._resume(placement, None, ())
+            await self._resume(placement, None)
 
     async def on_execution_recorded(self, heard: Any) -> None:
         """An execution this plugin reported, as the book recorded it
@@ -2228,6 +2267,11 @@ class Trader(Role):
         venue holds now, counted on from the fills of any it replaced; as the
         venue stated it where it did, else inferred from the averages."""
         own = record.filled
+        if worked.carried + own != worked.filled:
+            # Read from the book just before deriving: what it holds filled
+            # and how many fills, never what this process last sent (M8
+            # section 9 item 3).
+            self._read_back(worked, await self._book_holds(worked))
         filled = worked.carried + own
         if filled < worked.filled:
             await self._busts(worked, filled, key)
@@ -2286,7 +2330,7 @@ class Trader(Role):
             self.latency.fill_delay(self.session, self._clock_ns() - _ns(at))
         derived = fill_id(
             worked.venue_order_id,
-            len(worked.executions),
+            worked.held,
             _ns_or_0(record.updated_at),
             said,
             grown,
@@ -2320,6 +2364,7 @@ class Trader(Role):
             execution_id_source=cast(Any, self._source(worked)),
         )
         worked.executions[derived] = _recorded(done)
+        worked.held += 1
         worked.fills.append((derived, filled, traded.isoformat()))
         worked.filled = filled
         worked.average = record.average
@@ -2351,6 +2396,7 @@ class Trader(Role):
                 execution_id_source=cast(Any, self._source(worked)),
             )
             worked.executions[bust_id(fill)] = _recorded(done)
+            worked.held += 1
             worked.fills.remove((fill, cumulative, traded))
         worked.filled = max([c for _, c, _ in worked.fills], default=Decimal(0))
         worked.carried = min(worked.carried, worked.filled)

@@ -441,6 +441,33 @@ def bust_id(fill: str) -> str:
     return f"{fill}:busted"
 
 
+#: The kinds a venue's fact is reported under. The book's record names no
+#: sender, so an execution of another kind (a person's, a cross) or from a
+#: drop copy is told apart as another sender's by these.
+_VENUES_KINDS = frozenset(
+    {
+        ops.EXECUTION_KIND_UNSPECIFIED,
+        ops.EXECUTION_KIND_VENUE_REPORTED,
+        ops.EXECUTION_KIND_INFERRED,
+    }
+)
+
+
+def venues_executions(
+    placement_id: str, executions: Sequence[ops.Execution]
+) -> list[ops.Execution]:
+    """The executions on a placement its connectivity reported, as the venue
+    stated or as derived, busts and every finality held, in the book's
+    order: a fill's place counts them (M8 section 9 item 3, field 4)."""
+    return [
+        e
+        for e in executions
+        if e.placement_id == placement_id
+        and e.kind in _VENUES_KINDS
+        and e.source != ops.EXECUTION_SOURCE_DROP_COPY
+    ]
+
+
 def first_source(placement_id: str, executions: Sequence[ops.Execution]) -> int:
     """Where the ID of the first execution the book holds on a placement came
     from (`ops.EXECUTION_ID_SOURCE_*`): the book keeps one source per

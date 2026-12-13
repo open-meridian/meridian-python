@@ -258,10 +258,30 @@ class Rig:
         kw.setdefault("code", self.code)
         return placement(pid, **kw)
 
-    def _listed(self, _: Any) -> ops.ListOrdersResult:
+    #: How many records a page of ListOrders answers, as the book pages
+    #: them (its default, 100): its orders, then its executions.
+    page_size = 100
+
+    def _listed(self, asked: Any) -> ops.ListOrdersResult:
+        """The book's orders, each record carrying its executions as the
+        book's does, then the executions, a page at a time."""
+        orders = []
+        for each in self.orders:
+            held = ops.Order()
+            held.CopyFrom(each)
+            placed = {p.placement_id for p in each.placements}
+            held.executions.extend(e for e in self.executions if e.placement_id in placed)
+            orders.append(held)
+        stream: list[ops.Order | ops.Execution] = [*orders, *self.executions]
+        cursor = str(asked.cursor) if asked is not None else ""
+        start = int(cursor[4:]) if cursor.startswith("rig:") else 0
+        size = (asked.page_size if asked is not None else 0) or self.page_size
+        page = stream[start : start + size]
+        more = start + size < len(stream)
         return ops.ListOrdersResult(
-            orders=self.orders,
-            executions=self.executions,
+            orders=[r for r in page if isinstance(r, ops.Order)],
+            executions=[r for r in page if isinstance(r, ops.Execution)],
+            next_cursor=f"rig:{start + size}" if more else "",
             watermark=ops.Watermark(
                 partitions=[ops.PartitionSequence(partition="book", sequence=7)]
             ),
@@ -277,6 +297,9 @@ class Rig:
             quantity=params.quantity,
             supersedes=params.supersedes,
             execution_id_source=params.execution_id_source,
+            kind=params.kind,
+            source=params.source,
+            trade_date=params.trade_date,
         )
         self.executions.append(held)
         return ops.ReportExecutionResult(execution=held)

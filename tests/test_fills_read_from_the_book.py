@@ -72,6 +72,46 @@ def in_book(rig: Rig) -> Decimal:
     return connectivity.filled_in_book(PLC, rig.executions)
 
 
+# ── The placement's executions read whole ─────────────────────────────────
+
+
+def test_a_restart_reading_a_paged_book_derives_no_fill_it_holds() -> None:
+    recorder = Recorder("broker")
+    rig = Rig(recorder)
+    rig.page_size = 1
+    working(rig, "5", held_fill("EXE-FIRST", "5", "T-1"))
+    run(rig.trader.start())
+    run(rig.poll())
+    assert recorder.on("ReportExecution") == []
+
+
+def test_a_placement_taken_up_after_start_derives_no_fill_the_book_holds() -> None:
+    recorder = Recorder("broker")
+    rig = Rig(recorder)
+    run(rig.trader.start())
+    working(rig, "5", held_fill("EXE-FIRST", "5", "T-1"))
+    run(rig.hear(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")))
+    run(rig.poll())
+    assert recorder.on("ReportExecution") == []
+
+
+# ── The place counts this sender's executions ─────────────────────────────
+
+
+def test_a_fills_place_counts_this_senders_executions_alone() -> None:
+    recorder = Recorder("broker")
+    rig = Rig(recorder)
+    manual = held_fill("EXE-HAND", "2", "", kind=ops.EXECUTION_KIND_MANUAL)
+    working(rig, "4", manual, held_fill("EXE-FIRST", "4", "T-1"))
+    run(rig.trader.start())
+    rig.fake.fill("1", "10", "230")
+    run(rig.poll())
+    (sent,) = recorder.on("ReportExecution")
+    assert sent.venue_execution_id == derived(
+        "1", index=2, trade_time_ns=NOW_NS, price="230", quantity="6"
+    )
+
+
 # ── The book's filled, as the book counts it ──────────────────────────────
 
 
