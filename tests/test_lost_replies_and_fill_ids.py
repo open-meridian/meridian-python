@@ -19,6 +19,8 @@ key; the source of a fill's ID, kept per placement.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import re
 from collections.abc import AsyncIterator
@@ -31,7 +33,7 @@ import pytest
 import meridian
 from conftest import FakeSidecar
 from meridian._execution_id import derived, fact_key
-from meridian.client import READ_DEADLINE
+from meridian.client import READ_DEADLINE, _translated
 from meridian.helpers import packages
 from meridian.operations import Money, as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
@@ -139,9 +141,20 @@ async def test_a_reply_lost_at_the_transport_is_asked_again_under_the_same_key(
     assert len(keys) == 2 and keys[0] == keys[1] and MINTED.match(keys[0])
 
 
-async def test_past_its_time_a_lost_reply_raises_with_the_key_it_was_sent_under(book) -> None:
+@pytest.mark.parametrize(
+    ("code", "said"),
+    [
+        (grpc.StatusCode.UNAVAILABLE, None),
+        (grpc.StatusCode.DEADLINE_EXCEEDED, None),
+        (grpc.StatusCode.UNKNOWN, None),
+        (grpc.StatusCode.UNKNOWN, refusal(sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN)),
+    ],
+)
+async def test_past_its_time_a_lost_reply_raises_with_the_key_it_was_sent_under(
+    book, code: grpc.StatusCode, said: sidecar_pb2.Refusal | None
+) -> None:
     held, plugin = book
-    held.refusals = [(grpc.StatusCode.UNAVAILABLE, None)] * 20
+    held.refusals = [(code, said)] * 20
     token = READ_DEADLINE.set(0.3)
     try:
         with pytest.raises(meridian.MeridianError) as raised:
@@ -150,6 +163,36 @@ async def test_past_its_time_a_lost_reply_raises_with_the_key_it_was_sent_under(
         READ_DEADLINE.reset(token)
     keys = {asked.idempotency_key for asked in held.asked}
     assert keys == {raised.value.idempotency_key}, "the caller can ask again under it"
+
+
+def test_the_poll_goes_on_past_a_fill_whose_reply_was_lost_at_the_transport() -> None:
+    recorder = Recorder("broker")
+    rig = placed(recorder)
+    rig.fake.fill("1", "4", "230")
+
+    def lost(params: ops.ReportExecutionParams) -> ops.ReportExecutionResult:
+        # What an act raises past its time when every reply was a bare
+        # UNKNOWN: no refusal beside it, the fill perhaps recorded.
+        failed = grpc.aio.AioRpcError(
+            grpc.StatusCode.UNKNOWN, grpc.aio.Metadata(), grpc.aio.Metadata(), "lost"
+        )
+        _translated("ReportExecution", failed, params.idempotency_key)
+
+    recorder.answer("ReportExecution", lost)
+    rig.trader.poll_seconds = 0.01
+
+    async def polled() -> bool:
+        running = asyncio.create_task(rig.trader.run())
+        await asyncio.sleep(0.2)
+        alive = not running.done()
+        running.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await running
+        return alive
+
+    assert asyncio.run(polled()), "a reply lost at the transport does not end the poll"
+    sent = recorder.on("ReportExecution")
+    assert len(sent) > 1 and all(each == sent[0] for each in sent), "kept, sent again as it was"
 
 
 async def test_another_refusal_is_raised_at_once(book) -> None:

@@ -23,6 +23,7 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Fixed
 
+- An act still answered with a bare gRPC UNKNOWN past its time raises a `CallFailed` ("timeout") carrying its key, no longer the gRPC error, so the connectivity `Trader`'s poll goes on. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 - After a restart, the connectivity `Trader` no longer reports again the later fills of a placement an accept created for a venue order filled before it. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 
 ## 0.39.0 - 2026-12-08

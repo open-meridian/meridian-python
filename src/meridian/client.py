@@ -2192,8 +2192,13 @@ def _not_known(failed: grpc.aio.AioRpcError, said: sidecar_pb2.Refusal) -> bool:
 def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> NoReturn:
     """A sidecar's refusal of `operation` in this package's terms, raised,
     with the fields it named beside it, and the key the act was sent under
-    (`idempotency_key`), so a caller asking again sends the same act."""
+    (`idempotency_key`), so a caller asking again sends the same act. An
+    act whose last reply was an UNKNOWN with its outcome not known, past
+    its time, is a "timeout": no answer known in its time."""
     try:
+        unknown = failed.code() is grpc.StatusCode.UNKNOWN
+        if key and unknown and _not_known(failed, _refusal(failed)):
+            raise CallFailed(operation, "timeout", failed.details() or "") from failed
         _raised(operation, failed)
     except Exception as raised:
         raised.idempotency_key = key  # type: ignore[attr-defined]
