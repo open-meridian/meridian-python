@@ -644,15 +644,15 @@ _NOT_KNOWN_KINDS = frozenset({"no handler", "timeout"})
 
 
 def _not_known(failed: MeridianError) -> bool:
-    """Whether a fact's report raised with its outcome not known: its
-    request is kept, to be sent again as it was. Any other failure is the
-    book's answer that it holds nothing under the request, which is
-    dropped: the next is derived from the book."""
-    return (
-        isinstance(failed, CallFailed)
-        and not isinstance(failed, CommandRefused)
-        and failed.kind in _NOT_KNOWN_KINDS
-    )
+    """Whether a fact's report raised with its outcome not known: no answer
+    in its time, none delivered, or a refusal saying so
+    (REFUSAL_REASON_OUTCOME_NOT_KNOWN). Its request is kept, to be sent
+    again as it was. Any other failure is the book's answer that it holds
+    nothing under the request, which is dropped: the next is derived from
+    the book."""
+    if isinstance(failed, CommandRefused):
+        return failed.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
+    return isinstance(failed, CallFailed) and failed.kind in _NOT_KNOWN_KINDS
 
 
 class Watched:

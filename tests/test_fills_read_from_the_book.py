@@ -166,6 +166,10 @@ class Keyed(Rig):
         self.lose = 0
         self.unseen: list[ops.Execution] = []
         self.hide = False
+        #: How a lost reply is raised: no answer delivered, by default.
+        self.lost: Any = lambda: CallFailed(
+            "ReportExecution", "no handler", "the reply was lost"
+        )
         recorder.answer("ReportExecution", self._keyed)
 
     def _keyed(self, params: Any) -> ops.ReportExecutionResult:
@@ -185,7 +189,7 @@ class Keyed(Rig):
         self.keys[params.idempotency_key] = (asked, answered)
         if self.lose:
             self.lose -= 1
-            raise CallFailed("ReportExecution", "no handler", "the reply was lost")
+            raise self.lost()
         return answered
 
     def recorded(self) -> list[ops.Execution]:
@@ -441,6 +445,26 @@ def test_a_lost_reply_a_read_behind_then_an_order_change_books_the_fill_once() -
     placed_rig(rig)
     rig.hide = True
     lost_on_first_fill(rig)
+    rig.fake.held["1"] = replace(
+        rig.fake.held["1"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
+    sent = rig.recorder.on("ReportExecution")
+    assert len(sent) == 2 and sent[0] == sent[1], "the kept request, sent again as it was"
+
+
+def test_a_fill_refused_outcome_not_known_a_read_behind_is_sent_again_as_it_was() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.hide = True
+    rig.lost = lambda: CommandRefused(
+        "ReportExecution", "not known", sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
+    )
+    rig.fake.fill("1", "5", "230")
+    rig.lose = 1
+    with contextlib.suppress(CommandRefused):
+        run(rig.poll())
     rig.fake.held["1"] = replace(
         rig.fake.held["1"], status="canceled", updated_at=testing.NOW.replace(minute=31)
     )
