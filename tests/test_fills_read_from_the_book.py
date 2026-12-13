@@ -21,11 +21,14 @@ the request for one fill is the same however often it is sent.
 - A time the venue states in nanoseconds keeps them.
 - An adopted placement counts on from what the accept moved, after a
   restart too: its later fills are not derived again.
+- A fill the book refused is dropped, never sent again as it was: the next
+  is derived from the book.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from dataclasses import replace
 from decimal import Decimal
@@ -386,3 +389,42 @@ def test_an_adopted_placement_after_a_restart_derives_no_fill_again(
     run(rig.poll())
     on_p = [s for s in rig.recorder.on("ReportExecution") if s.placement_id == PLC]
     assert len(on_p) == 1, "the fill of 3 on the placement is not derived again"
+
+
+# ── A fill the book refused is derived again from the book ────────────────
+
+
+def test_a_fill_the_book_refused_is_not_sent_again_as_it_was() -> None:
+    rig = placed(Recorder("broker"))
+    executed = rig._executed
+    refused: list[Any] = []
+
+    def once(params: Any) -> ops.ReportExecutionResult:
+        if not refused:
+            refused.append(params)
+            raise CommandRefused(
+                "ReportExecution",
+                "another source",
+                sidecar_pb2.REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED,
+            )
+        return executed(params)
+
+    rig.recorder.answer("ReportExecution", once)
+    rig.fake.fill("1", "5", "230")
+    with contextlib.suppress(CommandRefused):
+        run(rig.poll())
+    # A person's execution on the placement, its ID stated as the venue's:
+    # the book keeps one source a placement.
+    rig.executions.append(
+        held_fill(
+            "EXE-HAND", "0", "H-1",
+            kind=ops.EXECUTION_KIND_MANUAL,
+            execution_id_source=ops.EXECUTION_ID_SOURCE_VENUE,
+        )
+    )  # fmt: skip
+    run(rig.poll())
+    sent = rig.recorder.on("ReportExecution")
+    assert [s.execution_id_source for s in sent] == [
+        ops.EXECUTION_ID_SOURCE_DERIVED,
+        ops.EXECUTION_ID_SOURCE_VENUE,
+    ], "derived again from the book, never the refused request"

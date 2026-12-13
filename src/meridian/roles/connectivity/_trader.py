@@ -125,7 +125,7 @@ from ..._durable import write_whole
 from ..._execution_id import fact_key
 from ..._numbers import number
 from ...client import AccountScope
-from ...errors import CommandRefused, MeridianError
+from ...errors import CallFailed, CommandRefused, MeridianError
 from ...operations import (
     DateBasis,
     DateRuleRef,
@@ -624,6 +624,23 @@ def _conflict(failed: MeridianError) -> bool:
     return (
         isinstance(failed, CommandRefused)
         and failed.reason == sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT
+    )
+
+
+#: How a fact's report fails where its outcome is not known: no answer in
+#: its time, or none delivered, the book perhaps holding it.
+_NOT_KNOWN_KINDS = frozenset({"no handler", "timeout"})
+
+
+def _not_known(failed: MeridianError) -> bool:
+    """Whether a fact's report raised with its outcome not known: its
+    request is kept, to be sent again as it was. Any other failure is the
+    book's answer that it holds nothing under the request, which is
+    dropped: the next is derived from the book."""
+    return (
+        isinstance(failed, CallFailed)
+        and not isinstance(failed, CommandRefused)
+        and failed.kind in _NOT_KNOWN_KINDS
     )
 
 
@@ -2080,13 +2097,23 @@ class Trader(Role):
         try:
             done = await self.report_execution(**asked)
         except MeridianError as failed:
-            if not _conflict(failed):
+            if _not_known(failed):
                 raise
             self._unplaced_asked.pop(derived, None)
+            if _conflict(failed):
+                log.warning(
+                    "%s: the book holds %s under another request; read again before the next",
+                    held.venue_order_id,
+                    derived,
+                )
+                return
+            held.sent = None
+            self.watched.save()
             log.warning(
-                "%s: the book holds %s under another request; read again before the next",
+                "%s: the book refused %s (%s); derived again at the next read",
                 held.venue_order_id,
                 derived,
+                failed,
             )
             return
         self._unplaced_asked.pop(derived, None)
@@ -2198,9 +2225,18 @@ class Trader(Role):
                 try:
                     done = await self.report_execution(**asked)
                 except MeridianError as failed:
-                    # The bust's key held: the book holds the bust.
-                    if not _conflict(failed):
+                    if _not_known(failed):
                         raise
+                    self._unplaced_asked.pop(bust_id(fill), None)
+                    if not _conflict(failed):
+                        log.warning(
+                            "%s: the book refused %s (%s); asked again at the next read",
+                            held.venue_order_id,
+                            bust_id(fill),
+                            failed,
+                        )
+                        break
+                    # The bust's key held: the book holds the bust.
                     done = None
                 self._unplaced_asked.pop(bust_id(fill), None)
                 if done is not None:
@@ -2542,24 +2578,33 @@ class Trader(Role):
             worked.average = None
 
     async def _reported(self, worked: Worked, fact: str, asked: dict[str, Any]) -> Any:
-        """A fill or bust sent, as the same request however often (M8
-        section 9 item 6); the book's answer, or None where it holds the
-        fact's key under another request -- a reply lost before -- and the
-        placement is read from the book before the next is derived. Any
-        other failure is raised, the request kept to be sent again."""
+        """A fill or bust sent, as the same request however often while its
+        outcome is not known (M8 section 9 item 6): raised then, the request
+        kept to be sent again. The book's answer; or None where the book
+        answered otherwise -- holding the fact's key under another request
+        (a reply lost before), or refusing it -- the request dropped, and
+        the placement read from the book before the next is derived."""
         try:
             done = await self.report_execution(**asked)
         except MeridianError as failed:
-            if not _conflict(failed):
+            if _not_known(failed):
                 raise
-            # What this process holds filled is behind the book's now, so the
-            # next fill or bust reads the book first (`_fills`).
+            # What this process holds filled is not the book's, so the next
+            # fill or bust reads the book first (`_fills`).
             worked.pending.pop(fact, None)
-            log.warning(
-                "%s: the book holds %s under another request; read again before the next",
-                worked.placement_id,
-                fact,
-            )
+            if _conflict(failed):
+                log.warning(
+                    "%s: the book holds %s under another request; read again before the next",
+                    worked.placement_id,
+                    fact,
+                )
+            else:
+                log.warning(
+                    "%s: the book refused %s (%s); derived again from the book next read",
+                    worked.placement_id,
+                    fact,
+                    failed,
+                )
             return None
         worked.pending.pop(fact, None)
         return done
