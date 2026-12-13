@@ -8,11 +8,15 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Added
 
-- The connectivity `Trader` states `execution_id_source` on every fill and bust, and keeps a placement's first source, logging once where a later fill's would differ; `helpers.packages.report_fill` states the venue's unless given `execution_id_source`. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- The connectivity `Trader` states `execution_id_source` on every fill and bust, and keeps a placement's first source, logging once where a later fill's would differ; `helpers.packages.report_fill` states the first source the book holds for the placement, else the venue's unless given `execution_id_source`. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- A `CallFailed` raised for an act carries the key it was sent under (`idempotency_key`), so a caller asking again sends the same act. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 
 ### Changed
 
-- An act sent with no idempotency key is given one, 128 random bits, carried by every re-send of that act; an act whose outcome is not known is sent again under it while it has time left. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- An act sent with no idempotency key is given one, 128 random bits, carried by every re-send of that act; an act whose outcome is not known, or whose reply is lost at the transport, is sent again under it while it has time left. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- The connectivity `Trader` reads a placement's fills whole from the book, every page, when it resumes or adopts one and just before each fill or bust it derives; a fill whose reply was lost is read from the book and sent again as the same request; after a restart a bust takes back the fill the book holds. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- `filled_in_book` counts a correction or a finality move as the book does; `moment` keeps a stated time's nanoseconds. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
+- The suites' connectivity `Rig` pages ListOrders as the book does, each order carrying its executions. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 - **Breaking:** the connectivity `Trader` derives a fill's venue execution ID from the fill alone (`d1:` and a SHA-256), no longer from its order and cumulative filled quantity; a fill booked under its earlier ID is not reported again. ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 - **Breaking:** the `Trader` keys a bust `fill:0:<fill>:busted` (was `bust:<fill>`). ([#82](https://github.com/open-meridian/meridian-python/pull/82))
 

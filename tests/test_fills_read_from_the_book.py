@@ -289,7 +289,9 @@ def test_an_adopted_placement_states_the_first_source_the_book_holds(caplog) -> 
     run(rig.poll())
     sent = recorder.on("ReportExecution")
     assert [s.execution_id_source for s in sent] == [ops.EXECUTION_ID_SOURCE_VENUE] * 2
-    notices = [r for r in caplog.records if PLC in r.getMessage() and "first fill" in r.getMessage()]
+    notices = [
+        r for r in caplog.records if PLC in r.getMessage() and "first fill" in r.getMessage()
+    ]
     assert len(notices) == 1
 
 
@@ -299,8 +301,12 @@ def test_a_packages_fill_states_the_first_source_the_book_holds() -> None:
         executions = []
         if held is not None:
             executions.append(
-                ops.Execution(execution_id="E-0", placement_id="PLC-1",
-                              venue_execution_id="EX:76:1", execution_id_source=held)  # fmt: skip
+                ops.Execution(
+                    execution_id="E-0",
+                    placement_id="PLC-1",
+                    venue_execution_id="EX:76:1",
+                    execution_id_source=held,
+                )  # fmt: skip
             )
         recorder.answer("ListOrders", lambda _: ops.ListOrdersResult(executions=executions))
         await packages.report_fill(
@@ -320,9 +326,9 @@ def test_a_packages_fill_states_the_first_source_the_book_holds() -> None:
     derived_ = ops.EXECUTION_ID_SOURCE_DERIVED
     venue = ops.EXECUTION_ID_SOURCE_VENUE
     assert asyncio.run(fill(derived_)) == [derived_]
-    assert asyncio.run(fill(ops.EXECUTION_ID_SOURCE_UNSPECIFIED, execution_id_source="derived")) == [
-        venue
-    ], "unstated in the book is the venue's"
+    assert asyncio.run(
+        fill(ops.EXECUTION_ID_SOURCE_UNSPECIFIED, execution_id_source="derived")
+    ) == [venue], "unstated in the book is the venue's"
     assert asyncio.run(fill(None, execution_id_source="derived")) == [derived_]
 
 
