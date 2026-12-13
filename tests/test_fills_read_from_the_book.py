@@ -23,6 +23,9 @@ the request for one fill is the same however often it is sent.
   restart too: its later fills are not derived again.
 - A fill the book refused is dropped, never sent again as it was: the next
   is derived from the book.
+- A fill sent and not answered is sent again as it was before another is
+  derived, on a placement or none: a read behind the book's writer does not
+  have it derived again.
 """
 
 from __future__ import annotations
@@ -428,3 +431,39 @@ def test_a_fill_the_book_refused_is_not_sent_again_as_it_was() -> None:
         ops.EXECUTION_ID_SOURCE_DERIVED,
         ops.EXECUTION_ID_SOURCE_VENUE,
     ], "derived again from the book, never the refused request"
+
+
+# ── A kept request sent again before another is derived ───────────────────
+
+
+def test_a_lost_reply_a_read_behind_then_an_order_change_books_the_fill_once() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.hide = True
+    lost_on_first_fill(rig)
+    rig.fake.held["1"] = replace(
+        rig.fake.held["1"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
+    sent = rig.recorder.on("ReportExecution")
+    assert len(sent) == 2 and sent[0] == sent[1], "the kept request, sent again as it was"
+
+
+def test_a_lost_reply_on_no_placement_a_read_behind_then_a_change_books_it_once() -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    venue.held["90"] = VenueOrder("90", "", "partially_filled", symbol="AAPL", side="buy",
+                                  quantity=Decimal(5), filled=Decimal(2), average=Decimal(230),
+                                  updated_at=testing.NOW)  # fmt: skip
+    run(rig.poll())
+    venue.fill("90", "4", "230")
+    rig.hide = True
+    rig.lose = 1
+    with pytest.raises(CallFailed):
+        run(rig.poll())
+    venue.held["90"] = replace(
+        venue.held["90"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
