@@ -263,6 +263,69 @@ def test_a_streamed_fill_and_the_same_fill_polled_derive_one_id() -> None:
     assert second(streamed=True) == second(streamed=False)
 
 
+# ── The first source the book holds ───────────────────────────────────────
+
+
+def test_an_adopted_placement_states_the_first_source_the_book_holds(caplog) -> None:
+    recorder = Recorder("broker")
+    rig = Rig(recorder)
+    rig.watched.orders["1"] = Originated(
+        venue_order_id="1",
+        code=rig.code,
+        instrument_id=testing.INSTRUMENT,
+        currency="USD",
+        side=ops.SIDE_BUY,
+        filled=Decimal(2),
+        average=Decimal(230),
+        fills=[("F-1", Decimal(2), "2026-09-29")],
+        executions={"F-1": "EXE-U1"},
+    )
+    working(rig, "2", held_fill("EXE-U1", "2", "F-1"))
+    caplog.set_level(logging.WARNING, logger="meridian.roles.connectivity")
+    run(rig.trader.start())
+    rig.fake.fill("1", "5", "230")
+    run(rig.poll())
+    rig.fake.fill("1", "7", "230")
+    run(rig.poll())
+    sent = recorder.on("ReportExecution")
+    assert [s.execution_id_source for s in sent] == [ops.EXECUTION_ID_SOURCE_VENUE] * 2
+    notices = [r for r in caplog.records if PLC in r.getMessage() and "first fill" in r.getMessage()]
+    assert len(notices) == 1
+
+
+def test_a_packages_fill_states_the_first_source_the_book_holds() -> None:
+    async def fill(held: int | None, **more: object) -> list[int]:
+        recorder = Recorder("broker-1")
+        executions = []
+        if held is not None:
+            executions.append(
+                ops.Execution(execution_id="E-0", placement_id="PLC-1",
+                              venue_execution_id="EX:76:1", execution_id_source=held)  # fmt: skip
+            )
+        recorder.answer("ListOrders", lambda _: ops.ListOrdersResult(executions=executions))
+        await packages.report_fill(
+            recorder,
+            placement_id="PLC-1",
+            venue_account_code="A-1",
+            venue_execution_id="EX:77:1",
+            quantity=1,
+            net_price=Money(Decimal("1.85"), "USD"),
+            leg_fills=[],
+            trade_time_ns=1,
+            trade_date="2026-10-23",
+            **more,
+        )
+        return [s.execution_id_source for s in recorder.on("ReportExecution")]
+
+    derived_ = ops.EXECUTION_ID_SOURCE_DERIVED
+    venue = ops.EXECUTION_ID_SOURCE_VENUE
+    assert asyncio.run(fill(derived_)) == [derived_]
+    assert asyncio.run(fill(ops.EXECUTION_ID_SOURCE_UNSPECIFIED, execution_id_source="derived")) == [
+        venue
+    ], "unstated in the book is the venue's"
+    assert asyncio.run(fill(None, execution_id_source="derived")) == [derived_]
+
+
 # ── The venue's nanoseconds kept ──────────────────────────────────────────
 
 
