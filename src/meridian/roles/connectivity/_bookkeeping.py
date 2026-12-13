@@ -32,10 +32,11 @@ mapping does not know is outcome unknown, `venue status not mapped`, the
 status as reported (`report_status_not_mapped`).
 
 **Fills** (W11.11): a fill read from an order's filled quantity growing is
-the same fill however often it is read -- its ID derived from the venue's
-order and the quantity it brought the order to (`execution_id`), a bust's
-from the fill's (`bust_id`) -- and what the book already holds filled on a
-placement is the sum of its fills, each bust taken off (`filled_in_book`).
+reported once, beyond what the book already holds filled on its placement,
+the sum of its fills, each bust taken off (`filled_in_book`); its ID is
+derived from the fill alone (`fill_id`), a bust's from the fill's
+(`bust_id`). `execution_id`, the venue's order and the quantity a fill
+brought it to, is the earlier form.
 A fill's price from two averages is `fill_price`.
 
 Which orders a venue offers, how it is asked, and its words for a status
@@ -56,6 +57,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import quote, unquote
 
+from ..._execution_id import derived
 from ...operations import as_decimal
 from ...plugin.v1 import operations_pb2 as ops
 
@@ -410,8 +412,28 @@ async def report_status_not_mapped(
 
 def execution_id(order_id: str, filled: Decimal) -> str:
     """A fill's derived ID: the venue's order and the filled quantity it
-    brought the order to, the same however often, and however, it is read."""
+    brought the order to, the same however often, and however, it is read.
+    The `Trader` derives its fills' IDs with `fill_id` instead."""
     return f"{order_id}:{filled.normalize():f}"
+
+
+def fill_id(
+    venue_order_id: str, held: int, updated_ns: int, price: Decimal, quantity: Decimal
+) -> str | None:
+    """A fill's ID, derived where the venue states only the order's
+    cumulative quantity (the one derivation, `d1:`): the venue's order; the
+    fill's place, one more than the `held` executions on its placement (on
+    none, on its venue order); the order's update time as the venue states
+    it, 0 for none; the price the venue states (the last fill's, else the
+    order's average, never one computed from it); and the fill's own
+    quantity, never a cumulative one. None where it derives nothing."""
+    return derived(
+        venue_order_id,
+        index=held + 1,
+        trade_time_ns=updated_ns,
+        price=str(price),
+        quantity=str(quantity),
+    )
 
 
 def bust_id(fill: str) -> str:
@@ -450,7 +472,15 @@ def filled_in_book(
             continue
         if execution.supersedes:
             continue
-        if besides and execution.venue_execution_id.startswith(f"{besides}:"):
+        if besides and (
+            execution.venue_order_id == besides
+            or (
+                # A fill booked before the venue order was stated on it
+                # carries it in its cumulative ID's prefix.
+                not execution.venue_order_id
+                and execution.venue_execution_id.startswith(f"{besides}:")
+            )
+        ):
             continue
         total += as_decimal(execution.quantity)
     return total

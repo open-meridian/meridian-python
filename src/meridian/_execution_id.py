@@ -13,9 +13,10 @@ nanoseconds since the epoch, base 10, `0` where the venue states none; the
 fill's price and its own quantity, each a canonical decimal. Never a
 cumulative quantity.
 
-Not yet what the connectivity trader derives its fills' IDs with: moving it
-here changes the IDs of fills already in the book, a cut-over the posting
-rules place with the book first (section 24.1 item 3), not this module.
+The connectivity Trader derives its fills' IDs with it, where a venue
+states only an order's cumulative quantity (`fill_id`). A fill booked under
+its earlier, cumulative ID is not derived again: the Trader derives only
+what the venue states filled beyond what the book holds.
 """
 
 from __future__ import annotations

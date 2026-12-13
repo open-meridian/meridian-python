@@ -146,7 +146,7 @@ from ._bookkeeping import (
     VenueUnanswered,
     _said_unknown,
     bust_id,
-    execution_id,
+    fill_id,
     fill_price,
     filled_in_book,
     place_once,
@@ -203,6 +203,16 @@ ENDING = {CANCELLED: "cancelled", REJECTED: "rejected", EXPIRED: "expired", FILL
 
 def _ns(moment: datetime) -> int:
     return int(moment.timestamp()) * 1_000_000_000 + moment.microsecond * 1000
+
+
+def _ns_or_0(moment: datetime | None) -> int:
+    """A time the venue states, in nanoseconds; 0 where it states none."""
+    return 0 if moment is None else _ns(moment)
+
+
+def _recorded(done: Any) -> str:
+    """The book's ID of the execution a report recorded; "" for none."""
+    return str(done.execution.execution_id) if done.HasField("execution") else ""
 
 
 def moment(value: Any) -> datetime | None:
@@ -1858,13 +1868,26 @@ class Trader(Role):
         grown = record.filled - held.filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         if record.last_fill is not None and record.last_fill[0] == grown:
-            price = record.last_fill[1]
+            price = said = record.last_fill[1]
         elif record.average is not None:
             price, _ = fill_price(
                 held.filled, held.average, record.filled, record.average, self.price_places
             )
+            said = record.average
             kind = ops.EXECUTION_KIND_INFERRED
         else:
+            return
+        derived = fill_id(
+            held.venue_order_id, len(held.executions), _ns_or_0(record.updated_at), said, grown
+        )
+        if derived is None:
+            log.warning(
+                "%s: a fill of %s derives no ID (%s at %s): not reported",
+                held.venue_order_id,
+                grown,
+                said,
+                record.updated_at,
+            )
             return
         traded = self._trade_date(at, record.market_zone)
         settles = await self.compute_date(
@@ -1877,7 +1900,6 @@ class Trader(Role):
         stated = "" if computed else await self._stated(venue, code, record, traded)
         if not computed and not stated:
             return
-        derived = execution_id(held.venue_order_id, record.filled)
         done = await self.report_execution(
             venue_account_code=code,
             instrument_id=held.instrument_id,
@@ -1898,8 +1920,7 @@ class Trader(Role):
             raw_record=self._raw(key),
             idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
-        if done.HasField("execution") and done.execution.execution_id:
-            held.executions[derived] = done.execution.execution_id
+        held.executions[derived] = _recorded(done)
         held.fills.append((derived, record.filled, traded.isoformat()))
         held.filled = record.filled
         held.average = record.average
@@ -1961,7 +1982,7 @@ class Trader(Role):
                 break
             busted = held.executions.get(fill, "")
             if busted:
-                await self.report_execution(
+                done = await self.report_execution(
                     venue_account_code=held.code,
                     instrument_id=held.instrument_id,
                     side=cast(Any, held.side),
@@ -1976,8 +1997,9 @@ class Trader(Role):
                     trade_date=traded,
                     supersedes=busted,
                     raw_record=self._raw(key),
-                    idempotency_key=f"bust:{fill}",
+                    idempotency_key=fact_key(None, bust_id(fill)),
                 )
+                held.executions[bust_id(fill)] = _recorded(done)
             held.fills.remove((fill, cumulative, traded))
         held.filled = max([c for _, c, _ in held.fills], default=filled)
         self.watched.save()
@@ -2167,8 +2189,9 @@ class Trader(Role):
         at = record.filled_at or record.updated_at
         if fill is not None and fill.quantity == grown:
             price, at = fill.price, fill.at or at
+            said = price
         elif record.last_fill is not None and record.last_fill[0] == grown:
-            price = record.last_fill[1]
+            price = said = record.last_fill[1]
         elif record.average is not None:
             price, rounded = fill_price(
                 worked.filled - worked.carried,
@@ -2177,6 +2200,7 @@ class Trader(Role):
                 record.average,
                 self.price_places,
             )
+            said = record.average
             kind = ops.EXECUTION_KIND_INFERRED
             if rounded:
                 log.info(
@@ -2211,7 +2235,22 @@ class Trader(Role):
         worked.waiting = False
         if self.latency is not None and kind == ops.EXECUTION_KIND_VENUE_REPORTED:
             self.latency.fill_delay(self.session, self._clock_ns() - _ns(at))
-        derived = execution_id(worked.venue_order_id, own)
+        derived = fill_id(
+            worked.venue_order_id,
+            len(worked.executions),
+            _ns_or_0(record.updated_at),
+            said,
+            grown,
+        )
+        if derived is None:
+            log.warning(
+                "%s: a fill of %s derives no ID (%s at %s): not reported",
+                worked.placement_id,
+                grown,
+                said,
+                record.updated_at,
+            )
+            return
         done = await self.report_execution(
             placement_id=worked.placement_id,
             venue_account_code=worked.code,
@@ -2230,8 +2269,7 @@ class Trader(Role):
             raw_record=self._raw(key),
             idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
         )
-        if done.HasField("execution") and done.execution.execution_id:
-            worked.executions[derived] = done.execution.execution_id
+        worked.executions[derived] = _recorded(done)
         worked.fills.append((derived, filled, traded.isoformat()))
         worked.filled = filled
         worked.average = record.average
@@ -2247,7 +2285,7 @@ class Trader(Role):
                     "%s: no execution in the book for %s to bust", worked.placement_id, fill
                 )
                 continue
-            await self.report_execution(
+            done = await self.report_execution(
                 placement_id=worked.placement_id,
                 venue_account_code=worked.code,
                 venue_order_id=worked.venue_order_id,
@@ -2259,8 +2297,9 @@ class Trader(Role):
                 trade_date=traded,
                 supersedes=busted,
                 raw_record=self._raw(key),
-                idempotency_key=f"bust:{fill}",
+                idempotency_key=fact_key(None, bust_id(fill)),
             )
+            worked.executions[bust_id(fill)] = _recorded(done)
             worked.fills.remove((fill, cumulative, traded))
         worked.filled = max([c for _, c, _ in worked.fills], default=Decimal(0))
         worked.carried = min(worked.carried, worked.filled)

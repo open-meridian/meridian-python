@@ -20,6 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import meridian
+from meridian._execution_id import derived
 from meridian.errors import MeridianError
 from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
@@ -176,8 +177,16 @@ def test_fills_as_stated_and_as_inferred_go_into_the_book_once() -> None:
     run(rig.poll(2))
     fills = recorder.on("ReportExecution")
     assert [as_decimal(f.quantity) for f in fills] == [Decimal(4), Decimal(6)]
-    assert [f.venue_execution_id for f in fills] == ["1:4", "1:10"]
-    assert [f.idempotency_key for f in fills] == ["fill:4:1:4", "fill:4:1:10"], "final, level 4"
+    # Each derived from the fill alone: its order, place, the order's time,
+    # the price stated (the average, for the inferred) and its own quantity.
+    ns = int(testing.NOW.timestamp()) * 1_000_000_000
+    assert [f.venue_execution_id for f in fills] == [
+        derived("1", index=1, trade_time_ns=ns, price="230", quantity="4"),
+        derived("1", index=2, trade_time_ns=ns, price="231.2", quantity="6"),
+    ]
+    assert [f.idempotency_key for f in fills] == [
+        f"fill:4:{f.venue_execution_id}" for f in fills
+    ], "final, level 4"
     assert [f.kind for f in fills] == [ops.EXECUTION_KIND_VENUE_REPORTED,
                                        ops.EXECUTION_KIND_INFERRED]  # fmt: skip
     assert as_decimal(fills[1].price.amount) == Decimal(232)
@@ -477,7 +486,11 @@ def test_what_an_order_had_filled_at_the_first_read_is_history() -> None:
     run(rig.poll())
     (fill,) = recorder.on("ReportExecution")
     assert as_decimal(fill.quantity) == Decimal(3) and fill.placement_id == ""
-    assert fill.venue_execution_id == "90:5" and fill.idempotency_key == "fill:4:90:5"
+    ns = int(testing.NOW.timestamp()) * 1_000_000_000
+    assert fill.venue_execution_id == derived(
+        "90", index=1, trade_time_ns=ns, price="230", quantity="3"
+    )
+    assert fill.idempotency_key == f"fill:4:{fill.venue_execution_id}"
 
 
 # ── A record named by its ticker alone ──────────────────────────────────
