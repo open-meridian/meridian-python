@@ -29,6 +29,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import warnings
 from collections.abc import (
     AsyncGenerator,
@@ -155,6 +156,20 @@ _load_log = logging.getLogger("meridian.client")
 _FOR_LOAD = frozenset(
     {sidecar_pb2.REFUSAL_REASON_OVERLOADED, sidecar_pb2.REFUSAL_REASON_RATE_LIMITED}
 )
+
+#: How long before an act whose outcome the far end could not know
+#: (REFUSAL_REASON_OUTCOME_NOT_KNOWN: it may be recorded) is sent again,
+#: under the same key, doubling each time up to the most, while the act has
+#: time left; past it the refusal is raised.
+NOT_KNOWN_WAIT_SECONDS = 0.5
+NOT_KNOWN_WAIT_MOST_SECONDS = 8.0
+
+
+def act_key() -> str:
+    """A key for one act: 128 random bits, in hexadecimal. Minted once for
+    an act sent with none and held across every re-send of it, so a re-send
+    after a lost reply is the same act and a new act is a new one."""
+    return secrets.token_hex(16)
 
 
 def load_wait(
@@ -2027,12 +2042,19 @@ class Plugin:
         self._check_open()
         operation = type(params).__name__.removesuffix("Params")
         checked(params)
+        # An act sent with no key is given one, once: every re-send below
+        # carries it, so the book records the act once however often it is
+        # asked; the next act mints its own.
+        keyed = "idempotency_key" in type(params).DESCRIPTOR.fields_by_name
+        if keyed and not params.idempotency_key:
+            params.idempotency_key = act_key()
         given = READ_DEADLINE.get()
         loop = asyncio.get_running_loop()
         # The act's or read's own deadline, where it has one, held across
         # every time it is asked (SDK 0.36.0); with none, a refusal for
         # load is waited out at most LOAD_WAIT_MOST_SECONDS in all.
         ends = loop.time() + (given if given is not None else LOAD_WAIT_MOST_SECONDS)
+        not_known = NOT_KNOWN_WAIT_SECONDS
         while True:
             try:
                 if given is None:
@@ -2041,13 +2063,29 @@ class Plugin:
                 answered: _Answer = await cast(Any, method)(params, timeout=left)
                 return answered
             except grpc.aio.AioRpcError as failed:
-                wait = load_wait(_refusal(failed), failed.code(), ends - loop.time())
+                said = _refusal(failed)
+                if (
+                    keyed
+                    and said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
+                    and not_known < ends - loop.time()
+                ):
+                    # It may be recorded: sent again under the same key,
+                    # answered "already recorded" if it was.
+                    _load_log.info(
+                        "%s: its outcome is not known; sent again in %.1f s",
+                        operation,
+                        not_known,
+                    )
+                    await asyncio.sleep(not_known)
+                    not_known = min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
+                    continue
+                wait = load_wait(said, failed.code(), ends - loop.time())
                 if wait is None:
                     _translated(operation, failed)
                 _load_log.info(
                     "%s refused for load (%s); asked again in %.1f s",
                     operation,
-                    sidecar_pb2.RefusalReason.Name(_refusal(failed).reason),
+                    sidecar_pb2.RefusalReason.Name(said.reason),
                     wait,
                 )
                 await asyncio.sleep(wait)
