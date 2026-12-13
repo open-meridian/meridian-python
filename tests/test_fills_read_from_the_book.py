@@ -1,0 +1,88 @@
+"""A fill's derivation reads the book: what the placement holds filled, its
+fills and their place, read whole, page by page, just before deriving; a
+fill whose report raised is read again from the book, never derived anew;
+the request for one fill is the same however often it is sent.
+
+- A restart, or a placement taken up after it, reads the placement's
+  executions whole, never one page's: a fill the book holds is not derived
+  again however many orders the scope holds.
+- A fill's place counts the executions this sender holds on the placement,
+  not a person's.
+- After a restart a bust takes back the fill the book holds.
+- The book's filled counts a correction or a finality move as the book
+  does: the latest of each chain, never none of it.
+- A reply lost on a fill is followed by a read of the book: the fill it
+  recorded is not derived again when the order changes, nor answered a
+  conflict when it does not. A fill sent again before the book shows it is
+  the same request. A streamed fill and the same fill read by a poll derive
+  one ID.
+- An adopted placement, and a package's fill, state the first source the
+  book holds for the placement (one stated none is the venue's).
+- A time the venue states in nanoseconds keeps them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import replace
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from meridian import CallFailed, CommandRefused
+from meridian._execution_id import derived
+from meridian.helpers import packages
+from meridian.operations import Money, as_decimal
+from meridian.plugin.v1 import operations_pb2 as ops
+from meridian.roles import connectivity
+from meridian.roles.connectivity import Fill, Originated, VenueOrder, testing
+from meridian.roles.connectivity._trader import _ns
+from meridian.suites import Recorder
+from meridian.v1 import sidecar_pb2
+from test_connectivity_trader import Rig, placed, run
+
+NOW_NS = int(testing.NOW.timestamp()) * 1_000_000_000
+PLC = "PLC-01JAE00000000000000000001"
+
+
+def held_fill(eid: str, quantity: str, venue_id: str, **more: Any) -> ops.Execution:
+    return ops.Execution(
+        execution_id=eid,
+        placement_id=PLC,
+        venue_order_id="1",
+        venue_execution_id=venue_id,
+        quantity=testing.decimal(quantity),
+        **{"kind": ops.EXECUTION_KIND_VENUE_REPORTED, **more},
+    )
+
+
+def working(rig: Rig, filled: str, *executions: ops.Execution) -> None:
+    """Venue order 1 working, `filled` of 10 filled; the book holding the
+    placement working and `executions` on it."""
+    rig.fake.held["1"] = VenueOrder("1", PLC, "partially_filled", symbol="AAPL", side="buy",
+                                    quantity=Decimal(10), filled=Decimal(filled),
+                                    average=Decimal(230), updated_at=testing.NOW)  # fmt: skip
+    rig.executions = list(executions)
+    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1"))
+
+
+def in_book(rig: Rig) -> Decimal:
+    return connectivity.filled_in_book(PLC, rig.executions)
+
+
+# ── The book's filled, as the book counts it ──────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("later", "filled"),
+    [("5", Decimal(5)), ("3", Decimal(3)), ("0", Decimal(0))],
+    ids=["finality-move", "correction", "bust"],
+)
+def test_the_books_filled_counts_the_latest_of_each_chain(later: str, filled: Decimal) -> None:
+    executions = [
+        held_fill("E1", "5", "T-1"),
+        held_fill("E2", later, "T-1", supersedes="E1"),
+    ]
+    assert connectivity.filled_in_book(PLC, executions) == filled

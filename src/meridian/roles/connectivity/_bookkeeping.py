@@ -473,15 +473,15 @@ def fill_price(
 def filled_in_book(
     placement_id: str, executions: Sequence[ops.Execution], besides: str = ""
 ) -> Decimal:
-    """What the book holds filled on a placement, each bust taken off; with
-    `besides`, only the fills of venue orders other than it (the fills a
-    replaced order carried)."""
-    busted = {e.supersedes for e in executions if e.supersedes}
+    """What the book holds filled on a placement, as the book counts it:
+    the latest of each chain of executions, never one superseded -- a bust
+    taking its fill to none, a correction to its own quantity, a finality
+    move keeping it; with `besides`, only the fills of venue orders other
+    than it (the fills a replaced order carried)."""
+    superseded = {e.supersedes for e in executions if e.supersedes}
     total = Decimal(0)
     for execution in executions:
-        if execution.placement_id != placement_id or execution.execution_id in busted:
-            continue
-        if execution.supersedes:
+        if execution.placement_id != placement_id or execution.execution_id in superseded:
             continue
         if besides and (
             execution.venue_order_id == besides
