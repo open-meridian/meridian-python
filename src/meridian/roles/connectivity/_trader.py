@@ -957,12 +957,20 @@ class Trader(Role):
         """A worked placement's fills as the book holds them, from one whole
         read: what it holds filled from this sender (with what the venue
         states the book never held), what replaced orders carried, each
-        execution by its venue ID, how many there are and its first
-        source."""
+        execution by its venue ID, how many there are, each fill standing
+        (a later bust takes them back) and its first source."""
         pid = worked.placement_id
         mine = venues_executions(pid, executions)
         worked.held = len(mine)
         worked.executions = {e.venue_execution_id: e.execution_id for e in mine}
+        superseded = {e.supersedes for e in mine if e.supersedes}
+        worked.fills, cumulative = [], worked.base
+        for execution in mine:
+            quantity = as_decimal(execution.quantity)
+            if execution.execution_id in superseded or quantity <= 0:
+                continue
+            cumulative += quantity
+            worked.fills.append((execution.venue_execution_id, cumulative, execution.trade_date))
         worked.filled = worked.base + filled_in_book(pid, mine)
         if worked.venue_order_id:
             worked.carried = filled_in_book(pid, mine, besides=worked.venue_order_id)

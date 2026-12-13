@@ -112,6 +112,21 @@ def test_a_fills_place_counts_this_senders_executions_alone() -> None:
     )
 
 
+# ── After a restart a bust takes back the fill the book holds ─────────────
+
+
+def test_after_a_restart_a_bust_takes_back_the_fill_the_book_holds() -> None:
+    recorder = Recorder("broker")
+    rig = Rig(recorder)
+    working(rig, "5", held_fill("EXE-FIRST", "5", "T-1", trade_date="2026-09-29"))
+    run(rig.trader.start())
+    rig.fake.held["1"] = replace(rig.fake.held["1"], filled=Decimal(3), last_fill=None)
+    run(rig.poll())
+    busts = [s for s in recorder.on("ReportExecution") if s.supersedes]
+    assert [b.supersedes for b in busts] == ["EXE-FIRST"]
+    assert in_book(rig) == Decimal(3)
+
+
 # ── The book's filled, as the book counts it ──────────────────────────────
 
 
