@@ -41,7 +41,7 @@ from meridian.roles.connectivity import Fill, Originated, VenueOrder, testing
 from meridian.roles.connectivity._trader import _ns
 from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2
-from test_connectivity_trader import Rig, placed, run
+from test_connectivity_trader import FakeVenue, Rig, placed, run
 
 NOW_NS = int(testing.NOW.timestamp()) * 1_000_000_000
 PLC = "PLC-01JAE00000000000000000001"
@@ -141,6 +141,126 @@ def test_the_books_filled_counts_the_latest_of_each_chain(later: str, filled: De
         held_fill("E2", later, "T-1", supersedes="E1"),
     ]
     assert connectivity.filled_in_book(PLC, executions) == filled
+
+
+# ── A lost reply on a fill, read from the book ────────────────────────────
+
+
+class Keyed(Rig):
+    """A rig whose book checks each fact's key as core does: the same key
+    with the same request is the fill it holds, with another a conflict;
+    and whose replies can be lost, after recording or before the book
+    shows what it recorded."""
+
+    def __init__(self, recorder: Recorder, **kw: Any) -> None:
+        super().__init__(recorder, **kw)
+        self.keys: dict[str, tuple[bytes, ops.ReportExecutionResult]] = {}
+        self.lose = 0
+        self.unseen: list[ops.Execution] = []
+        self.hide = False
+        recorder.answer("ReportExecution", self._keyed)
+
+    def _keyed(self, params: Any) -> ops.ReportExecutionResult:
+        asked = params.SerializeToString(deterministic=True)
+        if params.idempotency_key in self.keys:
+            before, answered = self.keys[params.idempotency_key]
+            if before != asked:
+                raise CommandRefused(
+                    "ReportExecution",
+                    "held with another request",
+                    sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT,
+                )
+            return answered
+        answered = self._executed(params)
+        if self.hide:
+            self.unseen.append(self.executions.pop())
+        self.keys[params.idempotency_key] = (asked, answered)
+        if self.lose:
+            self.lose -= 1
+            raise CallFailed("ReportExecution", "no handler", "the reply was lost")
+        return answered
+
+    def recorded(self) -> list[ops.Execution]:
+        return [*self.executions, *self.unseen]
+
+
+def lost_on_first_fill(rig: Keyed) -> None:
+    rig.fake.fill("1", "5", "230")
+    rig.lose = 1
+    with pytest.raises(CallFailed):
+        run(rig.poll())
+
+
+def test_a_lost_reply_then_an_order_change_books_the_fill_once() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    lost_on_first_fill(rig)
+    rig.fake.held["1"] = replace(
+        rig.fake.held["1"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    run(rig.poll())
+    assert len(rig.recorded()) == 1 and in_book(rig) == Decimal(5)
+
+
+def test_a_lost_reply_then_a_poll_with_nothing_changed_is_no_conflict() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    lost_on_first_fill(rig)
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
+
+
+def test_a_fill_sent_again_before_the_book_shows_it_is_the_same_request() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.hide = True
+    lost_on_first_fill(rig)
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
+    sent = rig.recorder.on("ReportExecution")
+    assert len(sent) == 2 and sent[0] == sent[1]
+
+
+def test_a_lost_reply_on_a_fill_on_no_placement_is_read_for_in_the_book() -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    venue.held["90"] = VenueOrder("90", "", "partially_filled", symbol="AAPL", side="buy",
+                                  quantity=Decimal(5), filled=Decimal(2), average=Decimal(230),
+                                  updated_at=testing.NOW)  # fmt: skip
+    run(rig.poll())
+    venue.fill("90", "4", "230")
+    rig.lose = 1
+    with pytest.raises(CallFailed):
+        run(rig.poll())
+    venue.held["90"] = replace(
+        venue.held["90"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    run(rig.poll())
+    assert len(rig.recorded()) == 1
+
+
+def placed_rig(rig: Rig) -> None:
+    held = rig.placement()
+    rig.holds(held)
+    run(rig.hear(held))
+
+
+def test_a_streamed_fill_and_the_same_fill_polled_derive_one_id() -> None:
+    def second(streamed: bool) -> str:
+        recorder = Recorder("broker")
+        rig = placed(recorder)
+        rig.fake.fill("1", "4", "230")
+        run(rig.poll())
+        rig.fake.fill("1", "10", "231.2", last=False)
+        if streamed:
+            record = rig.fake.held["1"]
+            fill = Fill(Decimal(6), Decimal(232), testing.NOW)
+            run(rig.trader.on_update("fill", record, fill, "trading/stream-1.json"))
+        else:
+            run(rig.poll())
+        return str(recorder.on("ReportExecution")[1].venue_execution_id)
+
+    assert second(streamed=True) == second(streamed=False)
 
 
 # ── The venue's nanoseconds kept ──────────────────────────────────────────

@@ -125,7 +125,7 @@ from ..._durable import write_whole
 from ..._execution_id import fact_key
 from ..._numbers import number
 from ...client import AccountScope
-from ...errors import MeridianError
+from ...errors import CommandRefused, MeridianError
 from ...operations import (
     DateBasis,
     DateRuleRef,
@@ -138,6 +138,7 @@ from ...operations import (
     as_decimal,
 )
 from ...plugin.v1 import operations_pb2 as ops
+from ...v1 import sidecar_pb2
 from .._generated.connectivity import Role
 from .._tickers import TickerVenues, _hooks, _noting, _symbol, _symbol_filled, _symbol_noted
 from ._bookkeeping import (
@@ -527,6 +528,9 @@ class Worked:
     held: int = 0
     base: Decimal = Decimal(0)
     base_order: str = ""
+    #: Each fill or bust sent and not answered, by its ID: sent again as the
+    #: same request, so the book's key check finds the one it may hold.
+    pending: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -553,6 +557,10 @@ class Originated:
     # accept's placement; and how many polls they have been looked for.
     charges: dict[str, Json] = field(default_factory=dict)
     charge_polls: int = 0
+    #: A fill sent and not answered -- its ID, the filled quantity it brings
+    #: the order to and its trade date -- kept before it is sent: the book
+    #: is read for it before another is derived.
+    sent: tuple[str, Decimal, str] | None = None
 
     def held(self) -> Json:
         return {
@@ -569,6 +577,9 @@ class Originated:
             "executions": self.executions,
             "adopted": self.adopted,
             "charges": self.charges,
+            "sent": None
+            if self.sent is None
+            else [self.sent[0], str(self.sent[1]), self.sent[2]],
         }
 
     @staticmethod
@@ -590,7 +601,24 @@ class Originated:
             executions={str(k): str(v) for k, v in (held.get("executions") or {}).items()},
             adopted=str(held.get("adopted") or ""),
             charges={str(k): dict(v) for k, v in (held.get("charges") or {}).items()},
+            sent=_sent_of(held.get("sent")),
         )
+
+
+def _sent_of(held: Any) -> tuple[str, Decimal, str] | None:
+    if not isinstance(held, list) or len(held) != 3:
+        return None
+    return str(held[0]), number(held[1]) or Decimal(0), str(held[2])
+
+
+def _conflict(failed: MeridianError) -> bool:
+    """Whether the book holds the fact's key under another request: the
+    fact it may have recorded from a reply lost, read from the book before
+    the next is derived, never raised."""
+    return (
+        isinstance(failed, CommandRefused)
+        and failed.reason == sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT
+    )
 
 
 class Watched:
@@ -747,6 +775,9 @@ class Trader(Role):
         #: The venue orders filled before the plugin watched their account,
         #: said once in the log.
         self.history: set[str] = set()
+        #: Each fact on no placement sent and not answered, by its ID: sent
+        #: again as the same request.
+        self._unplaced_asked: dict[str, dict[str, Any]] = {}
         self.watermark: ops.Watermark | None = None
         self.published: dict[str, tuple[Catalogue, str, tuple[int, ...]]] = {}
         #: The accounts the key reached when last asked, by their codes.
@@ -918,8 +949,13 @@ class Trader(Role):
         # the placement is the order's history, never reported: counted on
         # from, as the book is read before each fill.
         book = await self._book_holds(worked)
-        moved = filled_in_book(worked.placement_id, venues_executions(worked.placement_id, book))
-        worked.base, worked.base_order = max(held.filled - moved, Decimal(0)), held.venue_order_id
+        moved = filled_in_book(
+            worked.placement_id, venues_executions(worked.placement_id, book)
+        )
+        worked.base, worked.base_order = (
+            max(held.filled - moved, Decimal(0)),
+            held.venue_order_id,
+        )
         self._read_back(worked, book)
         self.decided.add(placement.placement_id)
         self.venue_orders.add(held.venue_order_id)
@@ -970,7 +1006,9 @@ class Trader(Role):
             if execution.execution_id in superseded or quantity <= 0:
                 continue
             cumulative += quantity
-            worked.fills.append((execution.venue_execution_id, cumulative, execution.trade_date))
+            worked.fills.append(
+                (execution.venue_execution_id, cumulative, execution.trade_date)
+            )
         worked.filled = worked.base + filled_in_book(pid, mine)
         if worked.venue_order_id:
             worked.carried = filled_in_book(pid, mine, besides=worked.venue_order_id)
@@ -1942,6 +1980,8 @@ class Trader(Role):
             self.watched.save()
         if held.adopted:
             return
+        if held.sent is not None:
+            await self._sent_in_book(held)
         if record.filled < held.filled:
             await self._originated_busts(held, record.filled, key)
             return
@@ -1994,27 +2034,48 @@ class Trader(Role):
         stated = "" if computed else await self._stated(venue, code, record, traded)
         if not computed and not stated:
             return
-        done = await self.report_execution(
-            venue_account_code=code,
-            instrument_id=held.instrument_id,
-            side=cast(Any, held.side),
-            venue_order_id=held.venue_order_id,
-            venue_client_order_id=held.client_order_id,
-            venue_execution_id=derived,
-            kind=kind,
-            source=ops.EXECUTION_SOURCE_PRIMARY,
-            quantity=grown,
-            price=Money(price, held.currency or self.default_currency),
-            trade_time_ns=_ns(at),
-            trade_date=traded.isoformat(),
-            finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
-            settlement_date=stated,
-            computed_settlement_date=settles.date if computed else "",
-            settlement_date_basis=basis_of(settles.basis) if computed else None,
-            raw_record=self._raw(key),
-            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
-            execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
+        asked = self._unplaced_asked.setdefault(
+            derived,
+            dict(
+                venue_account_code=code,
+                instrument_id=held.instrument_id,
+                side=cast(Any, held.side),
+                venue_order_id=held.venue_order_id,
+                venue_client_order_id=held.client_order_id,
+                venue_execution_id=derived,
+                kind=kind,
+                source=ops.EXECUTION_SOURCE_PRIMARY,
+                quantity=grown,
+                price=Money(price, held.currency or self.default_currency),
+                trade_time_ns=_ns(at),
+                trade_date=traded.isoformat(),
+                finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
+                settlement_date=stated,
+                computed_settlement_date=settles.date if computed else "",
+                settlement_date_basis=basis_of(settles.basis) if computed else None,
+                raw_record=self._raw(key),
+                idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+                execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
+            ),
         )
+        # Kept before it is sent: should its reply be lost, or the process
+        # stop before the answer is kept, the book is read for it first.
+        held.sent = (derived, record.filled, traded.isoformat())
+        self.watched.save()
+        try:
+            done = await self.report_execution(**asked)
+        except MeridianError as failed:
+            if not _conflict(failed):
+                raise
+            self._unplaced_asked.pop(derived, None)
+            log.warning(
+                "%s: the book holds %s under another request; read again before the next",
+                held.venue_order_id,
+                derived,
+            )
+            return
+        self._unplaced_asked.pop(derived, None)
+        held.sent = None
         held.executions[derived] = _recorded(done)
         held.fills.append((derived, record.filled, traded.isoformat()))
         held.filled = record.filled
@@ -2069,6 +2130,27 @@ class Trader(Role):
         ) or self.default_currency
         return True
 
+    async def _sent_in_book(self, held: Originated) -> None:
+        """A fill on no placement sent and not answered, read for in the
+        book: held as reported where the book holds it; else forgotten, and
+        derived again from what the venue states."""
+        assert held.sent is not None
+        sent, cumulative, traded = held.sent
+        recorded = ""
+        async for listed in self._book():
+            for execution in listed.executions:
+                if (
+                    execution.venue_execution_id == sent
+                    and execution.venue_order_id == held.venue_order_id
+                ):
+                    recorded = str(execution.execution_id)
+        if recorded:
+            held.executions[sent] = recorded
+            held.fills.append((sent, cumulative, traded))
+            held.filled = cumulative
+        held.sent = None
+        self.watched.save()
+
     async def _originated_busts(self, held: Originated, filled: Decimal, key: str) -> None:
         """Each fill on no placement beyond what the venue now states filled,
         busted: closed in the book with nothing to answer (ruling 18)."""
@@ -2077,25 +2159,37 @@ class Trader(Role):
                 break
             busted = held.executions.get(fill, "")
             if busted:
-                done = await self.report_execution(
-                    venue_account_code=held.code,
-                    instrument_id=held.instrument_id,
-                    side=cast(Any, held.side),
-                    venue_order_id=held.venue_order_id,
-                    venue_execution_id=bust_id(fill),
-                    kind=ops.EXECUTION_KIND_VENUE_REPORTED,
-                    source=ops.EXECUTION_SOURCE_PRIMARY,
-                    quantity=Decimal(0),
-                    price=Money(
-                        held.average or Decimal(0), held.currency or self.default_currency
+                asked = self._unplaced_asked.setdefault(
+                    bust_id(fill),
+                    dict(
+                        venue_account_code=held.code,
+                        instrument_id=held.instrument_id,
+                        side=cast(Any, held.side),
+                        venue_order_id=held.venue_order_id,
+                        venue_execution_id=bust_id(fill),
+                        kind=ops.EXECUTION_KIND_VENUE_REPORTED,
+                        source=ops.EXECUTION_SOURCE_PRIMARY,
+                        quantity=Decimal(0),
+                        price=Money(
+                            held.average or Decimal(0), held.currency or self.default_currency
+                        ),
+                        trade_date=traded,
+                        supersedes=busted,
+                        raw_record=self._raw(key),
+                        idempotency_key=fact_key(None, bust_id(fill)),
+                        execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
                     ),
-                    trade_date=traded,
-                    supersedes=busted,
-                    raw_record=self._raw(key),
-                    idempotency_key=fact_key(None, bust_id(fill)),
-                    execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
                 )
-                held.executions[bust_id(fill)] = _recorded(done)
+                try:
+                    done = await self.report_execution(**asked)
+                except MeridianError as failed:
+                    # The bust's key held: the book holds the bust.
+                    if not _conflict(failed):
+                        raise
+                    done = None
+                self._unplaced_asked.pop(bust_id(fill), None)
+                if done is not None:
+                    held.executions[bust_id(fill)] = _recorded(done)
             held.fills.remove((fill, cumulative, traded))
         held.filled = max([c for _, c, _ in held.fills], default=filled)
         self.watched.save()
@@ -2288,11 +2382,11 @@ class Trader(Role):
         grown = filled - worked.filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         at = record.filled_at or record.updated_at
+        last = record.last_fill is not None and record.last_fill[0] == grown
         if fill is not None and fill.quantity == grown:
             price, at = fill.price, fill.at or at
-            said = price
-        elif record.last_fill is not None and record.last_fill[0] == grown:
-            price = said = record.last_fill[1]
+        elif record.last_fill is not None and last:
+            price = record.last_fill[1]
         elif record.average is not None:
             price, rounded = fill_price(
                 worked.filled - worked.carried,
@@ -2301,7 +2395,6 @@ class Trader(Role):
                 record.average,
                 self.price_places,
             )
-            said = record.average
             kind = ops.EXECUTION_KIND_INFERRED
             if rounded:
                 log.info(
@@ -2336,6 +2429,16 @@ class Trader(Role):
         worked.waiting = False
         if self.latency is not None and kind == ops.EXECUTION_KIND_VENUE_REPORTED:
             self.latency.fill_delay(self.session, self._clock_ns() - _ns(at))
+        # The price the ID is derived from is the order's as the venue
+        # states it, the same on its stream and on a read of its orders:
+        # the last fill's where stated, else the average.
+        said = (
+            record.last_fill[1]
+            if record.last_fill is not None and last
+            else record.average
+            if record.average is not None
+            else price
+        )
         derived = fill_id(
             worked.venue_order_id,
             worked.held,
@@ -2352,25 +2455,31 @@ class Trader(Role):
                 record.updated_at,
             )
             return
-        done = await self.report_execution(
-            placement_id=worked.placement_id,
-            venue_account_code=worked.code,
-            venue_order_id=worked.venue_order_id,
-            venue_execution_id=derived,
-            kind=kind,
-            source=ops.EXECUTION_SOURCE_PRIMARY,
-            quantity=grown,
-            price=Money(price, worked.currency),
-            trade_time_ns=_ns(at),
-            trade_date=traded.isoformat(),
-            finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
-            settlement_date=stated,
-            computed_settlement_date=settles.date if computed else "",
-            settlement_date_basis=basis_of(settles.basis) if computed else None,
-            raw_record=self._raw(key),
-            idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
-            execution_id_source=cast(Any, self._source(worked)),
+        asked = worked.pending.setdefault(
+            derived,
+            dict(
+                placement_id=worked.placement_id,
+                venue_account_code=worked.code,
+                venue_order_id=worked.venue_order_id,
+                venue_execution_id=derived,
+                kind=kind,
+                source=ops.EXECUTION_SOURCE_PRIMARY,
+                quantity=grown,
+                price=Money(price, worked.currency),
+                trade_time_ns=_ns(at),
+                trade_date=traded.isoformat(),
+                finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
+                settlement_date=stated,
+                computed_settlement_date=settles.date if computed else "",
+                settlement_date_basis=basis_of(settles.basis) if computed else None,
+                raw_record=self._raw(key),
+                idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+                execution_id_source=cast(Any, self._source(worked)),
+            ),
         )
+        done = await self._reported(worked, derived, asked)
+        if done is None:
+            return
         worked.executions[derived] = _recorded(done)
         worked.held += 1
         worked.fills.append((derived, filled, traded.isoformat()))
@@ -2388,21 +2497,27 @@ class Trader(Role):
                     "%s: no execution in the book for %s to bust", worked.placement_id, fill
                 )
                 continue
-            done = await self.report_execution(
-                placement_id=worked.placement_id,
-                venue_account_code=worked.code,
-                venue_order_id=worked.venue_order_id,
-                venue_execution_id=bust_id(fill),
-                kind=ops.EXECUTION_KIND_VENUE_REPORTED,
-                source=ops.EXECUTION_SOURCE_PRIMARY,
-                quantity=Decimal(0),
-                price=Money(worked.average or Decimal(0), worked.currency),
-                trade_date=traded,
-                supersedes=busted,
-                raw_record=self._raw(key),
-                idempotency_key=fact_key(None, bust_id(fill)),
-                execution_id_source=cast(Any, self._source(worked)),
+            asked = worked.pending.setdefault(
+                bust_id(fill),
+                dict(
+                    placement_id=worked.placement_id,
+                    venue_account_code=worked.code,
+                    venue_order_id=worked.venue_order_id,
+                    venue_execution_id=bust_id(fill),
+                    kind=ops.EXECUTION_KIND_VENUE_REPORTED,
+                    source=ops.EXECUTION_SOURCE_PRIMARY,
+                    quantity=Decimal(0),
+                    price=Money(worked.average or Decimal(0), worked.currency),
+                    trade_date=traded,
+                    supersedes=busted,
+                    raw_record=self._raw(key),
+                    idempotency_key=fact_key(None, bust_id(fill)),
+                    execution_id_source=cast(Any, self._source(worked)),
+                ),
             )
+            done = await self._reported(worked, bust_id(fill), asked)
+            if done is None:
+                return
             worked.executions[bust_id(fill)] = _recorded(done)
             worked.held += 1
             worked.fills.remove((fill, cumulative, traded))
@@ -2410,6 +2525,29 @@ class Trader(Role):
         worked.carried = min(worked.carried, worked.filled)
         if worked.filled == worked.carried:
             worked.average = None
+
+    async def _reported(self, worked: Worked, fact: str, asked: dict[str, Any]) -> Any:
+        """A fill or bust sent, as the same request however often (M8
+        section 9 item 6); the book's answer, or None where it holds the
+        fact's key under another request -- a reply lost before -- and the
+        placement is read from the book before the next is derived. Any
+        other failure is raised, the request kept to be sent again."""
+        try:
+            done = await self.report_execution(**asked)
+        except MeridianError as failed:
+            if not _conflict(failed):
+                raise
+            # What this process holds filled is behind the book's now, so the
+            # next fill or bust reads the book first (`_fills`).
+            worked.pending.pop(fact, None)
+            log.warning(
+                "%s: the book holds %s under another request; read again before the next",
+                worked.placement_id,
+                fact,
+            )
+            return None
+        worked.pending.pop(fact, None)
+        return done
 
     def _source(self, worked: Worked) -> int:
         """The source a fact on the placement states its ID's: derived, as
