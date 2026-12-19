@@ -6,6 +6,17 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+### Added
+
+- `client.refusal_wait`: an act or a read refused `UNAVAILABLE` with a retry-after is asked again after it, with the same key, within its deadline; a refusal with none is raised at once, and a reason this SDK does not name is acted on by its status and retry-after.
+- `client.unanswered`: a list read's unanswered reason by its name, or kept as its number where this SDK does not name it.
+- `helpers.reports.Resend`: a report refused for now is held, counted and sent again at the next pass, rather than raised into the loop.
+
+### Changed
+
+- `CommandRefused.retryable` is true for a refusal beside `UNAVAILABLE` with a retry-after (`NOT_THE_OWNER`, `WRITER_FENCED`, `DATABASE_UNAVAILABLE`, `NOT_ENOUGH_STANDBYS`).
+- The dev extra pins mypy, grpc-stubs and types-protobuf.
+
 ## 0.40.0 - 2026-12-13
 
 ### Added
