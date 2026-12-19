@@ -174,6 +174,9 @@ PRODUCERS: dict[str, Producer] = {
     "a-standing-want-withdrawn": withdrawn,
     "reads-its-datasets-licences": licences,
     "reports-its-feed-delay": its_feed_delay,
+    # Contract 32: the miss it reports, which its sidecar asks the instrument
+    # store to record before the event is published.
+    "asks-the-instrument-store-to-record-a-miss": ambiguous,
 }
 
 
@@ -220,6 +223,14 @@ if not STREAMED:
 NOT_PRESENTED["reads-a-calendar"] = "it records what its vendor states; it reads no calendar"
 NOT_PRESENTED["asks-for-a-settlement-date"] = (
     "it records what its vendor states; it asks no settlement date"
+)
+# Contract 32: it has no picker, and pages no dataset's subjects; a plugin
+# that does maps each case to its own read.
+NOT_PRESENTED["finds-instruments-by-what-was-typed"] = (
+    "it has no picker; it finds no instrument by what was typed"
+)
+NOT_PRESENTED["lists-the-subjects-a-dataset-holds"] = (
+    "it records what its vendor states; it pages no dataset's subjects"
 )
 
 

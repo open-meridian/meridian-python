@@ -102,6 +102,10 @@ NOT_PRESENTED = {
     # Contract v28 (ruling 602): about options and packages.
     "reports-an-expiry": "the stand-in venue trades no options",
     "reports-a-package-fill": "the stand-in venue takes no package order",
+    # Contract 32: about instruments a person looks up.
+    "finds-instruments-by-what-was-typed": (
+        "it places what its ems released; it has no picker to find an instrument by"
+    ),
 }
 
 
@@ -217,6 +221,10 @@ PRODUCERS: dict[str, Producer] = {
     "reads-the-instructions-in-force-on-start": started,
     "reports-a-symbol-it-cannot-resolve": renamed,
     "reports-a-sessions-round-trip": round_trip,
+    # Contract 32: what it reports, which its sidecar asks the row's owner to
+    # record before the event is published.
+    "asks-the-conductor-to-record-its-venue-catalogue": started,
+    "asks-the-instrument-store-to-record-a-miss": renamed,
 }
 
 

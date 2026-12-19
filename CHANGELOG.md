@@ -11,6 +11,7 @@ before 0.37.2 are in the README's upgrade table.
 - `client.refusal_wait`: an act or a read refused `UNAVAILABLE` with a retry-after is asked again after it, with the same key, within its deadline; a refusal with none is raised at once, and a reason this SDK does not name is acted on by its status and retry-after.
 - `client.unanswered`: a list read's unanswered reason by its name, or kept as its number where this SDK does not name it.
 - `helpers.reports.Resend`: a report refused for now is held, counted and sent again at the next pass, rather than raised into the loop.
+- The suites carry contract 32's cases; `suites.Recorder` keeps the ask a sidecar sends after a missing instrument, a venue catalogue, a sync status or the external accounts is reported, and the data testing helpers map or name each new data case for a pairs or event-contract venue.
 
 ### Changed
 

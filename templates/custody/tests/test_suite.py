@@ -176,6 +176,11 @@ PRODUCERS: dict[str, Producer] = {
     "history-from-stated": converted(
         lambda c: c.sync({**CONNECTION, "history_from": "2019-01-02"})
     ),
+    # Contract 32: what it reports, which its sidecar asks the row's owner to
+    # record before the event is published.
+    "asks-the-street-to-record-a-sync-status": synced("OK"),
+    "asks-the-conductor-to-record-its-external-accounts": kind("CASH", "Cash"),
+    "asks-the-instrument-store-to-record-a-miss": thinly_described,
 }
 
 #: Contract v28 (ruling 602): an assignment is about options.
@@ -194,7 +199,7 @@ def test_every_case_of_the_custody_suite_passes() -> None:
     report = run("custody", PRODUCERS, not_presented=NOT_PRESENTED, instance_id=INSTANCE)
     assert report.passed, report.failures
     # Every case but the three not presented.
-    assert len(report.passed_cases) == 46
+    assert len(report.passed_cases) == 49
     # Contract v24: the two cases every suite holds, which the SDK answers;
     # contract v26 a third, an event group heard and read.
     assert report.answered_by_sdk == [

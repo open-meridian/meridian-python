@@ -39,6 +39,7 @@ from meridian.v1 import sidecar_pb2
 from v28_cases import PRODUCERS as V28_PRODUCERS
 from v29_cases import PRODUCERS as V29_PRODUCERS
 from v30_cases import PRODUCERS as V30_PRODUCERS
+from v32_cases import PRODUCERS as V32_PRODUCERS
 
 Producer = Callable[[Recorder], Awaitable[None]]
 
@@ -1572,4 +1573,7 @@ PRODUCERS: dict[str, Producer] = {
     # Contract 30: a standing figure held, the source priorities read
     # (tests/v30_cases.py).
     **V30_PRODUCERS,
+    # Contract 32: instruments found by what was typed, a dataset's subjects
+    # paged, and the reports a sidecar turns into an ask (tests/v32_cases.py).
+    **V32_PRODUCERS,
 }

@@ -494,8 +494,8 @@ def test_the_ems_suite_is_carried_with_its_six_cases_and_v22s() -> None:
     # cases and the escape hatch's read; v26 an event group heard and read, the
     # agents' guard read and its five cases, and the lake's bounded query.
     # v27: liveness, data age, costs, the RFQ's pick; contract 30 the source
-    # priorities read (454).
-    assert len(held.cases) == 45
+    # priorities read (454); contract 32 instruments found by what was typed.
+    assert len(held.cases) == 46
     # v28: a series asked for, an underlying's chain, the actions permitted;
     # amended 2026-10-28, an underlying's expirations (856, 858); amended
     # 2026-10-30, a listed series heard (922).

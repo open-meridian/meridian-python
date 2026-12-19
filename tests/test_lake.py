@@ -52,6 +52,13 @@ from rates_cases import PUBLISHED, RATES
 from v28_cases import DATA as V28_DATA
 from v29_cases import DATA as V29_DATA
 
+#: The cases contract 32 adds to the data suite.
+V32_DATA_CASES = (
+    "finds-instruments-by-what-was-typed",
+    "lists-the-subjects-a-dataset-holds",
+    "asks-the-instrument-store-to-record-a-miss",
+)
+
 INSTANCE = "data-coinbase-1"
 DAILY = f"{INSTANCE}:daily"
 LIVE = f"{INSTANCE}:live"
@@ -1127,6 +1134,10 @@ def producers(**mutations: bool) -> dict[str, object]:
         "records-a-derived-series": publishers_figure,
         # Contract v29: an agency's factor for a held pool (tests/v29_cases.py).
         **V29_DATA,
+        # Contract 32: instruments found by what was typed, a dataset's
+        # subjects paged, and a miss its sidecar asks the instrument store to
+        # record (tests/v32_cases.py).
+        **{name: PRODUCERS[name] for name in V32_DATA_CASES},
     }
 
 
@@ -1192,7 +1203,7 @@ def event_group(*, exhaustive: bool | None):  # type: ignore[no-untyped-def]
     return produce
 
 
-def test_the_data_suite_is_carried_with_its_sixty_one_cases() -> None:
+def test_the_data_suite_is_carried_with_its_sixty_four_cases() -> None:
     held = suite("data")
     assert held.since == "v18"
     # Contract v24 adds the two every role's suite holds, which the SDK answers;
@@ -1202,8 +1213,10 @@ def test_the_data_suite_is_carried_with_its_sixty_one_cases() -> None:
     # query about trades; v28 fifteen, each about what a source may never
     # present (ruling 602), the feed delay required again (518); the
     # amendment of 2026-10-31 a publisher's figure (955, about derived series);
-    # and v29 a pool's factor (about factors).
-    assert len(held.cases) == 61
+    # v29 a pool's factor (about factors); and contract 32 three, instruments
+    # found by what was typed and a miss recorded (both about instruments)
+    # and a dataset's subjects listed (about datasets).
+    assert len(held.cases) == 64
     assert held.case("records-a-derived-series").about == "derived series"
     assert held.case("records-a-pools-factor").about == "factors"
     assert held.case("queries-the-lake-within-bounds").about == "trades"
@@ -1260,6 +1273,9 @@ def test_a_rates_only_data_plugin_passes_the_suite_with_prices_not_presented() -
             "reads-its-datasets-licences",
             "reads-a-calendar",
             "asks-for-a-settlement-date",
+            # Contract 32: what every data plugin may do with instruments
+            # and its datasets' subjects.
+            *V32_DATA_CASES,
         )
     }
 
@@ -1357,7 +1373,7 @@ V19_DATA_CASES = {
 def test_a_data_plugin_converting_exactly_passes_every_case_of_its_suite() -> None:
     report = run("data", producers(), instance_id="toy-1")
     assert report.passed, report.failures
-    assert len(report.passed_cases) == 61
+    assert len(report.passed_cases) == 64
     assert report.not_presented == {}
     assert report.answered_by_sdk == [
         "hears-and-reads-a-replacement",
@@ -1395,7 +1411,7 @@ def test_a_case_about_a_kind_the_plugin_never_publishes_may_be_not_presented() -
     report = run("data", mapped, not_presented=never)
     assert report.passed, report.failures
     assert report.not_presented == never
-    assert len(report.passed_cases) == 61 - 13
+    assert len(report.passed_cases) == 64 - 13
 
 
 def test_a_case_about_a_field_the_source_never_states_may_be_not_presented() -> None:
@@ -1574,6 +1590,8 @@ def test_a_reading_role_hears_and_reads_as_its_suite_asks() -> None:
                     # read (contract 30).
                     "holds-a-standing-figure",
                     "reads-the-source-priorities",
+                    # Instruments found by what was typed (contract 32).
+                    "finds-instruments-by-what-was-typed",
                 )
             },
         },

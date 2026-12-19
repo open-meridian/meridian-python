@@ -462,11 +462,19 @@ _QUALITY = (
 _NO_PUBLISHERS_FIGURES = {"records-a-derived-series": "it publishes no figure of its own"}
 #: The data suite's case contract v29 adds, about `factors`.
 _FACTORS = {"records-a-pools-factor": "it publishes no pool's or class's factor"}
+#: The data suite's cases contract 32 adds that a venue's feed never makes:
+#: no person types in its picker, and it pages no dataset's subjects. Its
+#: miss, which its sidecar asks the instrument store to record, it presents.
+_NO_PICKER = {
+    "finds-instruments-by-what-was-typed": "it has no picker to find an instrument by",
+    "lists-the-subjects-a-dataset-holds": "it pages no dataset's subjects",
+}
 _NO_CHAINS_OR_FILINGS = {
     **{case: "it lists no option chains" for case in _CHAINS},
     **{case: "it publishes no filings" for case in _FILINGS},
     **_NO_PUBLISHERS_FIGURES,
     **_FACTORS,
+    **_NO_PICKER,
 }
 PAIRS_NOT_PRESENTED = {
     **{case: "a pairs venue publishes no rates" for case in _RATES},
@@ -749,6 +757,9 @@ def pairs_producers(venue: Any, **mutations: Any) -> dict[str, Producer]:
         "a-daily-bar": daily(venue.BAR_BASE, BAR),
         "a-stablecoin-quote": daily(venue.STABLE_BASE, PRICE),
         "an-asset-that-does-not-resolve": ambiguous,
+        # Contract 32: the miss reported, which its sidecar asks the
+        # instrument store to record.
+        "asks-the-instrument-store-to-record-a-miss": ambiguous,
         "a-venue-resolved": daily(venue.BASE, PRICE),
         "a-venue-not-held": venue_not_held,
         "a-want-recorded-against": covered(True),
@@ -906,6 +917,9 @@ def event_contract_producers(venue: Any, **mutations: Any) -> dict[str, Producer
         "an-exact-price": live(venue.EXACT, PRICE),
         "a-stablecoin-quote": live(venue.BASE, PRICE),
         "an-asset-that-does-not-resolve": ambiguous,
+        # Contract 32: the miss reported, which its sidecar asks the
+        # instrument store to record.
+        "asks-the-instrument-store-to-record-a-miss": ambiguous,
         "a-venue-resolved": live(venue.BASE, PRICE),
         "a-venue-not-held": venue_not_held,
         "a-want-recorded-against": covered(True),
