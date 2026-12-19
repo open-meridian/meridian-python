@@ -332,6 +332,7 @@ class RefusalReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REFUSAL_REASON_ENTRY_UNBALANCED: _ClassVar[RefusalReason]
     REFUSAL_REASON_RESTORE_NOT_CHECKED: _ClassVar[RefusalReason]
     REFUSAL_REASON_DELEGATION_REQUIRED: _ClassVar[RefusalReason]
+    REFUSAL_REASON_WRITER_FENCED: _ClassVar[RefusalReason]
 
 class PreparedCallState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -569,6 +570,7 @@ REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED: RefusalReason
 REFUSAL_REASON_ENTRY_UNBALANCED: RefusalReason
 REFUSAL_REASON_RESTORE_NOT_CHECKED: RefusalReason
 REFUSAL_REASON_DELEGATION_REQUIRED: RefusalReason
+REFUSAL_REASON_WRITER_FENCED: RefusalReason
 PREPARED_CALL_STATE_UNSPECIFIED: PreparedCallState
 PREPARED_CALL_STATE_PREPARED: PreparedCallState
 PREPARED_CALL_STATE_SHARED: PreparedCallState
@@ -897,14 +899,42 @@ class RawRecordKind(_message.Message):
     def __init__(self, name: _Optional[str] = ..., label: _Optional[str] = ..., window_days: _Optional[int] = ..., archivable: bool = ...) -> None: ...
 
 class InterfaceDeclaration(_message.Message):
-    __slots__ = ("loopback_port", "title", "pages")
+    __slots__ = ("loopback_port", "title", "pages", "widgets", "sends_contexts", "hears_contexts")
     LOOPBACK_PORT_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     PAGES_FIELD_NUMBER: _ClassVar[int]
+    WIDGETS_FIELD_NUMBER: _ClassVar[int]
+    SENDS_CONTEXTS_FIELD_NUMBER: _ClassVar[int]
+    HEARS_CONTEXTS_FIELD_NUMBER: _ClassVar[int]
     loopback_port: int
     title: str
     pages: _containers.RepeatedCompositeFieldContainer[PageDeclaration]
-    def __init__(self, loopback_port: _Optional[int] = ..., title: _Optional[str] = ..., pages: _Optional[_Iterable[_Union[PageDeclaration, _Mapping]]] = ...) -> None: ...
+    widgets: _containers.RepeatedCompositeFieldContainer[WidgetDeclaration]
+    sends_contexts: _containers.RepeatedScalarFieldContainer[str]
+    hears_contexts: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, loopback_port: _Optional[int] = ..., title: _Optional[str] = ..., pages: _Optional[_Iterable[_Union[PageDeclaration, _Mapping]]] = ..., widgets: _Optional[_Iterable[_Union[WidgetDeclaration, _Mapping]]] = ..., sends_contexts: _Optional[_Iterable[str]] = ..., hears_contexts: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class WidgetDeclaration(_message.Message):
+    __slots__ = ("name", "title", "path", "preferred_width", "preferred_height", "levels", "roles", "sends_contexts", "hears_contexts")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    PREFERRED_WIDTH_FIELD_NUMBER: _ClassVar[int]
+    PREFERRED_HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    LEVELS_FIELD_NUMBER: _ClassVar[int]
+    ROLES_FIELD_NUMBER: _ClassVar[int]
+    SENDS_CONTEXTS_FIELD_NUMBER: _ClassVar[int]
+    HEARS_CONTEXTS_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    title: str
+    path: str
+    preferred_width: int
+    preferred_height: int
+    levels: _containers.RepeatedScalarFieldContainer[AccessLevel]
+    roles: _containers.RepeatedScalarFieldContainer[str]
+    sends_contexts: _containers.RepeatedScalarFieldContainer[str]
+    hears_contexts: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, name: _Optional[str] = ..., title: _Optional[str] = ..., path: _Optional[str] = ..., preferred_width: _Optional[int] = ..., preferred_height: _Optional[int] = ..., levels: _Optional[_Iterable[_Union[AccessLevel, str]]] = ..., roles: _Optional[_Iterable[str]] = ..., sends_contexts: _Optional[_Iterable[str]] = ..., hears_contexts: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class PageDeclaration(_message.Message):
     __slots__ = ("path", "title", "levels", "roles")

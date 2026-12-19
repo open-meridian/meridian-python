@@ -452,6 +452,12 @@ CERTIFICATE_OF_DEPOSIT_PAYMENT_CALENDAR_ID_LENGTH = Length(least=0, most=64)
 """meridian.v1.CertificateOfDeposit.payment_calendar_id: names the payment
 calendar"""
 
+FIND_INSTRUMENTS_REQUEST_QUERY_LENGTH = Length(least=1, most=64)
+"""meridian.v1.FindInstrumentsRequest.query: says what was typed"""
+
+FIND_INSTRUMENTS_REQUEST_LIMIT_RANGE = Range(least=0, most=25, capped=False)
+"""meridian.v1.FindInstrumentsRequest.limit: bounds the answer"""
+
 OBSERVATION_META_ROW_KEY_LENGTH = Length(least=1, most=128)
 """meridian.v1.ObservationMeta.row_key: names one observation, so recording it
 again changes nothing"""
@@ -800,6 +806,9 @@ is found when the stream skips"; approved 2026-11-11)"""
 LIST_DATASET_GAPS_REQUEST_PAGE_SIZE_RANGE = Range(least=0, most=500, capped=True)
 """meridian.v1.ListDatasetGapsRequest.page_size: bounds a page of gaps (W10.14;
 approved 2026-11-09)"""
+
+LIST_DATASET_SUBJECTS_REQUEST_LIMIT_RANGE = Range(least=0, most=500, capped=False)
+"""meridian.v1.ListDatasetSubjectsRequest.limit: bounds a page"""
 
 AS_REPORTED_SCHEME_LENGTH = Length(least=1, most=64)
 """meridian.v1.AsReported.scheme: says whose vocabulary a value as reported is
@@ -1180,6 +1189,28 @@ EGRESS_HOST_HOST_LENGTH = Length(least=1, most=253)
 
 EGRESS_HOST_PURPOSE_LENGTH = Length(least=1, most=200)
 """meridian.v1.EgressHost.purpose: says what is sent to the host and why"""
+
+INTERFACE_DECLARATION_WIDGETS_COUNT = Count(least=0, most=64)
+"""meridian.v1.InterfaceDeclaration.widgets: lists the plugin's widgets, in the
+order the widget catalogue shows them"""
+
+WIDGET_DECLARATION_NAME_LENGTH = Length(least=1, most=61)
+"""meridian.v1.WidgetDeclaration.name: names the widget among the plugin's"""
+
+WIDGET_DECLARATION_TITLE_LENGTH = Length(least=1, most=60)
+"""meridian.v1.WidgetDeclaration.title: names the widget for a person"""
+
+WIDGET_DECLARATION_PREFERRED_WIDTH_RANGE = Range(least=320, most=3840, capped=False)
+"""meridian.v1.WidgetDeclaration.preferred_width: says how wide the widget
+would be shown"""
+
+WIDGET_DECLARATION_PREFERRED_HEIGHT_RANGE = Range(least=200, most=2160, capped=False)
+"""meridian.v1.WidgetDeclaration.preferred_height: says how tall the widget
+would be shown"""
+
+WIDGET_DECLARATION_ROLES_COUNT = Count(least=0, most=13)
+"""meridian.v1.WidgetDeclaration.roles: says which of the plugin's roles the
+widget serves"""
 
 RECORD_HOLDINGS_STATEMENT_REQUEST_PROVENANCE_COUNT = Count(least=0, most=32)
 """meridian.v1.RecordHoldingsStatementRequest.provenance: says where each value

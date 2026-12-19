@@ -2114,6 +2114,313 @@
       ]
     },
     {
+      "module": "refusals",
+      "since": "0.41.0",
+      "says": "An SDK answers a refusal by its detail as these cases say: it waits out a retry-after on UNAVAILABLE within the act's deadline, raises a reason with none at once, sends \"not known\" again with the same key, reports \"already recorded\" as an answer, keeps a reported refusal from stopping a helper, and keeps an unanswered reason it does not name as a number.\n",
+      "cases": [
+        {
+          "name": "refusal-wait-waits-out-not-the-owner-within-its-deadline",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_NOT_THE_OWNER",
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-waits-out-a-database-away-within-its-deadline",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_DATABASE_UNAVAILABLE",
+                "retry_after_s": 2,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 2,
+                  "at_most": 2.4
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-raises-a-wait-past-its-deadline",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_NOT_THE_OWNER",
+                "retry_after_s": 5,
+                "left_s": 2
+              },
+              "expect": {
+                "asks_again": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-raises-a-reason-with-no-retry-after-at-once",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_DEADLINE_PASSED",
+                "retry_after_s": 0,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-waits-out-a-fenced-writer",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_WRITER_FENCED",
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-acts-on-an-unnamed-reason-by-its-status-and-retry-after",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7,
+            "reasons_known": 58
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason_number": 59,
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-sends-not-known-again-with-the-same-key",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNKNOWN",
+                "reason": "REFUSAL_REASON_OUTCOME_NOT_KNOWN",
+                "retry_after_s": 0,
+                "left_s": 30,
+                "key": "k-1"
+              },
+              "expect": {
+                "asks_again": true,
+                "key": "k-1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-raises-not-known-as-its-own-error-past-its-deadline",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNKNOWN",
+                "reason": "REFUSAL_REASON_OUTCOME_NOT_KNOWN",
+                "retry_after_s": 0,
+                "left_s": 0,
+                "key": "k-1"
+              },
+              "expect": {
+                "asks_again": false,
+                "raises": "outcome-not-known"
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-answers-already-recorded-as-an-answer",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "answered",
+              "args": {
+                "already_recorded": true
+              },
+              "expect": {
+                "raises": false,
+                "already_recorded": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "report-refused-at-its-deadline-is-counted-and-sent-next-pass",
+          "subject": "helpers.reports.Resend",
+          "kind": "steps",
+          "given": {},
+          "steps": [
+            {
+              "call": "report",
+              "args": {
+                "code": "AAPL",
+                "refused": {
+                  "status": "UNAVAILABLE",
+                  "reason": "REFUSAL_REASON_NOT_THE_OWNER",
+                  "left_s": 0
+                }
+              },
+              "expect": {
+                "continues": true,
+                "refused_count": 1
+              }
+            },
+            {
+              "call": "report",
+              "args": {
+                "code": "MSFT"
+              },
+              "expect": {
+                "continues": true,
+                "sent": [
+                  "MSFT"
+                ]
+              }
+            },
+            {
+              "call": "next_pass",
+              "args": {},
+              "expect": {
+                "sent": [
+                  "AAPL"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "unanswered-keeps-a-reason-it-does-not-name-as-its-number",
+          "subject": "client.unanswered",
+          "kind": "steps",
+          "given": {
+            "reasons_known": 8
+          },
+          "steps": [
+            {
+              "call": "read",
+              "args": {
+                "reason_number": 9
+              },
+              "expect": {
+                "raises": false,
+                "reason_number": 9
+              }
+            },
+            {
+              "call": "read",
+              "args": {
+                "reason_number": 10
+              },
+              "expect": {
+                "raises": false,
+                "reason_number": 10
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "module": "sessions",
       "since": "0.35.0",
       "says": "An SDK carrying helpers.sessions.Backoff waits as these cases say after each failure of a long-running work: doubling within its jitter to its most, and from its first again once the work ran steadily. One carrying helpers.sessions.Supervisor keeps a session as these cases say: its waits, its state, its subscriptions and its catch-up after a reopen.\n",

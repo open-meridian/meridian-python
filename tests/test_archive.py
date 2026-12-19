@@ -565,7 +565,7 @@ async def test_a_sidecar_refusing_the_person_is_not_granted(
 async def test_read_moves_answers_the_moves_newest_first_and_the_archives_spans(
     sidecar: Any, storage: Path, archive: Path
 ) -> None:
-    from meridian.v1 import config_pb2
+    from meridian.v1 import plugin_configuration_pb2
 
     service, address = sidecar
     plugin = await _connected(
@@ -579,7 +579,7 @@ async def test_read_moves_answers_the_moves_newest_first_and_the_archives_spans(
     finally:
         await plugin.leave()
     read = service.read_moves(
-        config_pb2.ListMovesRequest(plugin_instance_id="custody-snaptrade-1")
+        plugin_configuration_pb2.ListMovesRequest(plugin_instance_id="custody-snaptrade-1")
     )
     assert [m.move.outcome for m in read.moves] == [
         sidecar_pb2.MOVE_OUTCOME_RESTORED,
