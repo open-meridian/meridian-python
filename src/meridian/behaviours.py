@@ -877,6 +877,226 @@ def _load_step(held: Any, name: str, args: Mapping[str, Any]) -> Mapping[str, An
     return {"asks_again": wait is not None, "wait_s": wait}
 
 
+def _numbered(enum: Any, given: Mapping[str, Any], args: Mapping[str, Any]) -> int:
+    """A reason's number as this SDK reads it. A case names a value by its
+    name (`reason`), or a number past the copy it gives (`reason_number`
+    beyond `reasons_known`, that copy's highest value): moved as far past
+    this SDK's own highest, so it stays a number this SDK does not name,
+    however many it names."""
+    if "reason" in args:
+        return int(enum.Value(str(args["reason"])))
+    number = int(args["reason_number"])
+    if "reasons_known" not in given:
+        return number
+    return int(max(enum.values())) + number - int(given["reasons_known"])
+
+
+@dataclass
+class _Asked:
+    """An act asked through the SDK's own call path (`Plugin._operate`): the
+    key each attempt carried, the waits between them, and its answer or
+    what it raised."""
+
+    keys: list[str] = field(default_factory=list)
+    waits: list[float] = field(default_factory=list)
+    answer: Any = None
+    raised: Exception | None = None
+
+
+async def _ask(first: Any, answer: Any, left_s: float, key: str) -> _Asked:
+    """One keyed act through `Plugin._operate`, its first attempt failing
+    with `first` (a gRPC error, or None for none) and every later one
+    answered `answer`, given `left_s` seconds; the waits are recorded, not
+    slept."""
+    from . import client
+    from .plugin.v1 import operations_pb2
+
+    asked = _Asked()
+
+    class Asking(client.Plugin):
+        async def _wait(self, seconds: float) -> None:
+            asked.waits.append(seconds)
+
+    async def method(params: Any, timeout: float | None = None) -> Any:
+        asked.keys.append(params.idempotency_key)
+        if first is not None and len(asked.keys) == 1:
+            raise first
+        return answer
+
+    plugin = Asking.__new__(Asking)
+    deadline = client.READ_DEADLINE.set(left_s)
+    try:
+        params = operations_pb2.AcknowledgeAlertParams(idempotency_key=key)
+        asked.answer = await plugin._operate(method, params)
+    except Exception as raised:  # noqa: BLE001 - what the act raised, reported
+        asked.raised = raised
+    finally:
+        client.READ_DEADLINE.reset(deadline)
+    return asked
+
+
+def _failed(code: Any, refusal: Any) -> Any:
+    """A gRPC error as the sidecar sends one: its status, and the `Refusal`
+    detail beside it."""
+    import grpc
+
+    from .client import REFUSAL_METADATA
+
+    return grpc.aio.AioRpcError(
+        code,
+        grpc.aio.Metadata(),
+        grpc.aio.Metadata((REFUSAL_METADATA, refusal.SerializeToString())),
+        None,
+        None,
+    )
+
+
+def _raised_as(raised: Exception | None) -> str | bool:
+    """What an act raised, in a case's terms: false for nothing, an outcome
+    not known (no answer known in its time, never a refusal), a refusal, or
+    the error's own kind."""
+    from .errors import CallFailed, CommandRefused
+
+    if raised is None:
+        return False
+    if isinstance(raised, CommandRefused):
+        return "refused"
+    if isinstance(raised, CallFailed):
+        return "outcome-not-known" if raised.kind == "timeout" else raised.kind
+    return type(raised).__name__
+
+
+def _refusals(given: Mapping[str, Any], clock: Clock) -> Any:
+    """`client.refusal_wait` as its cases give it: its jitter, a seeded
+    random source, and the copy of the reasons a case names."""
+    return {
+        "given": given,
+        "jitter": float(given.get("jitter", 0.2)),
+        "rng": random.Random(given.get("seed")),
+    }
+
+
+async def _refusal_step(held: Any, name: str, args: Mapping[str, Any]) -> Mapping[str, Any]:
+    """A refusal heard (`refused`): whether it is asked again, after how
+    long and with which key, or what is raised, by `client.refusal_wait`
+    and through the SDK's own call path, which must agree; or an answer
+    (`answered`), returned as one (contract 32; the record store
+    interface, 4.6 and 5.3)."""
+    import grpc
+
+    from .client import refusal_wait
+    from .plugin.v1 import operations_pb2
+    from .v1 import sidecar_pb2
+
+    if name == "answered":
+        answer = operations_pb2.RecordActivityResult(
+            activity_id="ACT-1", already_recorded=bool(args.get("already_recorded"))
+        )
+        asked = await _ask(None, answer, 30.0, "")
+        answered = asked.answer.already_recorded if asked.answer is not None else None
+        return {"raises": _raised_as(asked.raised), "already_recorded": answered}
+    if name != "refused":
+        raise AssertionError(f"client.refusal_wait has no step {name!r}")
+    code = getattr(grpc.StatusCode, str(args["status"]))
+    refusal = sidecar_pb2.Refusal(
+        reason=cast(Any, _numbered(sidecar_pb2.RefusalReason, held["given"], args)),
+        retry_after_seconds=int(args.get("retry_after_s", 0)),
+    )
+    left = float(args["left_s"])
+    wait = refusal_wait(refusal, code, left, jitter=held["jitter"], rng=held["rng"])
+    ok = operations_pb2.AcknowledgeAlertResult()
+    asked = await _ask(_failed(code, refusal), ok, left, str(args.get("key", "")))
+    again = len(asked.keys) > 1
+    if again != (wait is not None):
+        raise AssertionError(
+            f"refusal_wait {'waits' if wait is not None else 'raises'}, but the call path "
+            f"{'asked again' if again else f'raised {asked.raised!r}'}"
+        )
+    return {
+        "asks_again": again,
+        "wait_s": wait,
+        "key": asked.keys[-1] if again else None,
+        "raises": _raised_as(asked.raised),
+    }
+
+
+def _unanswered_step(held: Any, name: str, args: Mapping[str, Any]) -> Mapping[str, Any]:
+    """A list read's unanswered reason read (`read`) by `client.unanswered`:
+    a number this SDK does not name is kept as that number, never raised
+    (contract 32, row 7)."""
+    from .client import unanswered
+    from .plugin.v1 import operations_pb2
+
+    if name != "read":
+        raise AssertionError(f"client.unanswered has no step {name!r}")
+    enum = operations_pb2.UnansweredReason
+    number = _numbered(enum, held, args)
+    try:
+        read = unanswered(number)
+    except Exception as raised:  # noqa: BLE001 - a raise is what the case refuses
+        return {"raises": type(raised).__name__}
+    if not isinstance(read, int):
+        raise AssertionError(f"read {number}, which this SDK does not name, as {read!r}")
+    # Back in the case's numbering.
+    known = held.get("reasons_known")
+    kept = read if known is None else read - max(enum.values()) + int(known)
+    return {"raises": False, "reason_number": kept}
+
+
+class _Reports:
+    """`helpers.reports.Resend` over a report act sent through the SDK's
+    own call path: each report sent, or refused as its case says."""
+
+    def __init__(self, given: Mapping[str, Any], clock: Clock) -> None:
+        from .helpers.reports import Resend
+
+        self.refusals: dict[str, Mapping[str, Any]] = {}
+        self.sent: list[str] = []
+        self.resend: Resend[str] = Resend(self.send)
+
+    async def send(self, code: str) -> None:
+        from .plugin.v1 import operations_pb2
+        from .v1 import sidecar_pb2
+
+        said = self.refusals.pop(code, None)
+        first = None
+        left = 30.0
+        if said is not None:
+            import grpc
+
+            refusal = sidecar_pb2.Refusal(
+                reason=cast(Any, sidecar_pb2.RefusalReason.Value(str(said["reason"]))),
+                retry_after_seconds=int(said.get("retry_after_s", 0)),
+            )
+            first = _failed(getattr(grpc.StatusCode, str(said["status"])), refusal)
+            left = float(said["left_s"])
+        asked = await _ask(first, operations_pb2.AcknowledgeAlertResult(), left, "")
+        if asked.raised is not None:
+            raise asked.raised
+        self.sent.append(code)
+
+    async def step(self, name: str, args: Mapping[str, Any]) -> Mapping[str, Any]:
+        before = len(self.sent)
+        if name == "report":
+            code = str(args["code"])
+            if "refused" in args:
+                self.refusals[code] = args["refused"]
+            await self.resend.report(code)
+        elif name == "next_pass":
+            await self.resend.next_pass()
+        else:
+            raise AssertionError(f"helpers.reports.Resend has no step {name!r}")
+        return {
+            "continues": True,
+            "refused_count": self.resend.refused_count,
+            "sent": self.sent[before:],
+        }
+
+
+def _reports_step(reports: Any, name: str, args: Mapping[str, Any]) -> Any:
+    return reports.step(name, args)
+
+
 def _views(name: str, args: Mapping[str, Any]) -> Any:
     """`views.latest_key`'s `same_key`: whether two lake rows share the key a
     view keeps the latest by (SDK 0.35.3, the cases contract 30 holds)."""
@@ -918,6 +1138,9 @@ ADAPTERS: Mapping[str, Adapter] = {
     "roles.data.option_chains.Feed": acts_case(_option_chains),
     "views.latest_key": value_case(_views),
     "client.load_wait": steps_case(_load, _load_step),
+    "client.refusal_wait": steps_case(_refusals, _refusal_step),
+    "client.unanswered": steps_case(lambda given, clock: given, _unanswered_step),
+    "helpers.reports.Resend": steps_case(_Reports, _reports_step),
 }
 
 #: The subjects this SDK carries, which design's coverage gate reads: a
@@ -944,6 +1167,9 @@ SUBJECTS: Sequence[str] = (
     "roles.data.option_chains.Feed",
     "views.latest_key",
     "client.load_wait",
+    "client.refusal_wait",
+    "client.unanswered",
+    "helpers.reports.Resend",
 )
 
 #: The modules beside `meridian.helpers` whose helpers and common logic are

@@ -1626,6 +1626,53 @@ def _encumbrance(value: Encumbrance, name: str) -> ops.Encumbrance:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExternalAccountsEvent:
+    """Every external account a connection reaches, as the connector sees it
+    now.
+
+    The SDK's form of the wire's ExternalAccountsEvent: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    accounts: Sequence[ExternalAccount] = ()
+
+
+def _external_accounts_event(value: ExternalAccountsEvent, name: str) -> ops.ExternalAccountsEvent:
+    """A ExternalAccountsEvent as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ExternalAccountsEvent):
+        raise TypeError(f"{name} is a meridian.ExternalAccountsEvent, not {type(value).__name__}")
+    return ops.ExternalAccountsEvent(
+        accounts=[_external_account(each, f"{name}.accounts[{i}]") for i, each in enumerate(value.accounts)],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExternalAccount:
+    """One account a connection reaches, as the custodian presents it.
+
+    The SDK's form of the wire's ExternalAccount: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    external_account_id: str = ""
+    name: str = ""
+    account_kind: ops.AccountKind | str | None = None
+    account_kind_as_reported: ops.AsReported | None = None
+
+
+def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
+    """A ExternalAccount as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, ExternalAccount):
+        raise TypeError(f"{name} is a meridian.ExternalAccount, not {type(value).__name__}")
+    return ops.ExternalAccount(
+        external_account_id=value.external_account_id,
+        name=value.name,
+        account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
+        account_kind_as_reported=value.account_kind_as_reported,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Factor:
     """Contract v29 (W10.4): one month's factor of a pool or a REMIC class,
     as the agency publishes it; current face is original face times the
@@ -1880,6 +1927,40 @@ def _locate_use(value: LocateUse, name: str) -> ops.LocateUse:
         kind=_enum(ops.LocateUseKind, value.kind, f"{name}.kind"),
         quantity=_decimal(value.quantity, f"{name}.quantity"),
         order_id=value.order_id,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class MissingInstrumentDetectedEvent:
+    """A resolution missed.
+
+    The SDK's form of the wire's MissingInstrumentDetectedEvent: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    source: str = ""
+    asset_class: ops.AssetClass | str | None = None
+    identifiers: Sequence[ops.Identifier] = ()
+    as_of_ns: int = 0
+    publisher_instance_id: str = ""
+    reason: ops.MissReason | str | None = None
+    observed_at_ns: int = 0
+    asset_class_as_reported: ops.AsReported | None = None
+
+
+def _missing_instrument_detected_event(value: MissingInstrumentDetectedEvent, name: str) -> ops.MissingInstrumentDetectedEvent:
+    """A MissingInstrumentDetectedEvent as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, MissingInstrumentDetectedEvent):
+        raise TypeError(f"{name} is a meridian.MissingInstrumentDetectedEvent, not {type(value).__name__}")
+    return ops.MissingInstrumentDetectedEvent(
+        source=value.source,
+        asset_class=_enum(ops.AssetClass, value.asset_class, f"{name}.asset_class"),
+        identifiers=list(value.identifiers),
+        as_of_ns=value.as_of_ns,
+        publisher_instance_id=value.publisher_instance_id,
+        reason=_enum(ops.MissReason, value.reason, f"{name}.reason"),
+        observed_at_ns=value.observed_at_ns,
+        asset_class_as_reported=value.asset_class_as_reported,
     )
 
 
@@ -2183,6 +2264,7 @@ class Rate:
     volume: Money | None = None
     transaction_count: int | None = None
     percentiles: Sequence[RatePercentile] = ()
+    published_by: str = ""
 
 
 def _rate(value: Rate, name: str) -> ops.Rate:
@@ -2200,6 +2282,7 @@ def _rate(value: Rate, name: str) -> ops.Rate:
         volume=None if value.volume is None else _money(value.volume, f"{name}.volume"),
         **_stated(transaction_count=value.transaction_count),
         percentiles=[_rate_percentile(each, f"{name}.percentiles[{i}]") for i, each in enumerate(value.percentiles)],
+        published_by=value.published_by,
     )
 
 
@@ -2529,6 +2612,46 @@ def _statistic(value: Statistic, name: str) -> ops.Statistic:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SyncStatusEvent:
+    """How fresh a connected account's data is, as reported by the rail.
+
+    The SDK's form of the wire's SyncStatusEvent: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    source: str = ""
+    account_id: str = ""
+    last_synced_at_ns: int = 0
+    connection_healthy: bool = False
+    status_detail: str = ""
+    observed_at_ns: int = 0
+    external_account_id: str = ""
+    state: ops.SyncState | str | None = None
+    holdings_as_of_ns: int = 0
+    history_as_of_ns: int = 0
+    history_from: date | str = ""
+
+
+def _sync_status_event(value: SyncStatusEvent, name: str) -> ops.SyncStatusEvent:
+    """A SyncStatusEvent as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, SyncStatusEvent):
+        raise TypeError(f"{name} is a meridian.SyncStatusEvent, not {type(value).__name__}")
+    return ops.SyncStatusEvent(
+        source=value.source,
+        account_id=value.account_id,
+        last_synced_at_ns=value.last_synced_at_ns,
+        connection_healthy=value.connection_healthy,
+        status_detail=value.status_detail,
+        observed_at_ns=value.observed_at_ns,
+        external_account_id=value.external_account_id,
+        state=_enum(ops.SyncState, value.state, f"{name}.state"),
+        holdings_as_of_ns=value.holdings_as_of_ns,
+        history_as_of_ns=value.history_as_of_ns,
+        history_from=_date(value.history_from, f"{name}.history_from"),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Trade:
     """One trade as its source reported it.
 
@@ -2655,142 +2778,24 @@ def _quote_at_trade(value: QuoteAtTrade, name: str) -> ops.QuoteAtTrade:
 
 
 @dataclass(frozen=True, kw_only=True)
-class EventGroupMemberBound:
-    """One range member's bounds as its venue states them (contract v27;
-    ruling 464): the binary event contract template's floor, cap and
-    bound_unit.
+class VenueCatalogueEvent:
+    """W11.20.
 
-    The SDK's form of the wire's EventGroupMemberBound: a number as a Decimal, an amount
+    The SDK's form of the wire's VenueCatalogueEvent: a number as a Decimal, an amount
     as a Money, an enum as its value or name, each converted and refused
     naming its path, as a request's own field is."""
 
-    instrument_id: str = ""
-    floor: EventContractBound | None = None
-    cap: EventContractBound | None = None
-    bound_unit: str = ""
+    catalogue: VenueCatalogue | None = None
+    publisher_instance_id: str = ""
 
 
-def _event_group_member_bound(value: EventGroupMemberBound, name: str) -> ops.EventGroupMemberBound:
-    """A EventGroupMemberBound as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, EventGroupMemberBound):
-        raise TypeError(f"{name} is a meridian.EventGroupMemberBound, not {type(value).__name__}")
-    return ops.EventGroupMemberBound(
-        instrument_id=value.instrument_id,
-        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
-        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
-        bound_unit=value.bound_unit,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class EventContractBound:
-    """One bound of a range market (A4): Kalshi's `greater` and
-    `greater_or_equal` are inclusive false and true.
-
-    The SDK's form of the wire's EventContractBound: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    value: Decimal | int
-    inclusive: bool = False
-
-
-def _event_contract_bound(value: EventContractBound, name: str) -> ops.EventContractBound:
-    """A EventContractBound as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, EventContractBound):
-        raise TypeError(f"{name} is a meridian.EventContractBound, not {type(value).__name__}")
-    return ops.EventContractBound(
-        value=_decimal(value.value, f"{name}.value"),
-        inclusive=value.inclusive,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Finality:
-    """An execution's finality: a level, and when it reached it.
-
-    The SDK's form of the wire's Finality: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    level: ops.FinalityLevel | str | None = None
-    at_ns: int = 0
-
-
-def _finality(value: Finality, name: str) -> ops.Finality:
-    """A Finality as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, Finality):
-        raise TypeError(f"{name} is a meridian.Finality, not {type(value).__name__}")
-    return ops.Finality(
-        level=_enum(ops.FinalityLevel, value.level, f"{name}.level"),
-        at_ns=value.at_ns,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ExternalAccount:
-    """One account a connection reaches, as the custodian presents it.
-
-    The SDK's form of the wire's ExternalAccount: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    external_account_id: str = ""
-    name: str = ""
-    account_kind: ops.AccountKind | str | None = None
-    account_kind_as_reported: ops.AsReported | None = None
-
-
-def _external_account(value: ExternalAccount, name: str) -> ops.ExternalAccount:
-    """A ExternalAccount as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, ExternalAccount):
-        raise TypeError(f"{name} is a meridian.ExternalAccount, not {type(value).__name__}")
-    return ops.ExternalAccount(
-        external_account_id=value.external_account_id,
-        name=value.name,
-        account_kind=_enum(ops.AccountKind, value.account_kind, f"{name}.account_kind"),
-        account_kind_as_reported=value.account_kind_as_reported,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LatencySnapshot:
-    """One histogram snapshot over an interval: a session's metric, or a
-    dataset's age at a hop.
-
-    The SDK's form of the wire's LatencySnapshot: a number as a Decimal, an amount
-    as a Money, an enum as its value or name, each converted and refused
-    naming its path, as a request's own field is."""
-
-    interval_start_ns: int = 0
-    interval_ns: int = 0
-    session: str = ""
-    dataset: str = ""
-    hop: ops.AgeHop | str | None = None
-    metric: ops.LatencyMetric | str | None = None
-    histogram: ops.LatencyHistogram | None = None
-    counters: ops.LatencyCounters | None = None
-    clock_skew_ns: int = 0
-    alive_at_ns: int = 0
-    ceilings: ops.LatencyCeilings | None = None
-
-
-def _latency_snapshot(value: LatencySnapshot, name: str) -> ops.LatencySnapshot:
-    """A LatencySnapshot as the wire carries it, or refused naming `name`."""
-    if not isinstance(value, LatencySnapshot):
-        raise TypeError(f"{name} is a meridian.LatencySnapshot, not {type(value).__name__}")
-    return ops.LatencySnapshot(
-        interval_start_ns=value.interval_start_ns,
-        interval_ns=value.interval_ns,
-        session=value.session,
-        dataset=value.dataset,
-        hop=_enum(ops.AgeHop, value.hop, f"{name}.hop"),
-        metric=_enum(ops.LatencyMetric, value.metric, f"{name}.metric"),
-        histogram=value.histogram,
-        counters=value.counters,
-        clock_skew_ns=value.clock_skew_ns,
-        alive_at_ns=value.alive_at_ns,
-        ceilings=value.ceilings,
+def _venue_catalogue_event(value: VenueCatalogueEvent, name: str) -> ops.VenueCatalogueEvent:
+    """A VenueCatalogueEvent as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, VenueCatalogueEvent):
+        raise TypeError(f"{name} is a meridian.VenueCatalogueEvent, not {type(value).__name__}")
+    return ops.VenueCatalogueEvent(
+        catalogue=None if value.catalogue is None else _venue_catalogue(value.catalogue, f"{name}.catalogue"),
+        publisher_instance_id=value.publisher_instance_id,
     )
 
 
@@ -2945,6 +2950,120 @@ def _venue_eligibility(value: VenueEligibility, name: str) -> ops.VenueEligibili
         stated_at_ns=value.stated_at_ns,
         borrow_status=_enum(ops.BorrowStatus, value.borrow_status, f"{name}.borrow_status"),
         options_level=value.options_level,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class EventGroupMemberBound:
+    """One range member's bounds as its venue states them (contract v27;
+    ruling 464): the binary event contract template's floor, cap and
+    bound_unit.
+
+    The SDK's form of the wire's EventGroupMemberBound: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    instrument_id: str = ""
+    floor: EventContractBound | None = None
+    cap: EventContractBound | None = None
+    bound_unit: str = ""
+
+
+def _event_group_member_bound(value: EventGroupMemberBound, name: str) -> ops.EventGroupMemberBound:
+    """A EventGroupMemberBound as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, EventGroupMemberBound):
+        raise TypeError(f"{name} is a meridian.EventGroupMemberBound, not {type(value).__name__}")
+    return ops.EventGroupMemberBound(
+        instrument_id=value.instrument_id,
+        floor=None if value.floor is None else _event_contract_bound(value.floor, f"{name}.floor"),
+        cap=None if value.cap is None else _event_contract_bound(value.cap, f"{name}.cap"),
+        bound_unit=value.bound_unit,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class EventContractBound:
+    """One bound of a range market (A4): Kalshi's `greater` and
+    `greater_or_equal` are inclusive false and true.
+
+    The SDK's form of the wire's EventContractBound: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    value: Decimal | int
+    inclusive: bool = False
+
+
+def _event_contract_bound(value: EventContractBound, name: str) -> ops.EventContractBound:
+    """A EventContractBound as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, EventContractBound):
+        raise TypeError(f"{name} is a meridian.EventContractBound, not {type(value).__name__}")
+    return ops.EventContractBound(
+        value=_decimal(value.value, f"{name}.value"),
+        inclusive=value.inclusive,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Finality:
+    """An execution's finality: a level, and when it reached it.
+
+    The SDK's form of the wire's Finality: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    level: ops.FinalityLevel | str | None = None
+    at_ns: int = 0
+
+
+def _finality(value: Finality, name: str) -> ops.Finality:
+    """A Finality as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, Finality):
+        raise TypeError(f"{name} is a meridian.Finality, not {type(value).__name__}")
+    return ops.Finality(
+        level=_enum(ops.FinalityLevel, value.level, f"{name}.level"),
+        at_ns=value.at_ns,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LatencySnapshot:
+    """One histogram snapshot over an interval: a session's metric, or a
+    dataset's age at a hop.
+
+    The SDK's form of the wire's LatencySnapshot: a number as a Decimal, an amount
+    as a Money, an enum as its value or name, each converted and refused
+    naming its path, as a request's own field is."""
+
+    interval_start_ns: int = 0
+    interval_ns: int = 0
+    session: str = ""
+    dataset: str = ""
+    hop: ops.AgeHop | str | None = None
+    metric: ops.LatencyMetric | str | None = None
+    histogram: ops.LatencyHistogram | None = None
+    counters: ops.LatencyCounters | None = None
+    clock_skew_ns: int = 0
+    alive_at_ns: int = 0
+    ceilings: ops.LatencyCeilings | None = None
+
+
+def _latency_snapshot(value: LatencySnapshot, name: str) -> ops.LatencySnapshot:
+    """A LatencySnapshot as the wire carries it, or refused naming `name`."""
+    if not isinstance(value, LatencySnapshot):
+        raise TypeError(f"{name} is a meridian.LatencySnapshot, not {type(value).__name__}")
+    return ops.LatencySnapshot(
+        interval_start_ns=value.interval_start_ns,
+        interval_ns=value.interval_ns,
+        session=value.session,
+        dataset=value.dataset,
+        hop=_enum(ops.AgeHop, value.hop, f"{name}.hop"),
+        metric=_enum(ops.LatencyMetric, value.metric, f"{name}.metric"),
+        histogram=value.histogram,
+        counters=value.counters,
+        clock_skew_ns=value.clock_skew_ns,
+        alive_at_ns=value.alive_at_ns,
+        ceilings=value.ceilings,
     )
 
 
@@ -3530,6 +3649,19 @@ class Operations:
         )
         return await self._operate(self._operations().DontKnowExecution, params)
 
+    async def find_instruments(
+        self: _Acting,
+        *,
+        query: str = "",
+        limit: int = 0,
+    ) -> ops.FindInstrumentsResult:
+        """W3.34: W3.34 (a preview): a plugin finds the deployment's instrument (preview)."""
+        params = ops.FindInstrumentsParams(
+            query=query,
+            limit=limit,
+        )
+        return await self._operate(self._operations().FindInstruments, params)
+
     async def hand_off_booking(
         self: _Acting,
         *,
@@ -3804,6 +3936,21 @@ class Operations:
             since=since,
         )
         return await self._operate(self._operations().ListCustodialPositions, params)
+
+    async def list_dataset_subjects(
+        self: _Acting,
+        *,
+        dataset: str = "",
+        cursor: str = "",
+        limit: int = 0,
+    ) -> ops.ListDatasetSubjectsResult:
+        """W10.9: W10.9: the subjects a dataset holds, a page at a time after a (preview)."""
+        params = ops.ListDatasetSubjectsParams(
+            dataset=dataset,
+            cursor=cursor,
+            limit=limit,
+        )
+        return await self._operate(self._operations().ListDatasetSubjects, params)
 
     async def list_datasets(
         self: _Acting,
@@ -4954,6 +5101,19 @@ class Operations:
         )
         return await self._operate(self._operations().RecordEncumbrances, params)
 
+    async def record_external_accounts(
+        self: _Acting,
+        *,
+        accounts: ExternalAccountsEvent | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordExternalAccountsResult:
+        """W2.8: A custody plugin's sidecar asks the conductor to keep the accounts its (preview)."""
+        params = ops.RecordExternalAccountsParams(
+            accounts=None if accounts is None else _external_accounts_event(accounts, "accounts"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordExternalAccounts, params)
+
     async def record_factors(
         self: _Acting,
         *,
@@ -5173,6 +5333,19 @@ class Operations:
         )
         return await self._operate(self._operations().RecordLocateUse, params)
 
+    async def record_missing_instrument(
+        self: _Acting,
+        *,
+        miss: MissingInstrumentDetectedEvent | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordMissingInstrumentResult:
+        """W3.2: A plugin's sidecar asks the instrument store to keep a resolution it (preview)."""
+        params = ops.RecordMissingInstrumentParams(
+            miss=None if miss is None else _missing_instrument_detected_event(miss, "miss"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordMissingInstrument, params)
+
     async def record_opening_balance(
         self: _Acting,
         *,
@@ -5212,6 +5385,7 @@ class Operations:
         venue_order_id: str = "",
         origin: ops.OrderOrigin | str | None = None,
         idempotency_key: str = "",
+        quote_currency_instrument_id: str = "",
         acting_for: str | None = None,
     ) -> ops.RecordOrderResult:
         """W11.2: W11.2. A fact: never through the gate. By the `oms`, for a user, naming (stable)."""
@@ -5227,6 +5401,7 @@ class Operations:
             venue_order_id=venue_order_id,
             origin=_enum(ops.OrderOrigin, origin, "origin"),
             idempotency_key=idempotency_key,
+            quote_currency_instrument_id=quote_currency_instrument_id,
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RecordOrder, params)
@@ -5399,6 +5574,19 @@ class Operations:
         )
         return await self._operate(self._operations().RecordStatistics, params)
 
+    async def record_sync_status(
+        self: _Acting,
+        *,
+        status: SyncStatusEvent | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordSyncStatusResult:
+        """W2.1: A custody plugin's sidecar asks the street to keep a sync status (contract (preview)."""
+        params = ops.RecordSyncStatusParams(
+            status=None if status is None else _sync_status_event(status, "status"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordSyncStatus, params)
+
     async def record_trades(
         self: _Acting,
         *,
@@ -5414,6 +5602,19 @@ class Operations:
             acting_for=_assertion(acting_for),
         )
         return await self._operate(self._operations().RecordTrades, params)
+
+    async def record_venue_catalogue(
+        self: _Acting,
+        *,
+        catalogue: VenueCatalogueEvent | None = None,
+        acting_for: str | None = None,
+    ) -> ops.RecordVenueCatalogueResult:
+        """W11.20: A connectivity plugin's sidecar asks the conductor to keep its venue (preview)."""
+        params = ops.RecordVenueCatalogueParams(
+            catalogue=None if catalogue is None else _venue_catalogue_event(catalogue, "catalogue"),
+            acting_for=_assertion(acting_for),
+        )
+        return await self._operate(self._operations().RecordVenueCatalogue, params)
 
     async def release_lifecycle_event(
         self: _Acting,

@@ -622,6 +622,219 @@ class UnansweredReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     UNANSWERED_REASON_BEYOND_HISTORY: _ClassVar[UnansweredReason]
     UNANSWERED_REASON_NOT_KEPT: _ClassVar[UnansweredReason]
     UNANSWERED_REASON_QUARANTINED: _ClassVar[UnansweredReason]
+    UNANSWERED_REASON_NOT_ASKED: _ClassVar[UnansweredReason]
+    UNANSWERED_REASON_ASKED_ANOTHER_DATASET: _ClassVar[UnansweredReason]
+
+class AssetClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ASSET_CLASS_UNSPECIFIED: _ClassVar[AssetClass]
+    ASSET_CLASS_EQUITY: _ClassVar[AssetClass]
+    ASSET_CLASS_DEBT: _ClassVar[AssetClass]
+    ASSET_CLASS_FUND: _ClassVar[AssetClass]
+    ASSET_CLASS_DERIVATIVE: _ClassVar[AssetClass]
+    ASSET_CLASS_CRYPTO_ASSET: _ClassVar[AssetClass]
+    ASSET_CLASS_EVENT_CONTRACT: _ClassVar[AssetClass]
+    ASSET_CLASS_CASH: _ClassVar[AssetClass]
+    ASSET_CLASS_REFERENTIAL: _ClassVar[AssetClass]
+
+class InstrumentLifecycleState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    INSTRUMENT_LIFECYCLE_STATE_UNSPECIFIED: _ClassVar[InstrumentLifecycleState]
+    INSTRUMENT_LIFECYCLE_STATE_DEFINE: _ClassVar[InstrumentLifecycleState]
+    INSTRUMENT_LIFECYCLE_STATE_ACTIVE: _ClassVar[InstrumentLifecycleState]
+    INSTRUMENT_LIFECYCLE_STATE_DECOMMISSIONED: _ClassVar[InstrumentLifecycleState]
+    INSTRUMENT_LIFECYCLE_STATE_EXPIRED: _ClassVar[InstrumentLifecycleState]
+
+class InstrumentField(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    INSTRUMENT_FIELD_UNSPECIFIED: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_ASSET_CLASS: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_CURRENCY: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_DESCRIPTION: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_IDENTIFIER: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_INSTRUMENT_TYPE: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_MONEY_MARKET_FUND: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_BINARY_EVENT_CONTRACT: _ClassVar[InstrumentField]
+    INSTRUMENT_FIELD_BOND: _ClassVar[InstrumentField]
+
+class InstrumentType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    INSTRUMENT_TYPE_UNSPECIFIED: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_MONEY_MARKET_FUND: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_BINARY_EVENT_CONTRACT: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_INTEREST_RATE: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_RATE_CURVE: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_INDEX: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_LISTED_OPTION: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_FUTURE: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_FUTURE_OPTION: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_COMMODITY: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_BOND: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_MBS_POOL: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_TBA: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_CMO_TRANCHE: _ClassVar[InstrumentType]
+    INSTRUMENT_TYPE_CERTIFICATE_OF_DEPOSIT: _ClassVar[InstrumentType]
+
+class MoneyMarketFundCategory(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MONEY_MARKET_FUND_CATEGORY_UNSPECIFIED: _ClassVar[MoneyMarketFundCategory]
+    MONEY_MARKET_FUND_CATEGORY_GOVERNMENT: _ClassVar[MoneyMarketFundCategory]
+    MONEY_MARKET_FUND_CATEGORY_PRIME: _ClassVar[MoneyMarketFundCategory]
+    MONEY_MARKET_FUND_CATEGORY_TAX_EXEMPT: _ClassVar[MoneyMarketFundCategory]
+
+class MoneyMarketFundInvestors(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MONEY_MARKET_FUND_INVESTORS_UNSPECIFIED: _ClassVar[MoneyMarketFundInvestors]
+    MONEY_MARKET_FUND_INVESTORS_RETAIL: _ClassVar[MoneyMarketFundInvestors]
+    MONEY_MARKET_FUND_INVESTORS_INSTITUTIONAL: _ClassVar[MoneyMarketFundInvestors]
+
+class MoneyMarketFundNav(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MONEY_MARKET_FUND_NAV_UNSPECIFIED: _ClassVar[MoneyMarketFundNav]
+    MONEY_MARKET_FUND_NAV_STABLE: _ClassVar[MoneyMarketFundNav]
+    MONEY_MARKET_FUND_NAV_FLOATING: _ClassVar[MoneyMarketFundNav]
+
+class LiquidityFeeRegime(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    LIQUIDITY_FEE_REGIME_UNSPECIFIED: _ClassVar[LiquidityFeeRegime]
+    LIQUIDITY_FEE_REGIME_MANDATORY: _ClassVar[LiquidityFeeRegime]
+    LIQUIDITY_FEE_REGIME_DISCRETIONARY: _ClassVar[LiquidityFeeRegime]
+    LIQUIDITY_FEE_REGIME_NONE: _ClassVar[LiquidityFeeRegime]
+
+class DebtSecurityType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    DEBT_SECURITY_TYPE_UNSPECIFIED: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TBILL: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TNOTE: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TBOND: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TIPS: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_FRN: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TINT: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_TPRN: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_FAC: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_FADN: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_CORP: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_YANK: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_GO: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_REV: _ClassVar[DebtSecurityType]
+    DEBT_SECURITY_TYPE_SUPRA: _ClassVar[DebtSecurityType]
+
+class IssuerType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ISSUER_TYPE_UNSPECIFIED: _ClassVar[IssuerType]
+    ISSUER_TYPE_SOVEREIGN: _ClassVar[IssuerType]
+    ISSUER_TYPE_AGENCY: _ClassVar[IssuerType]
+    ISSUER_TYPE_SUPRANATIONAL: _ClassVar[IssuerType]
+    ISSUER_TYPE_SUB_SOVEREIGN: _ClassVar[IssuerType]
+    ISSUER_TYPE_CORPORATE: _ClassVar[IssuerType]
+    ISSUER_TYPE_MUNICIPAL: _ClassVar[IssuerType]
+
+class CouponType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    COUPON_TYPE_UNSPECIFIED: _ClassVar[CouponType]
+    COUPON_TYPE_FIXED: _ClassVar[CouponType]
+    COUPON_TYPE_FLOATING: _ClassVar[CouponType]
+    COUPON_TYPE_ZERO: _ClassVar[CouponType]
+    COUPON_TYPE_STEP: _ClassVar[CouponType]
+
+class RecordDateRule(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RECORD_DATE_RULE_UNSPECIFIED: _ClassVar[RecordDateRule]
+    RECORD_DATE_RULE_CALENDAR_DAYS_BEFORE_PAYMENT: _ClassVar[RecordDateRule]
+    RECORD_DATE_RULE_BUSINESS_DAYS_BEFORE_PAYMENT: _ClassVar[RecordDateRule]
+    RECORD_DATE_RULE_LAST_DAY_OF_PRIOR_MONTH: _ClassVar[RecordDateRule]
+
+class Seniority(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SENIORITY_UNSPECIFIED: _ClassVar[Seniority]
+    SENIORITY_SECURED: _ClassVar[Seniority]
+    SENIORITY_SENIOR: _ClassVar[Seniority]
+    SENIORITY_SUBORDINATED: _ClassVar[Seniority]
+
+class RedemptionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REDEMPTION_KIND_UNSPECIFIED: _ClassVar[RedemptionKind]
+    REDEMPTION_KIND_MAKE_WHOLE: _ClassVar[RedemptionKind]
+    REDEMPTION_KIND_PAR: _ClassVar[RedemptionKind]
+    REDEMPTION_KIND_PREMIUM: _ClassVar[RedemptionKind]
+    REDEMPTION_KIND_SINKING_FUND: _ClassVar[RedemptionKind]
+
+class RedemptionStyle(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REDEMPTION_STYLE_UNSPECIFIED: _ClassVar[RedemptionStyle]
+    REDEMPTION_STYLE_ONE_DATE: _ClassVar[RedemptionStyle]
+    REDEMPTION_STYLE_BERMUDAN: _ClassVar[RedemptionStyle]
+    REDEMPTION_STYLE_CONTINUOUS: _ClassVar[RedemptionStyle]
+
+class FederalTaxStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FEDERAL_TAX_STATUS_UNSPECIFIED: _ClassVar[FederalTaxStatus]
+    FEDERAL_TAX_STATUS_EXEMPT: _ClassVar[FederalTaxStatus]
+    FEDERAL_TAX_STATUS_TAXABLE: _ClassVar[FederalTaxStatus]
+
+class RefundingStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REFUNDING_STATUS_UNSPECIFIED: _ClassVar[RefundingStatus]
+    REFUNDING_STATUS_PRE_REFUNDED: _ClassVar[RefundingStatus]
+    REFUNDING_STATUS_ESCROWED_TO_MATURITY: _ClassVar[RefundingStatus]
+
+class PutOrCall(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PUT_OR_CALL_UNSPECIFIED: _ClassVar[PutOrCall]
+    PUT_OR_CALL_PUT: _ClassVar[PutOrCall]
+    PUT_OR_CALL_CALL: _ClassVar[PutOrCall]
+
+class ExerciseStyle(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    EXERCISE_STYLE_UNSPECIFIED: _ClassVar[ExerciseStyle]
+    EXERCISE_STYLE_AMERICAN: _ClassVar[ExerciseStyle]
+    EXERCISE_STYLE_EUROPEAN: _ClassVar[ExerciseStyle]
+
+class SettlementMethod(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SETTLEMENT_METHOD_UNSPECIFIED: _ClassVar[SettlementMethod]
+    SETTLEMENT_METHOD_PHYSICAL: _ClassVar[SettlementMethod]
+    SETTLEMENT_METHOD_CASH: _ClassVar[SettlementMethod]
+
+class SettlementTime(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SETTLEMENT_TIME_UNSPECIFIED: _ClassVar[SettlementTime]
+    SETTLEMENT_TIME_AM: _ClassVar[SettlementTime]
+    SETTLEMENT_TIME_PM: _ClassVar[SettlementTime]
+
+class MortgageAgency(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MORTGAGE_AGENCY_UNSPECIFIED: _ClassVar[MortgageAgency]
+    MORTGAGE_AGENCY_FNMA: _ClassVar[MortgageAgency]
+    MORTGAGE_AGENCY_FHLMC: _ClassVar[MortgageAgency]
+    MORTGAGE_AGENCY_GNMA: _ClassVar[MortgageAgency]
+
+class SifmaSettlementClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SIFMA_SETTLEMENT_CLASS_UNSPECIFIED: _ClassVar[SifmaSettlementClass]
+    SIFMA_SETTLEMENT_CLASS_A: _ClassVar[SifmaSettlementClass]
+    SIFMA_SETTLEMENT_CLASS_B: _ClassVar[SifmaSettlementClass]
+    SIFMA_SETTLEMENT_CLASS_C: _ClassVar[SifmaSettlementClass]
+    SIFMA_SETTLEMENT_CLASS_D: _ClassVar[SifmaSettlementClass]
+
+class PrincipalType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PRINCIPAL_TYPE_UNSPECIFIED: _ClassVar[PrincipalType]
+    PRINCIPAL_TYPE_SEQUENTIAL: _ClassVar[PrincipalType]
+    PRINCIPAL_TYPE_PAC: _ClassVar[PrincipalType]
+    PRINCIPAL_TYPE_TAC: _ClassVar[PrincipalType]
+    PRINCIPAL_TYPE_SUPPORT: _ClassVar[PrincipalType]
+    PRINCIPAL_TYPE_NOTIONAL: _ClassVar[PrincipalType]
+
+class InterestType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    INTEREST_TYPE_UNSPECIFIED: _ClassVar[InterestType]
+    INTEREST_TYPE_FIXED: _ClassVar[InterestType]
+    INTEREST_TYPE_FLOATER: _ClassVar[InterestType]
+    INTEREST_TYPE_INVERSE_FLOATER: _ClassVar[InterestType]
+    INTEREST_TYPE_IO: _ClassVar[InterestType]
+    INTEREST_TYPE_PO: _ClassVar[InterestType]
+    INTEREST_TYPE_Z: _ClassVar[InterestType]
 
 class AccountState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -870,24 +1083,6 @@ class TcaUnanswered(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TCA_UNANSWERED_NO_QUOTE: _ClassVar[TcaUnanswered]
     TCA_UNANSWERED_NOT_MEASURED: _ClassVar[TcaUnanswered]
 
-class InstrumentType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INSTRUMENT_TYPE_UNSPECIFIED: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_MONEY_MARKET_FUND: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_BINARY_EVENT_CONTRACT: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_INTEREST_RATE: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_RATE_CURVE: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_INDEX: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_LISTED_OPTION: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_FUTURE: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_FUTURE_OPTION: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_COMMODITY: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_BOND: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_MBS_POOL: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_TBA: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_CMO_TRANCHE: _ClassVar[InstrumentType]
-    INSTRUMENT_TYPE_CERTIFICATE_OF_DEPOSIT: _ClassVar[InstrumentType]
-
 class FilingKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     FILING_KIND_UNSPECIFIED: _ClassVar[FilingKind]
@@ -1039,199 +1234,6 @@ class RatingActionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RATING_ACTION_KIND_AFFIRMED: _ClassVar[RatingActionKind]
     RATING_ACTION_KIND_WITHDRAWN: _ClassVar[RatingActionKind]
 
-class AssetClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    ASSET_CLASS_UNSPECIFIED: _ClassVar[AssetClass]
-    ASSET_CLASS_EQUITY: _ClassVar[AssetClass]
-    ASSET_CLASS_DEBT: _ClassVar[AssetClass]
-    ASSET_CLASS_FUND: _ClassVar[AssetClass]
-    ASSET_CLASS_DERIVATIVE: _ClassVar[AssetClass]
-    ASSET_CLASS_CRYPTO_ASSET: _ClassVar[AssetClass]
-    ASSET_CLASS_EVENT_CONTRACT: _ClassVar[AssetClass]
-    ASSET_CLASS_CASH: _ClassVar[AssetClass]
-    ASSET_CLASS_REFERENTIAL: _ClassVar[AssetClass]
-
-class InstrumentLifecycleState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INSTRUMENT_LIFECYCLE_STATE_UNSPECIFIED: _ClassVar[InstrumentLifecycleState]
-    INSTRUMENT_LIFECYCLE_STATE_DEFINE: _ClassVar[InstrumentLifecycleState]
-    INSTRUMENT_LIFECYCLE_STATE_ACTIVE: _ClassVar[InstrumentLifecycleState]
-    INSTRUMENT_LIFECYCLE_STATE_DECOMMISSIONED: _ClassVar[InstrumentLifecycleState]
-    INSTRUMENT_LIFECYCLE_STATE_EXPIRED: _ClassVar[InstrumentLifecycleState]
-
-class InstrumentField(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INSTRUMENT_FIELD_UNSPECIFIED: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_ASSET_CLASS: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_CURRENCY: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_DESCRIPTION: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_IDENTIFIER: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_INSTRUMENT_TYPE: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_MONEY_MARKET_FUND: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_BINARY_EVENT_CONTRACT: _ClassVar[InstrumentField]
-    INSTRUMENT_FIELD_BOND: _ClassVar[InstrumentField]
-
-class MoneyMarketFundCategory(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    MONEY_MARKET_FUND_CATEGORY_UNSPECIFIED: _ClassVar[MoneyMarketFundCategory]
-    MONEY_MARKET_FUND_CATEGORY_GOVERNMENT: _ClassVar[MoneyMarketFundCategory]
-    MONEY_MARKET_FUND_CATEGORY_PRIME: _ClassVar[MoneyMarketFundCategory]
-    MONEY_MARKET_FUND_CATEGORY_TAX_EXEMPT: _ClassVar[MoneyMarketFundCategory]
-
-class MoneyMarketFundInvestors(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    MONEY_MARKET_FUND_INVESTORS_UNSPECIFIED: _ClassVar[MoneyMarketFundInvestors]
-    MONEY_MARKET_FUND_INVESTORS_RETAIL: _ClassVar[MoneyMarketFundInvestors]
-    MONEY_MARKET_FUND_INVESTORS_INSTITUTIONAL: _ClassVar[MoneyMarketFundInvestors]
-
-class MoneyMarketFundNav(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    MONEY_MARKET_FUND_NAV_UNSPECIFIED: _ClassVar[MoneyMarketFundNav]
-    MONEY_MARKET_FUND_NAV_STABLE: _ClassVar[MoneyMarketFundNav]
-    MONEY_MARKET_FUND_NAV_FLOATING: _ClassVar[MoneyMarketFundNav]
-
-class LiquidityFeeRegime(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    LIQUIDITY_FEE_REGIME_UNSPECIFIED: _ClassVar[LiquidityFeeRegime]
-    LIQUIDITY_FEE_REGIME_MANDATORY: _ClassVar[LiquidityFeeRegime]
-    LIQUIDITY_FEE_REGIME_DISCRETIONARY: _ClassVar[LiquidityFeeRegime]
-    LIQUIDITY_FEE_REGIME_NONE: _ClassVar[LiquidityFeeRegime]
-
-class DebtSecurityType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    DEBT_SECURITY_TYPE_UNSPECIFIED: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TBILL: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TNOTE: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TBOND: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TIPS: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_FRN: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TINT: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_TPRN: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_FAC: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_FADN: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_CORP: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_YANK: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_GO: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_REV: _ClassVar[DebtSecurityType]
-    DEBT_SECURITY_TYPE_SUPRA: _ClassVar[DebtSecurityType]
-
-class IssuerType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    ISSUER_TYPE_UNSPECIFIED: _ClassVar[IssuerType]
-    ISSUER_TYPE_SOVEREIGN: _ClassVar[IssuerType]
-    ISSUER_TYPE_AGENCY: _ClassVar[IssuerType]
-    ISSUER_TYPE_SUPRANATIONAL: _ClassVar[IssuerType]
-    ISSUER_TYPE_SUB_SOVEREIGN: _ClassVar[IssuerType]
-    ISSUER_TYPE_CORPORATE: _ClassVar[IssuerType]
-    ISSUER_TYPE_MUNICIPAL: _ClassVar[IssuerType]
-
-class CouponType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    COUPON_TYPE_UNSPECIFIED: _ClassVar[CouponType]
-    COUPON_TYPE_FIXED: _ClassVar[CouponType]
-    COUPON_TYPE_FLOATING: _ClassVar[CouponType]
-    COUPON_TYPE_ZERO: _ClassVar[CouponType]
-    COUPON_TYPE_STEP: _ClassVar[CouponType]
-
-class RecordDateRule(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    RECORD_DATE_RULE_UNSPECIFIED: _ClassVar[RecordDateRule]
-    RECORD_DATE_RULE_CALENDAR_DAYS_BEFORE_PAYMENT: _ClassVar[RecordDateRule]
-    RECORD_DATE_RULE_BUSINESS_DAYS_BEFORE_PAYMENT: _ClassVar[RecordDateRule]
-    RECORD_DATE_RULE_LAST_DAY_OF_PRIOR_MONTH: _ClassVar[RecordDateRule]
-
-class Seniority(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    SENIORITY_UNSPECIFIED: _ClassVar[Seniority]
-    SENIORITY_SECURED: _ClassVar[Seniority]
-    SENIORITY_SENIOR: _ClassVar[Seniority]
-    SENIORITY_SUBORDINATED: _ClassVar[Seniority]
-
-class RedemptionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    REDEMPTION_KIND_UNSPECIFIED: _ClassVar[RedemptionKind]
-    REDEMPTION_KIND_MAKE_WHOLE: _ClassVar[RedemptionKind]
-    REDEMPTION_KIND_PAR: _ClassVar[RedemptionKind]
-    REDEMPTION_KIND_PREMIUM: _ClassVar[RedemptionKind]
-    REDEMPTION_KIND_SINKING_FUND: _ClassVar[RedemptionKind]
-
-class RedemptionStyle(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    REDEMPTION_STYLE_UNSPECIFIED: _ClassVar[RedemptionStyle]
-    REDEMPTION_STYLE_ONE_DATE: _ClassVar[RedemptionStyle]
-    REDEMPTION_STYLE_BERMUDAN: _ClassVar[RedemptionStyle]
-    REDEMPTION_STYLE_CONTINUOUS: _ClassVar[RedemptionStyle]
-
-class FederalTaxStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    FEDERAL_TAX_STATUS_UNSPECIFIED: _ClassVar[FederalTaxStatus]
-    FEDERAL_TAX_STATUS_EXEMPT: _ClassVar[FederalTaxStatus]
-    FEDERAL_TAX_STATUS_TAXABLE: _ClassVar[FederalTaxStatus]
-
-class RefundingStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    REFUNDING_STATUS_UNSPECIFIED: _ClassVar[RefundingStatus]
-    REFUNDING_STATUS_PRE_REFUNDED: _ClassVar[RefundingStatus]
-    REFUNDING_STATUS_ESCROWED_TO_MATURITY: _ClassVar[RefundingStatus]
-
-class PutOrCall(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    PUT_OR_CALL_UNSPECIFIED: _ClassVar[PutOrCall]
-    PUT_OR_CALL_PUT: _ClassVar[PutOrCall]
-    PUT_OR_CALL_CALL: _ClassVar[PutOrCall]
-
-class ExerciseStyle(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    EXERCISE_STYLE_UNSPECIFIED: _ClassVar[ExerciseStyle]
-    EXERCISE_STYLE_AMERICAN: _ClassVar[ExerciseStyle]
-    EXERCISE_STYLE_EUROPEAN: _ClassVar[ExerciseStyle]
-
-class SettlementMethod(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    SETTLEMENT_METHOD_UNSPECIFIED: _ClassVar[SettlementMethod]
-    SETTLEMENT_METHOD_PHYSICAL: _ClassVar[SettlementMethod]
-    SETTLEMENT_METHOD_CASH: _ClassVar[SettlementMethod]
-
-class SettlementTime(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    SETTLEMENT_TIME_UNSPECIFIED: _ClassVar[SettlementTime]
-    SETTLEMENT_TIME_AM: _ClassVar[SettlementTime]
-    SETTLEMENT_TIME_PM: _ClassVar[SettlementTime]
-
-class MortgageAgency(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    MORTGAGE_AGENCY_UNSPECIFIED: _ClassVar[MortgageAgency]
-    MORTGAGE_AGENCY_FNMA: _ClassVar[MortgageAgency]
-    MORTGAGE_AGENCY_FHLMC: _ClassVar[MortgageAgency]
-    MORTGAGE_AGENCY_GNMA: _ClassVar[MortgageAgency]
-
-class SifmaSettlementClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    SIFMA_SETTLEMENT_CLASS_UNSPECIFIED: _ClassVar[SifmaSettlementClass]
-    SIFMA_SETTLEMENT_CLASS_A: _ClassVar[SifmaSettlementClass]
-    SIFMA_SETTLEMENT_CLASS_B: _ClassVar[SifmaSettlementClass]
-    SIFMA_SETTLEMENT_CLASS_C: _ClassVar[SifmaSettlementClass]
-    SIFMA_SETTLEMENT_CLASS_D: _ClassVar[SifmaSettlementClass]
-
-class PrincipalType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    PRINCIPAL_TYPE_UNSPECIFIED: _ClassVar[PrincipalType]
-    PRINCIPAL_TYPE_SEQUENTIAL: _ClassVar[PrincipalType]
-    PRINCIPAL_TYPE_PAC: _ClassVar[PrincipalType]
-    PRINCIPAL_TYPE_TAC: _ClassVar[PrincipalType]
-    PRINCIPAL_TYPE_SUPPORT: _ClassVar[PrincipalType]
-    PRINCIPAL_TYPE_NOTIONAL: _ClassVar[PrincipalType]
-
-class InterestType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INTEREST_TYPE_UNSPECIFIED: _ClassVar[InterestType]
-    INTEREST_TYPE_FIXED: _ClassVar[InterestType]
-    INTEREST_TYPE_FLOATER: _ClassVar[InterestType]
-    INTEREST_TYPE_INVERSE_FLOATER: _ClassVar[InterestType]
-    INTEREST_TYPE_IO: _ClassVar[InterestType]
-    INTEREST_TYPE_PO: _ClassVar[InterestType]
-    INTEREST_TYPE_Z: _ClassVar[InterestType]
-
 class ReplacementCause(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     REPLACEMENT_CAUSE_UNSPECIFIED: _ClassVar[ReplacementCause]
@@ -1274,6 +1276,8 @@ class StatisticKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     STATISTIC_KIND_BLOCK_VOLUME: _ClassVar[StatisticKind]
     STATISTIC_KIND_SHORT_VOLUME: _ClassVar[StatisticKind]
     STATISTIC_KIND_TOTAL_VOLUME: _ClassVar[StatisticKind]
+    STATISTIC_KIND_SHORT_INTEREST: _ClassVar[StatisticKind]
+    STATISTIC_KIND_FAILS_TO_DELIVER: _ClassVar[StatisticKind]
 
 class SyncState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -1435,6 +1439,12 @@ class AccountKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ACCOUNT_KIND_MARGIN: _ClassVar[AccountKind]
     ACCOUNT_KIND_RETIREMENT: _ClassVar[AccountKind]
 
+class MissReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MISS_REASON_UNSPECIFIED: _ClassVar[MissReason]
+    MISS_REASON_NOT_FOUND: _ClassVar[MissReason]
+    MISS_REASON_AMBIGUOUS: _ClassVar[MissReason]
+
 class AgeHop(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     AGE_HOP_UNSPECIFIED: _ClassVar[AgeHop]
@@ -1453,12 +1463,6 @@ class LatencyMetric(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     LATENCY_METRIC_ORDER_ACK: _ClassVar[LatencyMetric]
     LATENCY_METRIC_FILL_DELAY: _ClassVar[LatencyMetric]
     LATENCY_METRIC_AGE: _ClassVar[LatencyMetric]
-
-class MissReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    MISS_REASON_UNSPECIFIED: _ClassVar[MissReason]
-    MISS_REASON_NOT_FOUND: _ClassVar[MissReason]
-    MISS_REASON_AMBIGUOUS: _ClassVar[MissReason]
 
 class SeriesRequestCause(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -1878,6 +1882,144 @@ UNANSWERED_REASON_UNRESOLVED: UnansweredReason
 UNANSWERED_REASON_BEYOND_HISTORY: UnansweredReason
 UNANSWERED_REASON_NOT_KEPT: UnansweredReason
 UNANSWERED_REASON_QUARANTINED: UnansweredReason
+UNANSWERED_REASON_NOT_ASKED: UnansweredReason
+UNANSWERED_REASON_ASKED_ANOTHER_DATASET: UnansweredReason
+ASSET_CLASS_UNSPECIFIED: AssetClass
+ASSET_CLASS_EQUITY: AssetClass
+ASSET_CLASS_DEBT: AssetClass
+ASSET_CLASS_FUND: AssetClass
+ASSET_CLASS_DERIVATIVE: AssetClass
+ASSET_CLASS_CRYPTO_ASSET: AssetClass
+ASSET_CLASS_EVENT_CONTRACT: AssetClass
+ASSET_CLASS_CASH: AssetClass
+ASSET_CLASS_REFERENTIAL: AssetClass
+INSTRUMENT_LIFECYCLE_STATE_UNSPECIFIED: InstrumentLifecycleState
+INSTRUMENT_LIFECYCLE_STATE_DEFINE: InstrumentLifecycleState
+INSTRUMENT_LIFECYCLE_STATE_ACTIVE: InstrumentLifecycleState
+INSTRUMENT_LIFECYCLE_STATE_DECOMMISSIONED: InstrumentLifecycleState
+INSTRUMENT_LIFECYCLE_STATE_EXPIRED: InstrumentLifecycleState
+INSTRUMENT_FIELD_UNSPECIFIED: InstrumentField
+INSTRUMENT_FIELD_ASSET_CLASS: InstrumentField
+INSTRUMENT_FIELD_CURRENCY: InstrumentField
+INSTRUMENT_FIELD_DESCRIPTION: InstrumentField
+INSTRUMENT_FIELD_IDENTIFIER: InstrumentField
+INSTRUMENT_FIELD_INSTRUMENT_TYPE: InstrumentField
+INSTRUMENT_FIELD_MONEY_MARKET_FUND: InstrumentField
+INSTRUMENT_FIELD_BINARY_EVENT_CONTRACT: InstrumentField
+INSTRUMENT_FIELD_BOND: InstrumentField
+INSTRUMENT_TYPE_UNSPECIFIED: InstrumentType
+INSTRUMENT_TYPE_MONEY_MARKET_FUND: InstrumentType
+INSTRUMENT_TYPE_BINARY_EVENT_CONTRACT: InstrumentType
+INSTRUMENT_TYPE_INTEREST_RATE: InstrumentType
+INSTRUMENT_TYPE_RATE_CURVE: InstrumentType
+INSTRUMENT_TYPE_INDEX: InstrumentType
+INSTRUMENT_TYPE_LISTED_OPTION: InstrumentType
+INSTRUMENT_TYPE_FUTURE: InstrumentType
+INSTRUMENT_TYPE_FUTURE_OPTION: InstrumentType
+INSTRUMENT_TYPE_COMMODITY: InstrumentType
+INSTRUMENT_TYPE_BOND: InstrumentType
+INSTRUMENT_TYPE_MBS_POOL: InstrumentType
+INSTRUMENT_TYPE_TBA: InstrumentType
+INSTRUMENT_TYPE_CMO_TRANCHE: InstrumentType
+INSTRUMENT_TYPE_CERTIFICATE_OF_DEPOSIT: InstrumentType
+MONEY_MARKET_FUND_CATEGORY_UNSPECIFIED: MoneyMarketFundCategory
+MONEY_MARKET_FUND_CATEGORY_GOVERNMENT: MoneyMarketFundCategory
+MONEY_MARKET_FUND_CATEGORY_PRIME: MoneyMarketFundCategory
+MONEY_MARKET_FUND_CATEGORY_TAX_EXEMPT: MoneyMarketFundCategory
+MONEY_MARKET_FUND_INVESTORS_UNSPECIFIED: MoneyMarketFundInvestors
+MONEY_MARKET_FUND_INVESTORS_RETAIL: MoneyMarketFundInvestors
+MONEY_MARKET_FUND_INVESTORS_INSTITUTIONAL: MoneyMarketFundInvestors
+MONEY_MARKET_FUND_NAV_UNSPECIFIED: MoneyMarketFundNav
+MONEY_MARKET_FUND_NAV_STABLE: MoneyMarketFundNav
+MONEY_MARKET_FUND_NAV_FLOATING: MoneyMarketFundNav
+LIQUIDITY_FEE_REGIME_UNSPECIFIED: LiquidityFeeRegime
+LIQUIDITY_FEE_REGIME_MANDATORY: LiquidityFeeRegime
+LIQUIDITY_FEE_REGIME_DISCRETIONARY: LiquidityFeeRegime
+LIQUIDITY_FEE_REGIME_NONE: LiquidityFeeRegime
+DEBT_SECURITY_TYPE_UNSPECIFIED: DebtSecurityType
+DEBT_SECURITY_TYPE_TBILL: DebtSecurityType
+DEBT_SECURITY_TYPE_TNOTE: DebtSecurityType
+DEBT_SECURITY_TYPE_TBOND: DebtSecurityType
+DEBT_SECURITY_TYPE_TIPS: DebtSecurityType
+DEBT_SECURITY_TYPE_FRN: DebtSecurityType
+DEBT_SECURITY_TYPE_TINT: DebtSecurityType
+DEBT_SECURITY_TYPE_TPRN: DebtSecurityType
+DEBT_SECURITY_TYPE_FAC: DebtSecurityType
+DEBT_SECURITY_TYPE_FADN: DebtSecurityType
+DEBT_SECURITY_TYPE_CORP: DebtSecurityType
+DEBT_SECURITY_TYPE_YANK: DebtSecurityType
+DEBT_SECURITY_TYPE_GO: DebtSecurityType
+DEBT_SECURITY_TYPE_REV: DebtSecurityType
+DEBT_SECURITY_TYPE_SUPRA: DebtSecurityType
+ISSUER_TYPE_UNSPECIFIED: IssuerType
+ISSUER_TYPE_SOVEREIGN: IssuerType
+ISSUER_TYPE_AGENCY: IssuerType
+ISSUER_TYPE_SUPRANATIONAL: IssuerType
+ISSUER_TYPE_SUB_SOVEREIGN: IssuerType
+ISSUER_TYPE_CORPORATE: IssuerType
+ISSUER_TYPE_MUNICIPAL: IssuerType
+COUPON_TYPE_UNSPECIFIED: CouponType
+COUPON_TYPE_FIXED: CouponType
+COUPON_TYPE_FLOATING: CouponType
+COUPON_TYPE_ZERO: CouponType
+COUPON_TYPE_STEP: CouponType
+RECORD_DATE_RULE_UNSPECIFIED: RecordDateRule
+RECORD_DATE_RULE_CALENDAR_DAYS_BEFORE_PAYMENT: RecordDateRule
+RECORD_DATE_RULE_BUSINESS_DAYS_BEFORE_PAYMENT: RecordDateRule
+RECORD_DATE_RULE_LAST_DAY_OF_PRIOR_MONTH: RecordDateRule
+SENIORITY_UNSPECIFIED: Seniority
+SENIORITY_SECURED: Seniority
+SENIORITY_SENIOR: Seniority
+SENIORITY_SUBORDINATED: Seniority
+REDEMPTION_KIND_UNSPECIFIED: RedemptionKind
+REDEMPTION_KIND_MAKE_WHOLE: RedemptionKind
+REDEMPTION_KIND_PAR: RedemptionKind
+REDEMPTION_KIND_PREMIUM: RedemptionKind
+REDEMPTION_KIND_SINKING_FUND: RedemptionKind
+REDEMPTION_STYLE_UNSPECIFIED: RedemptionStyle
+REDEMPTION_STYLE_ONE_DATE: RedemptionStyle
+REDEMPTION_STYLE_BERMUDAN: RedemptionStyle
+REDEMPTION_STYLE_CONTINUOUS: RedemptionStyle
+FEDERAL_TAX_STATUS_UNSPECIFIED: FederalTaxStatus
+FEDERAL_TAX_STATUS_EXEMPT: FederalTaxStatus
+FEDERAL_TAX_STATUS_TAXABLE: FederalTaxStatus
+REFUNDING_STATUS_UNSPECIFIED: RefundingStatus
+REFUNDING_STATUS_PRE_REFUNDED: RefundingStatus
+REFUNDING_STATUS_ESCROWED_TO_MATURITY: RefundingStatus
+PUT_OR_CALL_UNSPECIFIED: PutOrCall
+PUT_OR_CALL_PUT: PutOrCall
+PUT_OR_CALL_CALL: PutOrCall
+EXERCISE_STYLE_UNSPECIFIED: ExerciseStyle
+EXERCISE_STYLE_AMERICAN: ExerciseStyle
+EXERCISE_STYLE_EUROPEAN: ExerciseStyle
+SETTLEMENT_METHOD_UNSPECIFIED: SettlementMethod
+SETTLEMENT_METHOD_PHYSICAL: SettlementMethod
+SETTLEMENT_METHOD_CASH: SettlementMethod
+SETTLEMENT_TIME_UNSPECIFIED: SettlementTime
+SETTLEMENT_TIME_AM: SettlementTime
+SETTLEMENT_TIME_PM: SettlementTime
+MORTGAGE_AGENCY_UNSPECIFIED: MortgageAgency
+MORTGAGE_AGENCY_FNMA: MortgageAgency
+MORTGAGE_AGENCY_FHLMC: MortgageAgency
+MORTGAGE_AGENCY_GNMA: MortgageAgency
+SIFMA_SETTLEMENT_CLASS_UNSPECIFIED: SifmaSettlementClass
+SIFMA_SETTLEMENT_CLASS_A: SifmaSettlementClass
+SIFMA_SETTLEMENT_CLASS_B: SifmaSettlementClass
+SIFMA_SETTLEMENT_CLASS_C: SifmaSettlementClass
+SIFMA_SETTLEMENT_CLASS_D: SifmaSettlementClass
+PRINCIPAL_TYPE_UNSPECIFIED: PrincipalType
+PRINCIPAL_TYPE_SEQUENTIAL: PrincipalType
+PRINCIPAL_TYPE_PAC: PrincipalType
+PRINCIPAL_TYPE_TAC: PrincipalType
+PRINCIPAL_TYPE_SUPPORT: PrincipalType
+PRINCIPAL_TYPE_NOTIONAL: PrincipalType
+INTEREST_TYPE_UNSPECIFIED: InterestType
+INTEREST_TYPE_FIXED: InterestType
+INTEREST_TYPE_FLOATER: InterestType
+INTEREST_TYPE_INVERSE_FLOATER: InterestType
+INTEREST_TYPE_IO: InterestType
+INTEREST_TYPE_PO: InterestType
+INTEREST_TYPE_Z: InterestType
 ACCOUNT_STATE_UNSPECIFIED: AccountState
 ACCOUNT_STATE_OPEN: AccountState
 ACCOUNT_STATE_CLOSED: AccountState
@@ -2026,21 +2168,6 @@ TCA_BENCHMARK_FIX: TcaBenchmark
 TCA_UNANSWERED_UNSPECIFIED: TcaUnanswered
 TCA_UNANSWERED_NO_QUOTE: TcaUnanswered
 TCA_UNANSWERED_NOT_MEASURED: TcaUnanswered
-INSTRUMENT_TYPE_UNSPECIFIED: InstrumentType
-INSTRUMENT_TYPE_MONEY_MARKET_FUND: InstrumentType
-INSTRUMENT_TYPE_BINARY_EVENT_CONTRACT: InstrumentType
-INSTRUMENT_TYPE_INTEREST_RATE: InstrumentType
-INSTRUMENT_TYPE_RATE_CURVE: InstrumentType
-INSTRUMENT_TYPE_INDEX: InstrumentType
-INSTRUMENT_TYPE_LISTED_OPTION: InstrumentType
-INSTRUMENT_TYPE_FUTURE: InstrumentType
-INSTRUMENT_TYPE_FUTURE_OPTION: InstrumentType
-INSTRUMENT_TYPE_COMMODITY: InstrumentType
-INSTRUMENT_TYPE_BOND: InstrumentType
-INSTRUMENT_TYPE_MBS_POOL: InstrumentType
-INSTRUMENT_TYPE_TBA: InstrumentType
-INSTRUMENT_TYPE_CMO_TRANCHE: InstrumentType
-INSTRUMENT_TYPE_CERTIFICATE_OF_DEPOSIT: InstrumentType
 FILING_KIND_UNSPECIFIED: FilingKind
 FILING_KIND_ANNUAL_REPORT: FilingKind
 FILING_KIND_QUARTERLY_REPORT: FilingKind
@@ -2147,127 +2274,6 @@ RATING_ACTION_KIND_UPGRADE: RatingActionKind
 RATING_ACTION_KIND_DOWNGRADE: RatingActionKind
 RATING_ACTION_KIND_AFFIRMED: RatingActionKind
 RATING_ACTION_KIND_WITHDRAWN: RatingActionKind
-ASSET_CLASS_UNSPECIFIED: AssetClass
-ASSET_CLASS_EQUITY: AssetClass
-ASSET_CLASS_DEBT: AssetClass
-ASSET_CLASS_FUND: AssetClass
-ASSET_CLASS_DERIVATIVE: AssetClass
-ASSET_CLASS_CRYPTO_ASSET: AssetClass
-ASSET_CLASS_EVENT_CONTRACT: AssetClass
-ASSET_CLASS_CASH: AssetClass
-ASSET_CLASS_REFERENTIAL: AssetClass
-INSTRUMENT_LIFECYCLE_STATE_UNSPECIFIED: InstrumentLifecycleState
-INSTRUMENT_LIFECYCLE_STATE_DEFINE: InstrumentLifecycleState
-INSTRUMENT_LIFECYCLE_STATE_ACTIVE: InstrumentLifecycleState
-INSTRUMENT_LIFECYCLE_STATE_DECOMMISSIONED: InstrumentLifecycleState
-INSTRUMENT_LIFECYCLE_STATE_EXPIRED: InstrumentLifecycleState
-INSTRUMENT_FIELD_UNSPECIFIED: InstrumentField
-INSTRUMENT_FIELD_ASSET_CLASS: InstrumentField
-INSTRUMENT_FIELD_CURRENCY: InstrumentField
-INSTRUMENT_FIELD_DESCRIPTION: InstrumentField
-INSTRUMENT_FIELD_IDENTIFIER: InstrumentField
-INSTRUMENT_FIELD_INSTRUMENT_TYPE: InstrumentField
-INSTRUMENT_FIELD_MONEY_MARKET_FUND: InstrumentField
-INSTRUMENT_FIELD_BINARY_EVENT_CONTRACT: InstrumentField
-INSTRUMENT_FIELD_BOND: InstrumentField
-MONEY_MARKET_FUND_CATEGORY_UNSPECIFIED: MoneyMarketFundCategory
-MONEY_MARKET_FUND_CATEGORY_GOVERNMENT: MoneyMarketFundCategory
-MONEY_MARKET_FUND_CATEGORY_PRIME: MoneyMarketFundCategory
-MONEY_MARKET_FUND_CATEGORY_TAX_EXEMPT: MoneyMarketFundCategory
-MONEY_MARKET_FUND_INVESTORS_UNSPECIFIED: MoneyMarketFundInvestors
-MONEY_MARKET_FUND_INVESTORS_RETAIL: MoneyMarketFundInvestors
-MONEY_MARKET_FUND_INVESTORS_INSTITUTIONAL: MoneyMarketFundInvestors
-MONEY_MARKET_FUND_NAV_UNSPECIFIED: MoneyMarketFundNav
-MONEY_MARKET_FUND_NAV_STABLE: MoneyMarketFundNav
-MONEY_MARKET_FUND_NAV_FLOATING: MoneyMarketFundNav
-LIQUIDITY_FEE_REGIME_UNSPECIFIED: LiquidityFeeRegime
-LIQUIDITY_FEE_REGIME_MANDATORY: LiquidityFeeRegime
-LIQUIDITY_FEE_REGIME_DISCRETIONARY: LiquidityFeeRegime
-LIQUIDITY_FEE_REGIME_NONE: LiquidityFeeRegime
-DEBT_SECURITY_TYPE_UNSPECIFIED: DebtSecurityType
-DEBT_SECURITY_TYPE_TBILL: DebtSecurityType
-DEBT_SECURITY_TYPE_TNOTE: DebtSecurityType
-DEBT_SECURITY_TYPE_TBOND: DebtSecurityType
-DEBT_SECURITY_TYPE_TIPS: DebtSecurityType
-DEBT_SECURITY_TYPE_FRN: DebtSecurityType
-DEBT_SECURITY_TYPE_TINT: DebtSecurityType
-DEBT_SECURITY_TYPE_TPRN: DebtSecurityType
-DEBT_SECURITY_TYPE_FAC: DebtSecurityType
-DEBT_SECURITY_TYPE_FADN: DebtSecurityType
-DEBT_SECURITY_TYPE_CORP: DebtSecurityType
-DEBT_SECURITY_TYPE_YANK: DebtSecurityType
-DEBT_SECURITY_TYPE_GO: DebtSecurityType
-DEBT_SECURITY_TYPE_REV: DebtSecurityType
-DEBT_SECURITY_TYPE_SUPRA: DebtSecurityType
-ISSUER_TYPE_UNSPECIFIED: IssuerType
-ISSUER_TYPE_SOVEREIGN: IssuerType
-ISSUER_TYPE_AGENCY: IssuerType
-ISSUER_TYPE_SUPRANATIONAL: IssuerType
-ISSUER_TYPE_SUB_SOVEREIGN: IssuerType
-ISSUER_TYPE_CORPORATE: IssuerType
-ISSUER_TYPE_MUNICIPAL: IssuerType
-COUPON_TYPE_UNSPECIFIED: CouponType
-COUPON_TYPE_FIXED: CouponType
-COUPON_TYPE_FLOATING: CouponType
-COUPON_TYPE_ZERO: CouponType
-COUPON_TYPE_STEP: CouponType
-RECORD_DATE_RULE_UNSPECIFIED: RecordDateRule
-RECORD_DATE_RULE_CALENDAR_DAYS_BEFORE_PAYMENT: RecordDateRule
-RECORD_DATE_RULE_BUSINESS_DAYS_BEFORE_PAYMENT: RecordDateRule
-RECORD_DATE_RULE_LAST_DAY_OF_PRIOR_MONTH: RecordDateRule
-SENIORITY_UNSPECIFIED: Seniority
-SENIORITY_SECURED: Seniority
-SENIORITY_SENIOR: Seniority
-SENIORITY_SUBORDINATED: Seniority
-REDEMPTION_KIND_UNSPECIFIED: RedemptionKind
-REDEMPTION_KIND_MAKE_WHOLE: RedemptionKind
-REDEMPTION_KIND_PAR: RedemptionKind
-REDEMPTION_KIND_PREMIUM: RedemptionKind
-REDEMPTION_KIND_SINKING_FUND: RedemptionKind
-REDEMPTION_STYLE_UNSPECIFIED: RedemptionStyle
-REDEMPTION_STYLE_ONE_DATE: RedemptionStyle
-REDEMPTION_STYLE_BERMUDAN: RedemptionStyle
-REDEMPTION_STYLE_CONTINUOUS: RedemptionStyle
-FEDERAL_TAX_STATUS_UNSPECIFIED: FederalTaxStatus
-FEDERAL_TAX_STATUS_EXEMPT: FederalTaxStatus
-FEDERAL_TAX_STATUS_TAXABLE: FederalTaxStatus
-REFUNDING_STATUS_UNSPECIFIED: RefundingStatus
-REFUNDING_STATUS_PRE_REFUNDED: RefundingStatus
-REFUNDING_STATUS_ESCROWED_TO_MATURITY: RefundingStatus
-PUT_OR_CALL_UNSPECIFIED: PutOrCall
-PUT_OR_CALL_PUT: PutOrCall
-PUT_OR_CALL_CALL: PutOrCall
-EXERCISE_STYLE_UNSPECIFIED: ExerciseStyle
-EXERCISE_STYLE_AMERICAN: ExerciseStyle
-EXERCISE_STYLE_EUROPEAN: ExerciseStyle
-SETTLEMENT_METHOD_UNSPECIFIED: SettlementMethod
-SETTLEMENT_METHOD_PHYSICAL: SettlementMethod
-SETTLEMENT_METHOD_CASH: SettlementMethod
-SETTLEMENT_TIME_UNSPECIFIED: SettlementTime
-SETTLEMENT_TIME_AM: SettlementTime
-SETTLEMENT_TIME_PM: SettlementTime
-MORTGAGE_AGENCY_UNSPECIFIED: MortgageAgency
-MORTGAGE_AGENCY_FNMA: MortgageAgency
-MORTGAGE_AGENCY_FHLMC: MortgageAgency
-MORTGAGE_AGENCY_GNMA: MortgageAgency
-SIFMA_SETTLEMENT_CLASS_UNSPECIFIED: SifmaSettlementClass
-SIFMA_SETTLEMENT_CLASS_A: SifmaSettlementClass
-SIFMA_SETTLEMENT_CLASS_B: SifmaSettlementClass
-SIFMA_SETTLEMENT_CLASS_C: SifmaSettlementClass
-SIFMA_SETTLEMENT_CLASS_D: SifmaSettlementClass
-PRINCIPAL_TYPE_UNSPECIFIED: PrincipalType
-PRINCIPAL_TYPE_SEQUENTIAL: PrincipalType
-PRINCIPAL_TYPE_PAC: PrincipalType
-PRINCIPAL_TYPE_TAC: PrincipalType
-PRINCIPAL_TYPE_SUPPORT: PrincipalType
-PRINCIPAL_TYPE_NOTIONAL: PrincipalType
-INTEREST_TYPE_UNSPECIFIED: InterestType
-INTEREST_TYPE_FIXED: InterestType
-INTEREST_TYPE_FLOATER: InterestType
-INTEREST_TYPE_INVERSE_FLOATER: InterestType
-INTEREST_TYPE_IO: InterestType
-INTEREST_TYPE_PO: InterestType
-INTEREST_TYPE_Z: InterestType
 REPLACEMENT_CAUSE_UNSPECIFIED: ReplacementCause
 REPLACEMENT_CAUSE_MERGED: ReplacementCause
 REPLACEMENT_CAUSE_RESOLVED: ReplacementCause
@@ -2296,6 +2302,8 @@ STATISTIC_KIND_VOLUME: StatisticKind
 STATISTIC_KIND_BLOCK_VOLUME: StatisticKind
 STATISTIC_KIND_SHORT_VOLUME: StatisticKind
 STATISTIC_KIND_TOTAL_VOLUME: StatisticKind
+STATISTIC_KIND_SHORT_INTEREST: StatisticKind
+STATISTIC_KIND_FAILS_TO_DELIVER: StatisticKind
 SYNC_STATE_UNSPECIFIED: SyncState
 SYNC_STATE_CURRENT: SyncState
 SYNC_STATE_STALE: SyncState
@@ -2408,6 +2416,9 @@ ACCOUNT_KIND_UNSPECIFIED: AccountKind
 ACCOUNT_KIND_CASH: AccountKind
 ACCOUNT_KIND_MARGIN: AccountKind
 ACCOUNT_KIND_RETIREMENT: AccountKind
+MISS_REASON_UNSPECIFIED: MissReason
+MISS_REASON_NOT_FOUND: MissReason
+MISS_REASON_AMBIGUOUS: MissReason
 AGE_HOP_UNSPECIFIED: AgeHop
 AGE_HOP_EDGE: AgeHop
 AGE_HOP_SIDECAR: AgeHop
@@ -2421,9 +2432,6 @@ LATENCY_METRIC_RTT: LatencyMetric
 LATENCY_METRIC_ORDER_ACK: LatencyMetric
 LATENCY_METRIC_FILL_DELAY: LatencyMetric
 LATENCY_METRIC_AGE: LatencyMetric
-MISS_REASON_UNSPECIFIED: MissReason
-MISS_REASON_NOT_FOUND: MissReason
-MISS_REASON_AMBIGUOUS: MissReason
 SERIES_REQUEST_CAUSE_UNSPECIFIED: SeriesRequestCause
 SERIES_REQUEST_CAUSE_ORDER: SeriesRequestCause
 SERIES_REQUEST_CAUSE_STANDING: SeriesRequestCause
@@ -2767,6 +2775,22 @@ class DontKnowExecutionResult(_message.Message):
     executions: _containers.RepeatedCompositeFieldContainer[Execution]
     journal: JournalRef
     def __init__(self, executions: _Optional[_Iterable[_Union[Execution, _Mapping]]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
+
+class FindInstrumentsParams(_message.Message):
+    __slots__ = ("query", "limit")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    limit: int
+    def __init__(self, query: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class FindInstrumentsResult(_message.Message):
+    __slots__ = ("instruments", "truncated")
+    INSTRUMENTS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    instruments: _containers.RepeatedCompositeFieldContainer[InstrumentRecord]
+    truncated: bool
+    def __init__(self, instruments: _Optional[_Iterable[_Union[InstrumentRecord, _Mapping]]] = ..., truncated: bool = ...) -> None: ...
 
 class HandOffBookingParams(_message.Message):
     __slots__ = ("booking_id", "close", "idempotency_key", "acting_for")
@@ -3123,6 +3147,24 @@ class ListCustodialPositionsResult(_message.Message):
     next_cursor: str
     watermark: Watermark
     def __init__(self, positions: _Optional[_Iterable[_Union[CustodialPosition, _Mapping]]] = ..., unresolved: _Optional[_Iterable[_Union[UnresolvedHolding, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ...) -> None: ...
+
+class ListDatasetSubjectsParams(_message.Message):
+    __slots__ = ("dataset", "cursor", "limit")
+    DATASET_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    dataset: str
+    cursor: str
+    limit: int
+    def __init__(self, dataset: _Optional[str] = ..., cursor: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ListDatasetSubjectsResult(_message.Message):
+    __slots__ = ("subjects", "next_cursor")
+    SUBJECTS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
+    subjects: _containers.RepeatedCompositeFieldContainer[DatasetSubject]
+    next_cursor: str
+    def __init__(self, subjects: _Optional[_Iterable[_Union[DatasetSubject, _Mapping]]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class ListDatasetsParams(_message.Message):
     __slots__ = ()
@@ -4614,6 +4656,18 @@ class RecordEncumbrancesResult(_message.Message):
     attributes: AccountAttributes
     def __init__(self, entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., positions: _Optional[_Iterable[_Union[BookPosition, _Mapping]]] = ..., breaks: _Optional[_Iterable[_Union[Break, _Mapping]]] = ..., figures: _Optional[_Iterable[_Union[AccountFigures, _Mapping]]] = ..., attributes: _Optional[_Union[AccountAttributes, _Mapping]] = ...) -> None: ...
 
+class RecordExternalAccountsParams(_message.Message):
+    __slots__ = ("accounts", "acting_for")
+    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
+    accounts: ExternalAccountsEvent
+    acting_for: _sidecar_pb2.CallerAssertion
+    def __init__(self, accounts: _Optional[_Union[ExternalAccountsEvent, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+
+class RecordExternalAccountsResult(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
 class RecordFactorsParams(_message.Message):
     __slots__ = ("factors", "want_id", "acting_for")
     FACTORS_FIELD_NUMBER: _ClassVar[int]
@@ -4886,6 +4940,18 @@ class RecordLocateUseResult(_message.Message):
     journal: JournalRef
     def __init__(self, locate: _Optional[_Union[Locate, _Mapping]] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ...) -> None: ...
 
+class RecordMissingInstrumentParams(_message.Message):
+    __slots__ = ("miss", "acting_for")
+    MISS_FIELD_NUMBER: _ClassVar[int]
+    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
+    miss: MissingInstrumentDetectedEvent
+    acting_for: _sidecar_pb2.CallerAssertion
+    def __init__(self, miss: _Optional[_Union[MissingInstrumentDetectedEvent, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+
+class RecordMissingInstrumentResult(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
 class RecordOpeningBalanceParams(_message.Message):
     __slots__ = ("account_id", "as_of_date", "sources", "positions", "reason", "replaces_entry_id", "idempotency_key", "acting_for")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -4923,7 +4989,7 @@ class RecordOpeningBalanceResult(_message.Message):
     def __init__(self, entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., positions: _Optional[_Iterable[_Union[BookPosition, _Mapping]]] = ..., breaks: _Optional[_Iterable[_Union[Break, _Mapping]]] = ..., figures: _Optional[_Iterable[_Union[AccountFigures, _Mapping]]] = ..., attributes: _Optional[_Union[AccountAttributes, _Mapping]] = ...) -> None: ...
 
 class RecordOrderParams(_message.Message):
-    __slots__ = ("account_id", "instrument_id", "sleeve", "side", "quantity", "order_type", "limit_price", "time_in_force", "venue_order_id", "origin", "idempotency_key", "acting_for")
+    __slots__ = ("account_id", "instrument_id", "sleeve", "side", "quantity", "order_type", "limit_price", "time_in_force", "venue_order_id", "origin", "idempotency_key", "quote_currency_instrument_id", "acting_for")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     SLEEVE_FIELD_NUMBER: _ClassVar[int]
@@ -4935,6 +5001,7 @@ class RecordOrderParams(_message.Message):
     VENUE_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
     ORIGIN_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_CURRENCY_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
     account_id: str
     instrument_id: str
@@ -4947,8 +5014,9 @@ class RecordOrderParams(_message.Message):
     venue_order_id: str
     origin: OrderOrigin
     idempotency_key: str
+    quote_currency_instrument_id: str
     acting_for: _sidecar_pb2.CallerAssertion
-    def __init__(self, account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., venue_order_id: _Optional[str] = ..., origin: _Optional[_Union[OrderOrigin, str]] = ..., idempotency_key: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., sleeve: _Optional[str] = ..., side: _Optional[_Union[Side, str]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., order_type: _Optional[_Union[OrderType, str]] = ..., limit_price: _Optional[_Union[Money, _Mapping]] = ..., time_in_force: _Optional[_Union[TimeInForce, str]] = ..., venue_order_id: _Optional[str] = ..., origin: _Optional[_Union[OrderOrigin, str]] = ..., idempotency_key: _Optional[str] = ..., quote_currency_instrument_id: _Optional[str] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
 
 class RecordOrderResult(_message.Message):
     __slots__ = ("order", "entry", "journal", "change_request_id")
@@ -5210,6 +5278,18 @@ class RecordStatisticsResult(_message.Message):
     already_recorded: bool
     def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
 
+class RecordSyncStatusParams(_message.Message):
+    __slots__ = ("status", "acting_for")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
+    status: SyncStatusEvent
+    acting_for: _sidecar_pb2.CallerAssertion
+    def __init__(self, status: _Optional[_Union[SyncStatusEvent, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+
+class RecordSyncStatusResult(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
 class RecordTradesParams(_message.Message):
     __slots__ = ("trades", "want_id", "acting_for")
     TRADES_FIELD_NUMBER: _ClassVar[int]
@@ -5233,6 +5313,18 @@ class RecordTradesResult(_message.Message):
     watermark: Watermark
     already_recorded: bool
     def __init__(self, recorded: _Optional[int] = ..., restated: _Optional[int] = ..., unchanged: _Optional[int] = ..., watermark: _Optional[_Union[Watermark, _Mapping]] = ..., already_recorded: bool = ...) -> None: ...
+
+class RecordVenueCatalogueParams(_message.Message):
+    __slots__ = ("catalogue", "acting_for")
+    CATALOGUE_FIELD_NUMBER: _ClassVar[int]
+    ACTING_FOR_FIELD_NUMBER: _ClassVar[int]
+    catalogue: VenueCatalogueEvent
+    acting_for: _sidecar_pb2.CallerAssertion
+    def __init__(self, catalogue: _Optional[_Union[VenueCatalogueEvent, _Mapping]] = ..., acting_for: _Optional[_Union[_sidecar_pb2.CallerAssertion, _Mapping]] = ...) -> None: ...
+
+class RecordVenueCatalogueResult(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class ReleaseLifecycleEventParams(_message.Message):
     __slots__ = ("event_id", "note", "idempotency_key", "acting_for")
@@ -7714,6 +7806,476 @@ class SubjectRef(_message.Message):
     role: SubjectRole
     def __init__(self, entity_id: _Optional[str] = ..., role: _Optional[_Union[SubjectRole, str]] = ...) -> None: ...
 
+class InstrumentRecord(_message.Message):
+    __slots__ = ("instrument_id", "identifiers", "asset_class", "currency", "exchange_mic", "description", "lifecycle_state", "version", "valid_from_ns", "recorded_at_ns", "sources", "offers", "instrument_type", "money_market_fund", "listing_venue_id", "binary_event_contract", "provisional", "template_id", "template_version", "missing_fields", "listed_option", "future", "bond", "mbs_pool", "tba", "cmo_tranche", "certificate_of_deposit")
+    INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
+    ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
+    CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    EXCHANGE_MIC_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    LIFECYCLE_STATE_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    VALID_FROM_NS_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    SOURCES_FIELD_NUMBER: _ClassVar[int]
+    OFFERS_FIELD_NUMBER: _ClassVar[int]
+    INSTRUMENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    MONEY_MARKET_FUND_FIELD_NUMBER: _ClassVar[int]
+    LISTING_VENUE_ID_FIELD_NUMBER: _ClassVar[int]
+    BINARY_EVENT_CONTRACT_FIELD_NUMBER: _ClassVar[int]
+    PROVISIONAL_FIELD_NUMBER: _ClassVar[int]
+    TEMPLATE_ID_FIELD_NUMBER: _ClassVar[int]
+    TEMPLATE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    MISSING_FIELDS_FIELD_NUMBER: _ClassVar[int]
+    LISTED_OPTION_FIELD_NUMBER: _ClassVar[int]
+    FUTURE_FIELD_NUMBER: _ClassVar[int]
+    BOND_FIELD_NUMBER: _ClassVar[int]
+    MBS_POOL_FIELD_NUMBER: _ClassVar[int]
+    TBA_FIELD_NUMBER: _ClassVar[int]
+    CMO_TRANCHE_FIELD_NUMBER: _ClassVar[int]
+    CERTIFICATE_OF_DEPOSIT_FIELD_NUMBER: _ClassVar[int]
+    instrument_id: str
+    identifiers: _containers.RepeatedCompositeFieldContainer[Identifier]
+    asset_class: AssetClass
+    currency: str
+    exchange_mic: str
+    description: str
+    lifecycle_state: InstrumentLifecycleState
+    version: int
+    valid_from_ns: int
+    recorded_at_ns: int
+    sources: _containers.RepeatedCompositeFieldContainer[InstrumentValueSource]
+    offers: _containers.RepeatedCompositeFieldContainer[OfferedValue]
+    instrument_type: InstrumentType
+    money_market_fund: MoneyMarketFund
+    listing_venue_id: str
+    binary_event_contract: BinaryEventContract
+    provisional: bool
+    template_id: str
+    template_version: str
+    missing_fields: _containers.RepeatedScalarFieldContainer[str]
+    listed_option: ListedOption
+    future: FutureContract
+    bond: Bond
+    mbs_pool: MbsPool
+    tba: Tba
+    cmo_tranche: CmoTranche
+    certificate_of_deposit: CertificateOfDeposit
+    def __init__(self, instrument_id: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., exchange_mic: _Optional[str] = ..., description: _Optional[str] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., sources: _Optional[_Iterable[_Union[InstrumentValueSource, _Mapping]]] = ..., offers: _Optional[_Iterable[_Union[OfferedValue, _Mapping]]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., listing_venue_id: _Optional[str] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., provisional: bool = ..., template_id: _Optional[str] = ..., template_version: _Optional[str] = ..., missing_fields: _Optional[_Iterable[str]] = ..., listed_option: _Optional[_Union[ListedOption, _Mapping]] = ..., future: _Optional[_Union[FutureContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., mbs_pool: _Optional[_Union[MbsPool, _Mapping]] = ..., tba: _Optional[_Union[Tba, _Mapping]] = ..., cmo_tranche: _Optional[_Union[CmoTranche, _Mapping]] = ..., certificate_of_deposit: _Optional[_Union[CertificateOfDeposit, _Mapping]] = ...) -> None: ...
+
+class InstrumentValueSource(_message.Message):
+    __slots__ = ("field", "identifier", "source", "person", "instance_id", "recorded_at_ns", "note", "acting_through_delegation", "client_name", "prepared_call_id")
+    FIELD_FIELD_NUMBER: _ClassVar[int]
+    IDENTIFIER_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PERSON_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    ACTING_THROUGH_DELEGATION_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
+    PREPARED_CALL_ID_FIELD_NUMBER: _ClassVar[int]
+    field: InstrumentField
+    identifier: Identifier
+    source: str
+    person: str
+    instance_id: str
+    recorded_at_ns: int
+    note: str
+    acting_through_delegation: str
+    client_name: str
+    prepared_call_id: str
+    def __init__(self, field: _Optional[_Union[InstrumentField, str]] = ..., identifier: _Optional[_Union[Identifier, _Mapping]] = ..., source: _Optional[str] = ..., person: _Optional[str] = ..., instance_id: _Optional[str] = ..., recorded_at_ns: _Optional[int] = ..., note: _Optional[str] = ..., acting_through_delegation: _Optional[str] = ..., client_name: _Optional[str] = ..., prepared_call_id: _Optional[str] = ...) -> None: ...
+
+class OfferedValue(_message.Message):
+    __slots__ = ("value", "instance_id", "offered_at_ns")
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    OFFERED_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    value: InstrumentValue
+    instance_id: str
+    offered_at_ns: int
+    def __init__(self, value: _Optional[_Union[InstrumentValue, _Mapping]] = ..., instance_id: _Optional[str] = ..., offered_at_ns: _Optional[int] = ...) -> None: ...
+
+class InstrumentValue(_message.Message):
+    __slots__ = ("asset_class", "currency", "description", "identifier", "instrument_type", "money_market_fund", "binary_event_contract", "bond", "source")
+    ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
+    CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    IDENTIFIER_FIELD_NUMBER: _ClassVar[int]
+    INSTRUMENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    MONEY_MARKET_FUND_FIELD_NUMBER: _ClassVar[int]
+    BINARY_EVENT_CONTRACT_FIELD_NUMBER: _ClassVar[int]
+    BOND_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    asset_class: AssetClass
+    currency: str
+    description: str
+    identifier: Identifier
+    instrument_type: InstrumentType
+    money_market_fund: MoneyMarketFund
+    binary_event_contract: BinaryEventContract
+    bond: Bond
+    source: str
+    def __init__(self, asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., description: _Optional[str] = ..., identifier: _Optional[_Union[Identifier, _Mapping]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., source: _Optional[str] = ...) -> None: ...
+
+class MoneyMarketFund(_message.Message):
+    __slots__ = ("category", "investors", "nav", "liquidity_fee")
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
+    INVESTORS_FIELD_NUMBER: _ClassVar[int]
+    NAV_FIELD_NUMBER: _ClassVar[int]
+    LIQUIDITY_FEE_FIELD_NUMBER: _ClassVar[int]
+    category: MoneyMarketFundCategory
+    investors: MoneyMarketFundInvestors
+    nav: MoneyMarketFundNav
+    liquidity_fee: LiquidityFeeRegime
+    def __init__(self, category: _Optional[_Union[MoneyMarketFundCategory, str]] = ..., investors: _Optional[_Union[MoneyMarketFundInvestors, str]] = ..., nav: _Optional[_Union[MoneyMarketFundNav, str]] = ..., liquidity_fee: _Optional[_Union[LiquidityFeeRegime, str]] = ...) -> None: ...
+
+class BinaryEventContract(_message.Message):
+    __slots__ = ("payout", "closes_at_ns", "floor", "cap", "bound_unit", "category")
+    PAYOUT_FIELD_NUMBER: _ClassVar[int]
+    CLOSES_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    FLOOR_FIELD_NUMBER: _ClassVar[int]
+    CAP_FIELD_NUMBER: _ClassVar[int]
+    BOUND_UNIT_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
+    payout: Money
+    closes_at_ns: int
+    floor: EventContractBound
+    cap: EventContractBound
+    bound_unit: str
+    category: str
+    def __init__(self, payout: _Optional[_Union[Money, _Mapping]] = ..., closes_at_ns: _Optional[int] = ..., floor: _Optional[_Union[EventContractBound, _Mapping]] = ..., cap: _Optional[_Union[EventContractBound, _Mapping]] = ..., bound_unit: _Optional[str] = ..., category: _Optional[str] = ...) -> None: ...
+
+class EventContractBound(_message.Message):
+    __slots__ = ("value", "inclusive")
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    INCLUSIVE_FIELD_NUMBER: _ClassVar[int]
+    value: Decimal
+    inclusive: bool
+    def __init__(self, value: _Optional[_Union[Decimal, _Mapping]] = ..., inclusive: bool = ...) -> None: ...
+
+class Bond(_message.Message):
+    __slots__ = ("security_type", "issuer_company_id", "issuer_type", "guarantor_company_id", "governing_law", "country_of_issue", "state_or_province_of_issue", "issue_date", "dated_date", "first_coupon_date", "maturity_date", "coupon_rate", "coupon_type", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "end_of_month", "record_date_rule", "record_date_days", "minimum_denomination", "denomination_increment", "original_issue_amount", "seniority", "rule_144a", "reg_s", "floating", "inflation_index_instrument_id", "base_index_level", "coupon_steps", "calls", "puts", "sinking_funds", "municipal", "stripped_from_instrument_id")
+    SECURITY_TYPE_FIELD_NUMBER: _ClassVar[int]
+    ISSUER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
+    ISSUER_TYPE_FIELD_NUMBER: _ClassVar[int]
+    GUARANTOR_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
+    GOVERNING_LAW_FIELD_NUMBER: _ClassVar[int]
+    COUNTRY_OF_ISSUE_FIELD_NUMBER: _ClassVar[int]
+    STATE_OR_PROVINCE_OF_ISSUE_FIELD_NUMBER: _ClassVar[int]
+    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    DATED_DATE_FIELD_NUMBER: _ClassVar[int]
+    FIRST_COUPON_DATE_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_TYPE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BUSINESS_DAY_CONVENTION_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
+    END_OF_MONTH_FIELD_NUMBER: _ClassVar[int]
+    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
+    RECORD_DATE_DAYS_FIELD_NUMBER: _ClassVar[int]
+    MINIMUM_DENOMINATION_FIELD_NUMBER: _ClassVar[int]
+    DENOMINATION_INCREMENT_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_ISSUE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
+    SENIORITY_FIELD_NUMBER: _ClassVar[int]
+    RULE_144A_FIELD_NUMBER: _ClassVar[int]
+    REG_S_FIELD_NUMBER: _ClassVar[int]
+    FLOATING_FIELD_NUMBER: _ClassVar[int]
+    INFLATION_INDEX_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_INDEX_LEVEL_FIELD_NUMBER: _ClassVar[int]
+    COUPON_STEPS_FIELD_NUMBER: _ClassVar[int]
+    CALLS_FIELD_NUMBER: _ClassVar[int]
+    PUTS_FIELD_NUMBER: _ClassVar[int]
+    SINKING_FUNDS_FIELD_NUMBER: _ClassVar[int]
+    MUNICIPAL_FIELD_NUMBER: _ClassVar[int]
+    STRIPPED_FROM_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    security_type: DebtSecurityType
+    issuer_company_id: str
+    issuer_type: IssuerType
+    guarantor_company_id: str
+    governing_law: str
+    country_of_issue: str
+    state_or_province_of_issue: str
+    issue_date: str
+    dated_date: str
+    first_coupon_date: str
+    maturity_date: str
+    coupon_rate: Decimal
+    coupon_type: CouponType
+    coupon_frequency: int
+    day_count: DayCount
+    business_day_convention: BusinessDayConvention
+    payment_calendar_id: str
+    end_of_month: bool
+    record_date_rule: RecordDateRule
+    record_date_days: int
+    minimum_denomination: Decimal
+    denomination_increment: Decimal
+    original_issue_amount: Decimal
+    seniority: Seniority
+    rule_144a: bool
+    reg_s: bool
+    floating: FloatingRateTerms
+    inflation_index_instrument_id: str
+    base_index_level: Decimal
+    coupon_steps: _containers.RepeatedCompositeFieldContainer[CouponStep]
+    calls: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
+    puts: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
+    sinking_funds: _containers.RepeatedCompositeFieldContainer[SinkingFundPayment]
+    municipal: MunicipalTerms
+    stripped_from_instrument_id: str
+    def __init__(self, security_type: _Optional[_Union[DebtSecurityType, str]] = ..., issuer_company_id: _Optional[str] = ..., issuer_type: _Optional[_Union[IssuerType, str]] = ..., guarantor_company_id: _Optional[str] = ..., governing_law: _Optional[str] = ..., country_of_issue: _Optional[str] = ..., state_or_province_of_issue: _Optional[str] = ..., issue_date: _Optional[str] = ..., dated_date: _Optional[str] = ..., first_coupon_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_type: _Optional[_Union[CouponType, str]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., end_of_month: bool = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., denomination_increment: _Optional[_Union[Decimal, _Mapping]] = ..., original_issue_amount: _Optional[_Union[Decimal, _Mapping]] = ..., seniority: _Optional[_Union[Seniority, str]] = ..., rule_144a: bool = ..., reg_s: bool = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., inflation_index_instrument_id: _Optional[str] = ..., base_index_level: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_steps: _Optional[_Iterable[_Union[CouponStep, _Mapping]]] = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., puts: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., sinking_funds: _Optional[_Iterable[_Union[SinkingFundPayment, _Mapping]]] = ..., municipal: _Optional[_Union[MunicipalTerms, _Mapping]] = ..., stripped_from_instrument_id: _Optional[str] = ...) -> None: ...
+
+class FloatingRateTerms(_message.Message):
+    __slots__ = ("index_instrument_id", "spread_bps", "multiplier", "cap_rate", "floor_rate", "reset_frequency", "lookback_days", "in_arrears")
+    INDEX_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    SPREAD_BPS_FIELD_NUMBER: _ClassVar[int]
+    MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
+    CAP_RATE_FIELD_NUMBER: _ClassVar[int]
+    FLOOR_RATE_FIELD_NUMBER: _ClassVar[int]
+    RESET_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    LOOKBACK_DAYS_FIELD_NUMBER: _ClassVar[int]
+    IN_ARREARS_FIELD_NUMBER: _ClassVar[int]
+    index_instrument_id: str
+    spread_bps: Decimal
+    multiplier: Decimal
+    cap_rate: Decimal
+    floor_rate: Decimal
+    reset_frequency: int
+    lookback_days: int
+    in_arrears: bool
+    def __init__(self, index_instrument_id: _Optional[str] = ..., spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., cap_rate: _Optional[_Union[Decimal, _Mapping]] = ..., floor_rate: _Optional[_Union[Decimal, _Mapping]] = ..., reset_frequency: _Optional[int] = ..., lookback_days: _Optional[int] = ..., in_arrears: bool = ...) -> None: ...
+
+class CouponStep(_message.Message):
+    __slots__ = ("from_date", "coupon_rate")
+    FROM_DATE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
+    from_date: str
+    coupon_rate: Decimal
+    def __init__(self, from_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
+
+class RedemptionWindow(_message.Message):
+    __slots__ = ("kind", "from_date", "to_date", "price", "make_whole_spread_bps", "make_whole_benchmark_instrument_id", "notice_days_min", "notice_days_max", "style")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    FROM_DATE_FIELD_NUMBER: _ClassVar[int]
+    TO_DATE_FIELD_NUMBER: _ClassVar[int]
+    PRICE_FIELD_NUMBER: _ClassVar[int]
+    MAKE_WHOLE_SPREAD_BPS_FIELD_NUMBER: _ClassVar[int]
+    MAKE_WHOLE_BENCHMARK_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    NOTICE_DAYS_MIN_FIELD_NUMBER: _ClassVar[int]
+    NOTICE_DAYS_MAX_FIELD_NUMBER: _ClassVar[int]
+    STYLE_FIELD_NUMBER: _ClassVar[int]
+    kind: RedemptionKind
+    from_date: str
+    to_date: str
+    price: Decimal
+    make_whole_spread_bps: Decimal
+    make_whole_benchmark_instrument_id: str
+    notice_days_min: int
+    notice_days_max: int
+    style: RedemptionStyle
+    def __init__(self, kind: _Optional[_Union[RedemptionKind, str]] = ..., from_date: _Optional[str] = ..., to_date: _Optional[str] = ..., price: _Optional[_Union[Decimal, _Mapping]] = ..., make_whole_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., make_whole_benchmark_instrument_id: _Optional[str] = ..., notice_days_min: _Optional[int] = ..., notice_days_max: _Optional[int] = ..., style: _Optional[_Union[RedemptionStyle, str]] = ...) -> None: ...
+
+class SinkingFundPayment(_message.Message):
+    __slots__ = ("date", "face_amount", "price")
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    FACE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
+    PRICE_FIELD_NUMBER: _ClassVar[int]
+    date: str
+    face_amount: Decimal
+    price: Decimal
+    def __init__(self, date: _Optional[str] = ..., face_amount: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
+
+class MunicipalTerms(_message.Message):
+    __slots__ = ("federal_tax_status", "subject_to_amt", "state_tax_exempt", "bank_qualified", "obligor_company_id", "insurer_company_id", "refunding_status", "refunded_to_date")
+    FEDERAL_TAX_STATUS_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_TO_AMT_FIELD_NUMBER: _ClassVar[int]
+    STATE_TAX_EXEMPT_FIELD_NUMBER: _ClassVar[int]
+    BANK_QUALIFIED_FIELD_NUMBER: _ClassVar[int]
+    OBLIGOR_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
+    INSURER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
+    REFUNDING_STATUS_FIELD_NUMBER: _ClassVar[int]
+    REFUNDED_TO_DATE_FIELD_NUMBER: _ClassVar[int]
+    federal_tax_status: FederalTaxStatus
+    subject_to_amt: bool
+    state_tax_exempt: bool
+    bank_qualified: bool
+    obligor_company_id: str
+    insurer_company_id: str
+    refunding_status: RefundingStatus
+    refunded_to_date: str
+    def __init__(self, federal_tax_status: _Optional[_Union[FederalTaxStatus, str]] = ..., subject_to_amt: bool = ..., state_tax_exempt: bool = ..., bank_qualified: bool = ..., obligor_company_id: _Optional[str] = ..., insurer_company_id: _Optional[str] = ..., refunding_status: _Optional[_Union[RefundingStatus, str]] = ..., refunded_to_date: _Optional[str] = ...) -> None: ...
+
+class ListedOption(_message.Message):
+    __slots__ = ("underlying_instrument_id", "put_or_call", "strike_price", "expiration_date", "last_trade_date", "exercise_style", "settlement_method", "settlement_time", "contract_multiplier", "deliverable", "option_root", "contract_month")
+    UNDERLYING_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    PUT_OR_CALL_FIELD_NUMBER: _ClassVar[int]
+    STRIKE_PRICE_FIELD_NUMBER: _ClassVar[int]
+    EXPIRATION_DATE_FIELD_NUMBER: _ClassVar[int]
+    LAST_TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
+    EXERCISE_STYLE_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_METHOD_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_TIME_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
+    DELIVERABLE_FIELD_NUMBER: _ClassVar[int]
+    OPTION_ROOT_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_MONTH_FIELD_NUMBER: _ClassVar[int]
+    underlying_instrument_id: str
+    put_or_call: PutOrCall
+    strike_price: Money
+    expiration_date: str
+    last_trade_date: str
+    exercise_style: ExerciseStyle
+    settlement_method: SettlementMethod
+    settlement_time: SettlementTime
+    contract_multiplier: Decimal
+    deliverable: _containers.RepeatedCompositeFieldContainer[DeliverableComponent]
+    option_root: str
+    contract_month: str
+    def __init__(self, underlying_instrument_id: _Optional[str] = ..., put_or_call: _Optional[_Union[PutOrCall, str]] = ..., strike_price: _Optional[_Union[Money, _Mapping]] = ..., expiration_date: _Optional[str] = ..., last_trade_date: _Optional[str] = ..., exercise_style: _Optional[_Union[ExerciseStyle, str]] = ..., settlement_method: _Optional[_Union[SettlementMethod, str]] = ..., settlement_time: _Optional[_Union[SettlementTime, str]] = ..., contract_multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., deliverable: _Optional[_Iterable[_Union[DeliverableComponent, _Mapping]]] = ..., option_root: _Optional[str] = ..., contract_month: _Optional[str] = ...) -> None: ...
+
+class DeliverableComponent(_message.Message):
+    __slots__ = ("instrument_id", "quantity")
+    INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    QUANTITY_FIELD_NUMBER: _ClassVar[int]
+    instrument_id: str
+    quantity: Decimal
+    def __init__(self, instrument_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
+
+class FutureContract(_message.Message):
+    __slots__ = ("underlying_instrument_id", "product_code", "contract_month", "last_trade_date", "final_settlement_date", "settlement_method", "contract_multiplier", "first_notice_date")
+    UNDERLYING_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    PRODUCT_CODE_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_MONTH_FIELD_NUMBER: _ClassVar[int]
+    LAST_TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
+    FINAL_SETTLEMENT_DATE_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_METHOD_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
+    FIRST_NOTICE_DATE_FIELD_NUMBER: _ClassVar[int]
+    underlying_instrument_id: str
+    product_code: str
+    contract_month: str
+    last_trade_date: str
+    final_settlement_date: str
+    settlement_method: SettlementMethod
+    contract_multiplier: Decimal
+    first_notice_date: str
+    def __init__(self, underlying_instrument_id: _Optional[str] = ..., product_code: _Optional[str] = ..., contract_month: _Optional[str] = ..., last_trade_date: _Optional[str] = ..., final_settlement_date: _Optional[str] = ..., settlement_method: _Optional[_Union[SettlementMethod, str]] = ..., contract_multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., first_notice_date: _Optional[str] = ...) -> None: ...
+
+class MbsPool(_message.Message):
+    __slots__ = ("agency", "program", "pool_number", "pass_through_rate", "issue_date", "maturity_date", "original_face", "original_term_months", "day_count", "payment_delay_days", "payment_day", "record_date_rule", "payment_calendar_id")
+    AGENCY_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_FIELD_NUMBER: _ClassVar[int]
+    POOL_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    PASS_THROUGH_RATE_FIELD_NUMBER: _ClassVar[int]
+    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_FACE_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_TERM_MONTHS_FIELD_NUMBER: _ClassVar[int]
+    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_DELAY_DAYS_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_DAY_FIELD_NUMBER: _ClassVar[int]
+    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
+    agency: MortgageAgency
+    program: str
+    pool_number: str
+    pass_through_rate: Decimal
+    issue_date: str
+    maturity_date: str
+    original_face: Decimal
+    original_term_months: int
+    day_count: DayCount
+    payment_delay_days: int
+    payment_day: int
+    record_date_rule: RecordDateRule
+    payment_calendar_id: str
+    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., program: _Optional[str] = ..., pool_number: _Optional[str] = ..., pass_through_rate: _Optional[_Union[Decimal, _Mapping]] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., original_face: _Optional[_Union[Decimal, _Mapping]] = ..., original_term_months: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., payment_delay_days: _Optional[int] = ..., payment_day: _Optional[int] = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., payment_calendar_id: _Optional[str] = ...) -> None: ...
+
+class Tba(_message.Message):
+    __slots__ = ("agency", "program", "pass_through_rate", "original_term_months", "settlement_month", "sifma_class", "settlement_date")
+    AGENCY_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_FIELD_NUMBER: _ClassVar[int]
+    PASS_THROUGH_RATE_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_TERM_MONTHS_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_MONTH_FIELD_NUMBER: _ClassVar[int]
+    SIFMA_CLASS_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_DATE_FIELD_NUMBER: _ClassVar[int]
+    agency: MortgageAgency
+    program: str
+    pass_through_rate: Decimal
+    original_term_months: int
+    settlement_month: str
+    sifma_class: SifmaSettlementClass
+    settlement_date: str
+    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., program: _Optional[str] = ..., pass_through_rate: _Optional[_Union[Decimal, _Mapping]] = ..., original_term_months: _Optional[int] = ..., settlement_month: _Optional[str] = ..., sifma_class: _Optional[_Union[SifmaSettlementClass, str]] = ..., settlement_date: _Optional[str] = ...) -> None: ...
+
+class CmoTranche(_message.Message):
+    __slots__ = ("agency", "deal", "class_name", "principal_types", "interest_types", "original_face", "coupon_rate", "floating", "issue_date", "maturity_date", "day_count", "payment_delay_days", "payment_day", "record_date_rule", "record_date_days")
+    AGENCY_FIELD_NUMBER: _ClassVar[int]
+    DEAL_FIELD_NUMBER: _ClassVar[int]
+    CLASS_NAME_FIELD_NUMBER: _ClassVar[int]
+    PRINCIPAL_TYPES_FIELD_NUMBER: _ClassVar[int]
+    INTEREST_TYPES_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_FACE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
+    FLOATING_FIELD_NUMBER: _ClassVar[int]
+    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_DELAY_DAYS_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_DAY_FIELD_NUMBER: _ClassVar[int]
+    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
+    RECORD_DATE_DAYS_FIELD_NUMBER: _ClassVar[int]
+    agency: MortgageAgency
+    deal: str
+    class_name: str
+    principal_types: _containers.RepeatedScalarFieldContainer[PrincipalType]
+    interest_types: _containers.RepeatedScalarFieldContainer[InterestType]
+    original_face: Decimal
+    coupon_rate: Decimal
+    floating: FloatingRateTerms
+    issue_date: str
+    maturity_date: str
+    day_count: DayCount
+    payment_delay_days: int
+    payment_day: int
+    record_date_rule: RecordDateRule
+    record_date_days: int
+    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., deal: _Optional[str] = ..., class_name: _Optional[str] = ..., principal_types: _Optional[_Iterable[_Union[PrincipalType, str]]] = ..., interest_types: _Optional[_Iterable[_Union[InterestType, str]]] = ..., original_face: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., payment_delay_days: _Optional[int] = ..., payment_day: _Optional[int] = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ...) -> None: ...
+
+class CertificateOfDeposit(_message.Message):
+    __slots__ = ("issuer_company_id", "issue_date", "maturity_date", "coupon_rate", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "minimum_denomination", "deposit_insured", "calls", "survivor_option")
+    ISSUER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
+    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
+    COUPON_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BUSINESS_DAY_CONVENTION_FIELD_NUMBER: _ClassVar[int]
+    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
+    MINIMUM_DENOMINATION_FIELD_NUMBER: _ClassVar[int]
+    DEPOSIT_INSURED_FIELD_NUMBER: _ClassVar[int]
+    CALLS_FIELD_NUMBER: _ClassVar[int]
+    SURVIVOR_OPTION_FIELD_NUMBER: _ClassVar[int]
+    issuer_company_id: str
+    issue_date: str
+    maturity_date: str
+    coupon_rate: Decimal
+    coupon_frequency: int
+    day_count: DayCount
+    business_day_convention: BusinessDayConvention
+    payment_calendar_id: str
+    minimum_denomination: Decimal
+    deposit_insured: bool
+    calls: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
+    survivor_option: bool
+    def __init__(self, issuer_company_id: _Optional[str] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., deposit_insured: bool = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., survivor_option: bool = ...) -> None: ...
+
 class AccountRecord(_message.Message):
     __slots__ = ("account_id", "name", "state", "created_at_ns", "custodian", "account_type", "owner", "note")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -8179,6 +8741,14 @@ class UnresolvedHolding(_message.Message):
     escalated: bool
     raw_record: RawRecordRef
     def __init__(self, holding_id: _Optional[str] = ..., account_id: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., market_value: _Optional[_Union[Money, _Mapping]] = ..., source: _Optional[str] = ..., as_of_date: _Optional[str] = ..., escalated: bool = ..., raw_record: _Optional[_Union[RawRecordRef, _Mapping]] = ...) -> None: ...
+
+class DatasetSubject(_message.Message):
+    __slots__ = ("subject", "data_types")
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    DATA_TYPES_FIELD_NUMBER: _ClassVar[int]
+    subject: SubjectRef
+    data_types: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, subject: _Optional[_Union[SubjectRef, _Mapping]] = ..., data_types: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class DatasetLicence(_message.Message):
     __slots__ = ("dataset", "kept", "retention_days", "derived_use", "display", "default_fields", "personal_use", "updated_by", "updated_at_ns", "acting_through_delegation", "client_name", "note", "prepared_call_id", "terms_version", "access_basis", "timeliness", "delay_minutes", "delay_label", "underlying_source", "meters", "display_terms", "non_display", "enterprise", "derived_use_terms", "derived_multi_instrument_free", "derived_creation_is_non_display", "redistribution", "outside_computation", "prohibited_uses", "attribution_required", "attribution_text", "copyright_class", "no_more_restrictive_terms", "not_affiliated_notice", "report_cadence", "report_due_day", "eligibility")
@@ -9037,7 +9607,7 @@ class Quote(_message.Message):
     def __init__(self, meta: _Optional[_Union[ObservationMeta, _Mapping]] = ..., bid: _Optional[_Union[Money, _Mapping]] = ..., ask: _Optional[_Union[Money, _Mapping]] = ..., bid_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., ask_quantity: _Optional[_Union[Decimal, _Mapping]] = ..., characteristics: _Optional[_Iterable[_Union[QuoteCharacteristic, str]]] = ..., bid_size_capped: bool = ..., ask_size_capped: bool = ..., basis: _Optional[_Union[PriceBasis, str]] = ..., bid_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., bid_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., ask_yield: _Optional[_Union[QuotedYield, _Mapping]] = ..., ask_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., benchmark_instrument_id: _Optional[str] = ...) -> None: ...
 
 class Rate(_message.Message):
-    __slots__ = ("meta", "kind", "value", "convention", "tenor", "maturity_date", "preliminary", "volume", "transaction_count", "percentiles")
+    __slots__ = ("meta", "kind", "value", "convention", "tenor", "maturity_date", "preliminary", "volume", "transaction_count", "percentiles", "published_by")
     META_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     VALUE_FIELD_NUMBER: _ClassVar[int]
@@ -9048,6 +9618,7 @@ class Rate(_message.Message):
     VOLUME_FIELD_NUMBER: _ClassVar[int]
     TRANSACTION_COUNT_FIELD_NUMBER: _ClassVar[int]
     PERCENTILES_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHED_BY_FIELD_NUMBER: _ClassVar[int]
     meta: ObservationMeta
     kind: RateKind
     value: UnitValue
@@ -9058,7 +9629,8 @@ class Rate(_message.Message):
     volume: Money
     transaction_count: int
     percentiles: _containers.RepeatedCompositeFieldContainer[RatePercentile]
-    def __init__(self, meta: _Optional[_Union[ObservationMeta, _Mapping]] = ..., kind: _Optional[_Union[RateKind, str]] = ..., value: _Optional[_Union[UnitValue, _Mapping]] = ..., convention: _Optional[_Union[RateConvention, _Mapping]] = ..., tenor: _Optional[_Union[Tenor, _Mapping]] = ..., maturity_date: _Optional[str] = ..., preliminary: bool = ..., volume: _Optional[_Union[Money, _Mapping]] = ..., transaction_count: _Optional[int] = ..., percentiles: _Optional[_Iterable[_Union[RatePercentile, _Mapping]]] = ...) -> None: ...
+    published_by: str
+    def __init__(self, meta: _Optional[_Union[ObservationMeta, _Mapping]] = ..., kind: _Optional[_Union[RateKind, str]] = ..., value: _Optional[_Union[UnitValue, _Mapping]] = ..., convention: _Optional[_Union[RateConvention, _Mapping]] = ..., tenor: _Optional[_Union[Tenor, _Mapping]] = ..., maturity_date: _Optional[str] = ..., preliminary: bool = ..., volume: _Optional[_Union[Money, _Mapping]] = ..., transaction_count: _Optional[int] = ..., percentiles: _Optional[_Iterable[_Union[RatePercentile, _Mapping]]] = ..., published_by: _Optional[str] = ...) -> None: ...
 
 class RatePercentile(_message.Message):
     __slots__ = ("percentile", "value")
@@ -9093,476 +9665,6 @@ class InstrumentReplacedEvent(_message.Message):
     cause: ReplacementCause
     sequence: int
     def __init__(self, replaced_instrument_id: _Optional[str] = ..., instrument: _Optional[_Union[InstrumentRecord, _Mapping]] = ..., replaced_at_ns: _Optional[int] = ..., cause: _Optional[_Union[ReplacementCause, str]] = ..., sequence: _Optional[int] = ...) -> None: ...
-
-class InstrumentRecord(_message.Message):
-    __slots__ = ("instrument_id", "identifiers", "asset_class", "currency", "exchange_mic", "description", "lifecycle_state", "version", "valid_from_ns", "recorded_at_ns", "sources", "offers", "instrument_type", "money_market_fund", "listing_venue_id", "binary_event_contract", "provisional", "template_id", "template_version", "missing_fields", "listed_option", "future", "bond", "mbs_pool", "tba", "cmo_tranche", "certificate_of_deposit")
-    INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
-    ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_FIELD_NUMBER: _ClassVar[int]
-    EXCHANGE_MIC_FIELD_NUMBER: _ClassVar[int]
-    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
-    LIFECYCLE_STATE_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    VALID_FROM_NS_FIELD_NUMBER: _ClassVar[int]
-    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    SOURCES_FIELD_NUMBER: _ClassVar[int]
-    OFFERS_FIELD_NUMBER: _ClassVar[int]
-    INSTRUMENT_TYPE_FIELD_NUMBER: _ClassVar[int]
-    MONEY_MARKET_FUND_FIELD_NUMBER: _ClassVar[int]
-    LISTING_VENUE_ID_FIELD_NUMBER: _ClassVar[int]
-    BINARY_EVENT_CONTRACT_FIELD_NUMBER: _ClassVar[int]
-    PROVISIONAL_FIELD_NUMBER: _ClassVar[int]
-    TEMPLATE_ID_FIELD_NUMBER: _ClassVar[int]
-    TEMPLATE_VERSION_FIELD_NUMBER: _ClassVar[int]
-    MISSING_FIELDS_FIELD_NUMBER: _ClassVar[int]
-    LISTED_OPTION_FIELD_NUMBER: _ClassVar[int]
-    FUTURE_FIELD_NUMBER: _ClassVar[int]
-    BOND_FIELD_NUMBER: _ClassVar[int]
-    MBS_POOL_FIELD_NUMBER: _ClassVar[int]
-    TBA_FIELD_NUMBER: _ClassVar[int]
-    CMO_TRANCHE_FIELD_NUMBER: _ClassVar[int]
-    CERTIFICATE_OF_DEPOSIT_FIELD_NUMBER: _ClassVar[int]
-    instrument_id: str
-    identifiers: _containers.RepeatedCompositeFieldContainer[Identifier]
-    asset_class: AssetClass
-    currency: str
-    exchange_mic: str
-    description: str
-    lifecycle_state: InstrumentLifecycleState
-    version: int
-    valid_from_ns: int
-    recorded_at_ns: int
-    sources: _containers.RepeatedCompositeFieldContainer[InstrumentValueSource]
-    offers: _containers.RepeatedCompositeFieldContainer[OfferedValue]
-    instrument_type: InstrumentType
-    money_market_fund: MoneyMarketFund
-    listing_venue_id: str
-    binary_event_contract: BinaryEventContract
-    provisional: bool
-    template_id: str
-    template_version: str
-    missing_fields: _containers.RepeatedScalarFieldContainer[str]
-    listed_option: ListedOption
-    future: FutureContract
-    bond: Bond
-    mbs_pool: MbsPool
-    tba: Tba
-    cmo_tranche: CmoTranche
-    certificate_of_deposit: CertificateOfDeposit
-    def __init__(self, instrument_id: _Optional[str] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., exchange_mic: _Optional[str] = ..., description: _Optional[str] = ..., lifecycle_state: _Optional[_Union[InstrumentLifecycleState, str]] = ..., version: _Optional[int] = ..., valid_from_ns: _Optional[int] = ..., recorded_at_ns: _Optional[int] = ..., sources: _Optional[_Iterable[_Union[InstrumentValueSource, _Mapping]]] = ..., offers: _Optional[_Iterable[_Union[OfferedValue, _Mapping]]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., listing_venue_id: _Optional[str] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., provisional: bool = ..., template_id: _Optional[str] = ..., template_version: _Optional[str] = ..., missing_fields: _Optional[_Iterable[str]] = ..., listed_option: _Optional[_Union[ListedOption, _Mapping]] = ..., future: _Optional[_Union[FutureContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., mbs_pool: _Optional[_Union[MbsPool, _Mapping]] = ..., tba: _Optional[_Union[Tba, _Mapping]] = ..., cmo_tranche: _Optional[_Union[CmoTranche, _Mapping]] = ..., certificate_of_deposit: _Optional[_Union[CertificateOfDeposit, _Mapping]] = ...) -> None: ...
-
-class InstrumentValueSource(_message.Message):
-    __slots__ = ("field", "identifier", "source", "person", "instance_id", "recorded_at_ns", "note", "acting_through_delegation", "client_name", "prepared_call_id")
-    FIELD_FIELD_NUMBER: _ClassVar[int]
-    IDENTIFIER_FIELD_NUMBER: _ClassVar[int]
-    SOURCE_FIELD_NUMBER: _ClassVar[int]
-    PERSON_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
-    RECORDED_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    NOTE_FIELD_NUMBER: _ClassVar[int]
-    ACTING_THROUGH_DELEGATION_FIELD_NUMBER: _ClassVar[int]
-    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
-    PREPARED_CALL_ID_FIELD_NUMBER: _ClassVar[int]
-    field: InstrumentField
-    identifier: Identifier
-    source: str
-    person: str
-    instance_id: str
-    recorded_at_ns: int
-    note: str
-    acting_through_delegation: str
-    client_name: str
-    prepared_call_id: str
-    def __init__(self, field: _Optional[_Union[InstrumentField, str]] = ..., identifier: _Optional[_Union[Identifier, _Mapping]] = ..., source: _Optional[str] = ..., person: _Optional[str] = ..., instance_id: _Optional[str] = ..., recorded_at_ns: _Optional[int] = ..., note: _Optional[str] = ..., acting_through_delegation: _Optional[str] = ..., client_name: _Optional[str] = ..., prepared_call_id: _Optional[str] = ...) -> None: ...
-
-class OfferedValue(_message.Message):
-    __slots__ = ("value", "instance_id", "offered_at_ns")
-    VALUE_FIELD_NUMBER: _ClassVar[int]
-    INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
-    OFFERED_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    value: InstrumentValue
-    instance_id: str
-    offered_at_ns: int
-    def __init__(self, value: _Optional[_Union[InstrumentValue, _Mapping]] = ..., instance_id: _Optional[str] = ..., offered_at_ns: _Optional[int] = ...) -> None: ...
-
-class InstrumentValue(_message.Message):
-    __slots__ = ("asset_class", "currency", "description", "identifier", "instrument_type", "money_market_fund", "binary_event_contract", "bond", "source")
-    ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
-    CURRENCY_FIELD_NUMBER: _ClassVar[int]
-    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
-    IDENTIFIER_FIELD_NUMBER: _ClassVar[int]
-    INSTRUMENT_TYPE_FIELD_NUMBER: _ClassVar[int]
-    MONEY_MARKET_FUND_FIELD_NUMBER: _ClassVar[int]
-    BINARY_EVENT_CONTRACT_FIELD_NUMBER: _ClassVar[int]
-    BOND_FIELD_NUMBER: _ClassVar[int]
-    SOURCE_FIELD_NUMBER: _ClassVar[int]
-    asset_class: AssetClass
-    currency: str
-    description: str
-    identifier: Identifier
-    instrument_type: InstrumentType
-    money_market_fund: MoneyMarketFund
-    binary_event_contract: BinaryEventContract
-    bond: Bond
-    source: str
-    def __init__(self, asset_class: _Optional[_Union[AssetClass, str]] = ..., currency: _Optional[str] = ..., description: _Optional[str] = ..., identifier: _Optional[_Union[Identifier, _Mapping]] = ..., instrument_type: _Optional[_Union[InstrumentType, str]] = ..., money_market_fund: _Optional[_Union[MoneyMarketFund, _Mapping]] = ..., binary_event_contract: _Optional[_Union[BinaryEventContract, _Mapping]] = ..., bond: _Optional[_Union[Bond, _Mapping]] = ..., source: _Optional[str] = ...) -> None: ...
-
-class MoneyMarketFund(_message.Message):
-    __slots__ = ("category", "investors", "nav", "liquidity_fee")
-    CATEGORY_FIELD_NUMBER: _ClassVar[int]
-    INVESTORS_FIELD_NUMBER: _ClassVar[int]
-    NAV_FIELD_NUMBER: _ClassVar[int]
-    LIQUIDITY_FEE_FIELD_NUMBER: _ClassVar[int]
-    category: MoneyMarketFundCategory
-    investors: MoneyMarketFundInvestors
-    nav: MoneyMarketFundNav
-    liquidity_fee: LiquidityFeeRegime
-    def __init__(self, category: _Optional[_Union[MoneyMarketFundCategory, str]] = ..., investors: _Optional[_Union[MoneyMarketFundInvestors, str]] = ..., nav: _Optional[_Union[MoneyMarketFundNav, str]] = ..., liquidity_fee: _Optional[_Union[LiquidityFeeRegime, str]] = ...) -> None: ...
-
-class BinaryEventContract(_message.Message):
-    __slots__ = ("payout", "closes_at_ns", "floor", "cap", "bound_unit", "category")
-    PAYOUT_FIELD_NUMBER: _ClassVar[int]
-    CLOSES_AT_NS_FIELD_NUMBER: _ClassVar[int]
-    FLOOR_FIELD_NUMBER: _ClassVar[int]
-    CAP_FIELD_NUMBER: _ClassVar[int]
-    BOUND_UNIT_FIELD_NUMBER: _ClassVar[int]
-    CATEGORY_FIELD_NUMBER: _ClassVar[int]
-    payout: Money
-    closes_at_ns: int
-    floor: EventContractBound
-    cap: EventContractBound
-    bound_unit: str
-    category: str
-    def __init__(self, payout: _Optional[_Union[Money, _Mapping]] = ..., closes_at_ns: _Optional[int] = ..., floor: _Optional[_Union[EventContractBound, _Mapping]] = ..., cap: _Optional[_Union[EventContractBound, _Mapping]] = ..., bound_unit: _Optional[str] = ..., category: _Optional[str] = ...) -> None: ...
-
-class EventContractBound(_message.Message):
-    __slots__ = ("value", "inclusive")
-    VALUE_FIELD_NUMBER: _ClassVar[int]
-    INCLUSIVE_FIELD_NUMBER: _ClassVar[int]
-    value: Decimal
-    inclusive: bool
-    def __init__(self, value: _Optional[_Union[Decimal, _Mapping]] = ..., inclusive: bool = ...) -> None: ...
-
-class Bond(_message.Message):
-    __slots__ = ("security_type", "issuer_company_id", "issuer_type", "guarantor_company_id", "governing_law", "country_of_issue", "state_or_province_of_issue", "issue_date", "dated_date", "first_coupon_date", "maturity_date", "coupon_rate", "coupon_type", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "end_of_month", "record_date_rule", "record_date_days", "minimum_denomination", "denomination_increment", "original_issue_amount", "seniority", "rule_144a", "reg_s", "floating", "inflation_index_instrument_id", "base_index_level", "coupon_steps", "calls", "puts", "sinking_funds", "municipal", "stripped_from_instrument_id")
-    SECURITY_TYPE_FIELD_NUMBER: _ClassVar[int]
-    ISSUER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
-    ISSUER_TYPE_FIELD_NUMBER: _ClassVar[int]
-    GUARANTOR_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
-    GOVERNING_LAW_FIELD_NUMBER: _ClassVar[int]
-    COUNTRY_OF_ISSUE_FIELD_NUMBER: _ClassVar[int]
-    STATE_OR_PROVINCE_OF_ISSUE_FIELD_NUMBER: _ClassVar[int]
-    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
-    DATED_DATE_FIELD_NUMBER: _ClassVar[int]
-    FIRST_COUPON_DATE_FIELD_NUMBER: _ClassVar[int]
-    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_TYPE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
-    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
-    BUSINESS_DAY_CONVENTION_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
-    END_OF_MONTH_FIELD_NUMBER: _ClassVar[int]
-    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
-    RECORD_DATE_DAYS_FIELD_NUMBER: _ClassVar[int]
-    MINIMUM_DENOMINATION_FIELD_NUMBER: _ClassVar[int]
-    DENOMINATION_INCREMENT_FIELD_NUMBER: _ClassVar[int]
-    ORIGINAL_ISSUE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
-    SENIORITY_FIELD_NUMBER: _ClassVar[int]
-    RULE_144A_FIELD_NUMBER: _ClassVar[int]
-    REG_S_FIELD_NUMBER: _ClassVar[int]
-    FLOATING_FIELD_NUMBER: _ClassVar[int]
-    INFLATION_INDEX_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    BASE_INDEX_LEVEL_FIELD_NUMBER: _ClassVar[int]
-    COUPON_STEPS_FIELD_NUMBER: _ClassVar[int]
-    CALLS_FIELD_NUMBER: _ClassVar[int]
-    PUTS_FIELD_NUMBER: _ClassVar[int]
-    SINKING_FUNDS_FIELD_NUMBER: _ClassVar[int]
-    MUNICIPAL_FIELD_NUMBER: _ClassVar[int]
-    STRIPPED_FROM_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    security_type: DebtSecurityType
-    issuer_company_id: str
-    issuer_type: IssuerType
-    guarantor_company_id: str
-    governing_law: str
-    country_of_issue: str
-    state_or_province_of_issue: str
-    issue_date: str
-    dated_date: str
-    first_coupon_date: str
-    maturity_date: str
-    coupon_rate: Decimal
-    coupon_type: CouponType
-    coupon_frequency: int
-    day_count: DayCount
-    business_day_convention: BusinessDayConvention
-    payment_calendar_id: str
-    end_of_month: bool
-    record_date_rule: RecordDateRule
-    record_date_days: int
-    minimum_denomination: Decimal
-    denomination_increment: Decimal
-    original_issue_amount: Decimal
-    seniority: Seniority
-    rule_144a: bool
-    reg_s: bool
-    floating: FloatingRateTerms
-    inflation_index_instrument_id: str
-    base_index_level: Decimal
-    coupon_steps: _containers.RepeatedCompositeFieldContainer[CouponStep]
-    calls: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
-    puts: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
-    sinking_funds: _containers.RepeatedCompositeFieldContainer[SinkingFundPayment]
-    municipal: MunicipalTerms
-    stripped_from_instrument_id: str
-    def __init__(self, security_type: _Optional[_Union[DebtSecurityType, str]] = ..., issuer_company_id: _Optional[str] = ..., issuer_type: _Optional[_Union[IssuerType, str]] = ..., guarantor_company_id: _Optional[str] = ..., governing_law: _Optional[str] = ..., country_of_issue: _Optional[str] = ..., state_or_province_of_issue: _Optional[str] = ..., issue_date: _Optional[str] = ..., dated_date: _Optional[str] = ..., first_coupon_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_type: _Optional[_Union[CouponType, str]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., end_of_month: bool = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., denomination_increment: _Optional[_Union[Decimal, _Mapping]] = ..., original_issue_amount: _Optional[_Union[Decimal, _Mapping]] = ..., seniority: _Optional[_Union[Seniority, str]] = ..., rule_144a: bool = ..., reg_s: bool = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., inflation_index_instrument_id: _Optional[str] = ..., base_index_level: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_steps: _Optional[_Iterable[_Union[CouponStep, _Mapping]]] = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., puts: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., sinking_funds: _Optional[_Iterable[_Union[SinkingFundPayment, _Mapping]]] = ..., municipal: _Optional[_Union[MunicipalTerms, _Mapping]] = ..., stripped_from_instrument_id: _Optional[str] = ...) -> None: ...
-
-class FloatingRateTerms(_message.Message):
-    __slots__ = ("index_instrument_id", "spread_bps", "multiplier", "cap_rate", "floor_rate", "reset_frequency", "lookback_days", "in_arrears")
-    INDEX_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    SPREAD_BPS_FIELD_NUMBER: _ClassVar[int]
-    MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
-    CAP_RATE_FIELD_NUMBER: _ClassVar[int]
-    FLOOR_RATE_FIELD_NUMBER: _ClassVar[int]
-    RESET_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
-    LOOKBACK_DAYS_FIELD_NUMBER: _ClassVar[int]
-    IN_ARREARS_FIELD_NUMBER: _ClassVar[int]
-    index_instrument_id: str
-    spread_bps: Decimal
-    multiplier: Decimal
-    cap_rate: Decimal
-    floor_rate: Decimal
-    reset_frequency: int
-    lookback_days: int
-    in_arrears: bool
-    def __init__(self, index_instrument_id: _Optional[str] = ..., spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., cap_rate: _Optional[_Union[Decimal, _Mapping]] = ..., floor_rate: _Optional[_Union[Decimal, _Mapping]] = ..., reset_frequency: _Optional[int] = ..., lookback_days: _Optional[int] = ..., in_arrears: bool = ...) -> None: ...
-
-class CouponStep(_message.Message):
-    __slots__ = ("from_date", "coupon_rate")
-    FROM_DATE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
-    from_date: str
-    coupon_rate: Decimal
-    def __init__(self, from_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
-
-class RedemptionWindow(_message.Message):
-    __slots__ = ("kind", "from_date", "to_date", "price", "make_whole_spread_bps", "make_whole_benchmark_instrument_id", "notice_days_min", "notice_days_max", "style")
-    KIND_FIELD_NUMBER: _ClassVar[int]
-    FROM_DATE_FIELD_NUMBER: _ClassVar[int]
-    TO_DATE_FIELD_NUMBER: _ClassVar[int]
-    PRICE_FIELD_NUMBER: _ClassVar[int]
-    MAKE_WHOLE_SPREAD_BPS_FIELD_NUMBER: _ClassVar[int]
-    MAKE_WHOLE_BENCHMARK_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    NOTICE_DAYS_MIN_FIELD_NUMBER: _ClassVar[int]
-    NOTICE_DAYS_MAX_FIELD_NUMBER: _ClassVar[int]
-    STYLE_FIELD_NUMBER: _ClassVar[int]
-    kind: RedemptionKind
-    from_date: str
-    to_date: str
-    price: Decimal
-    make_whole_spread_bps: Decimal
-    make_whole_benchmark_instrument_id: str
-    notice_days_min: int
-    notice_days_max: int
-    style: RedemptionStyle
-    def __init__(self, kind: _Optional[_Union[RedemptionKind, str]] = ..., from_date: _Optional[str] = ..., to_date: _Optional[str] = ..., price: _Optional[_Union[Decimal, _Mapping]] = ..., make_whole_spread_bps: _Optional[_Union[Decimal, _Mapping]] = ..., make_whole_benchmark_instrument_id: _Optional[str] = ..., notice_days_min: _Optional[int] = ..., notice_days_max: _Optional[int] = ..., style: _Optional[_Union[RedemptionStyle, str]] = ...) -> None: ...
-
-class SinkingFundPayment(_message.Message):
-    __slots__ = ("date", "face_amount", "price")
-    DATE_FIELD_NUMBER: _ClassVar[int]
-    FACE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
-    PRICE_FIELD_NUMBER: _ClassVar[int]
-    date: str
-    face_amount: Decimal
-    price: Decimal
-    def __init__(self, date: _Optional[str] = ..., face_amount: _Optional[_Union[Decimal, _Mapping]] = ..., price: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
-
-class MunicipalTerms(_message.Message):
-    __slots__ = ("federal_tax_status", "subject_to_amt", "state_tax_exempt", "bank_qualified", "obligor_company_id", "insurer_company_id", "refunding_status", "refunded_to_date")
-    FEDERAL_TAX_STATUS_FIELD_NUMBER: _ClassVar[int]
-    SUBJECT_TO_AMT_FIELD_NUMBER: _ClassVar[int]
-    STATE_TAX_EXEMPT_FIELD_NUMBER: _ClassVar[int]
-    BANK_QUALIFIED_FIELD_NUMBER: _ClassVar[int]
-    OBLIGOR_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
-    INSURER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
-    REFUNDING_STATUS_FIELD_NUMBER: _ClassVar[int]
-    REFUNDED_TO_DATE_FIELD_NUMBER: _ClassVar[int]
-    federal_tax_status: FederalTaxStatus
-    subject_to_amt: bool
-    state_tax_exempt: bool
-    bank_qualified: bool
-    obligor_company_id: str
-    insurer_company_id: str
-    refunding_status: RefundingStatus
-    refunded_to_date: str
-    def __init__(self, federal_tax_status: _Optional[_Union[FederalTaxStatus, str]] = ..., subject_to_amt: bool = ..., state_tax_exempt: bool = ..., bank_qualified: bool = ..., obligor_company_id: _Optional[str] = ..., insurer_company_id: _Optional[str] = ..., refunding_status: _Optional[_Union[RefundingStatus, str]] = ..., refunded_to_date: _Optional[str] = ...) -> None: ...
-
-class ListedOption(_message.Message):
-    __slots__ = ("underlying_instrument_id", "put_or_call", "strike_price", "expiration_date", "last_trade_date", "exercise_style", "settlement_method", "settlement_time", "contract_multiplier", "deliverable", "option_root", "contract_month")
-    UNDERLYING_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    PUT_OR_CALL_FIELD_NUMBER: _ClassVar[int]
-    STRIKE_PRICE_FIELD_NUMBER: _ClassVar[int]
-    EXPIRATION_DATE_FIELD_NUMBER: _ClassVar[int]
-    LAST_TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
-    EXERCISE_STYLE_FIELD_NUMBER: _ClassVar[int]
-    SETTLEMENT_METHOD_FIELD_NUMBER: _ClassVar[int]
-    SETTLEMENT_TIME_FIELD_NUMBER: _ClassVar[int]
-    CONTRACT_MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
-    DELIVERABLE_FIELD_NUMBER: _ClassVar[int]
-    OPTION_ROOT_FIELD_NUMBER: _ClassVar[int]
-    CONTRACT_MONTH_FIELD_NUMBER: _ClassVar[int]
-    underlying_instrument_id: str
-    put_or_call: PutOrCall
-    strike_price: Money
-    expiration_date: str
-    last_trade_date: str
-    exercise_style: ExerciseStyle
-    settlement_method: SettlementMethod
-    settlement_time: SettlementTime
-    contract_multiplier: Decimal
-    deliverable: _containers.RepeatedCompositeFieldContainer[DeliverableComponent]
-    option_root: str
-    contract_month: str
-    def __init__(self, underlying_instrument_id: _Optional[str] = ..., put_or_call: _Optional[_Union[PutOrCall, str]] = ..., strike_price: _Optional[_Union[Money, _Mapping]] = ..., expiration_date: _Optional[str] = ..., last_trade_date: _Optional[str] = ..., exercise_style: _Optional[_Union[ExerciseStyle, str]] = ..., settlement_method: _Optional[_Union[SettlementMethod, str]] = ..., settlement_time: _Optional[_Union[SettlementTime, str]] = ..., contract_multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., deliverable: _Optional[_Iterable[_Union[DeliverableComponent, _Mapping]]] = ..., option_root: _Optional[str] = ..., contract_month: _Optional[str] = ...) -> None: ...
-
-class DeliverableComponent(_message.Message):
-    __slots__ = ("instrument_id", "quantity")
-    INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    QUANTITY_FIELD_NUMBER: _ClassVar[int]
-    instrument_id: str
-    quantity: Decimal
-    def __init__(self, instrument_id: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
-
-class FutureContract(_message.Message):
-    __slots__ = ("underlying_instrument_id", "product_code", "contract_month", "last_trade_date", "final_settlement_date", "settlement_method", "contract_multiplier", "first_notice_date")
-    UNDERLYING_INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
-    PRODUCT_CODE_FIELD_NUMBER: _ClassVar[int]
-    CONTRACT_MONTH_FIELD_NUMBER: _ClassVar[int]
-    LAST_TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
-    FINAL_SETTLEMENT_DATE_FIELD_NUMBER: _ClassVar[int]
-    SETTLEMENT_METHOD_FIELD_NUMBER: _ClassVar[int]
-    CONTRACT_MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
-    FIRST_NOTICE_DATE_FIELD_NUMBER: _ClassVar[int]
-    underlying_instrument_id: str
-    product_code: str
-    contract_month: str
-    last_trade_date: str
-    final_settlement_date: str
-    settlement_method: SettlementMethod
-    contract_multiplier: Decimal
-    first_notice_date: str
-    def __init__(self, underlying_instrument_id: _Optional[str] = ..., product_code: _Optional[str] = ..., contract_month: _Optional[str] = ..., last_trade_date: _Optional[str] = ..., final_settlement_date: _Optional[str] = ..., settlement_method: _Optional[_Union[SettlementMethod, str]] = ..., contract_multiplier: _Optional[_Union[Decimal, _Mapping]] = ..., first_notice_date: _Optional[str] = ...) -> None: ...
-
-class MbsPool(_message.Message):
-    __slots__ = ("agency", "program", "pool_number", "pass_through_rate", "issue_date", "maturity_date", "original_face", "original_term_months", "day_count", "payment_delay_days", "payment_day", "record_date_rule", "payment_calendar_id")
-    AGENCY_FIELD_NUMBER: _ClassVar[int]
-    PROGRAM_FIELD_NUMBER: _ClassVar[int]
-    POOL_NUMBER_FIELD_NUMBER: _ClassVar[int]
-    PASS_THROUGH_RATE_FIELD_NUMBER: _ClassVar[int]
-    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
-    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
-    ORIGINAL_FACE_FIELD_NUMBER: _ClassVar[int]
-    ORIGINAL_TERM_MONTHS_FIELD_NUMBER: _ClassVar[int]
-    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_DELAY_DAYS_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_DAY_FIELD_NUMBER: _ClassVar[int]
-    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
-    agency: MortgageAgency
-    program: str
-    pool_number: str
-    pass_through_rate: Decimal
-    issue_date: str
-    maturity_date: str
-    original_face: Decimal
-    original_term_months: int
-    day_count: DayCount
-    payment_delay_days: int
-    payment_day: int
-    record_date_rule: RecordDateRule
-    payment_calendar_id: str
-    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., program: _Optional[str] = ..., pool_number: _Optional[str] = ..., pass_through_rate: _Optional[_Union[Decimal, _Mapping]] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., original_face: _Optional[_Union[Decimal, _Mapping]] = ..., original_term_months: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., payment_delay_days: _Optional[int] = ..., payment_day: _Optional[int] = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., payment_calendar_id: _Optional[str] = ...) -> None: ...
-
-class Tba(_message.Message):
-    __slots__ = ("agency", "program", "pass_through_rate", "original_term_months", "settlement_month", "sifma_class", "settlement_date")
-    AGENCY_FIELD_NUMBER: _ClassVar[int]
-    PROGRAM_FIELD_NUMBER: _ClassVar[int]
-    PASS_THROUGH_RATE_FIELD_NUMBER: _ClassVar[int]
-    ORIGINAL_TERM_MONTHS_FIELD_NUMBER: _ClassVar[int]
-    SETTLEMENT_MONTH_FIELD_NUMBER: _ClassVar[int]
-    SIFMA_CLASS_FIELD_NUMBER: _ClassVar[int]
-    SETTLEMENT_DATE_FIELD_NUMBER: _ClassVar[int]
-    agency: MortgageAgency
-    program: str
-    pass_through_rate: Decimal
-    original_term_months: int
-    settlement_month: str
-    sifma_class: SifmaSettlementClass
-    settlement_date: str
-    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., program: _Optional[str] = ..., pass_through_rate: _Optional[_Union[Decimal, _Mapping]] = ..., original_term_months: _Optional[int] = ..., settlement_month: _Optional[str] = ..., sifma_class: _Optional[_Union[SifmaSettlementClass, str]] = ..., settlement_date: _Optional[str] = ...) -> None: ...
-
-class CmoTranche(_message.Message):
-    __slots__ = ("agency", "deal", "class_name", "principal_types", "interest_types", "original_face", "coupon_rate", "floating", "issue_date", "maturity_date", "day_count", "payment_delay_days", "payment_day", "record_date_rule", "record_date_days")
-    AGENCY_FIELD_NUMBER: _ClassVar[int]
-    DEAL_FIELD_NUMBER: _ClassVar[int]
-    CLASS_NAME_FIELD_NUMBER: _ClassVar[int]
-    PRINCIPAL_TYPES_FIELD_NUMBER: _ClassVar[int]
-    INTEREST_TYPES_FIELD_NUMBER: _ClassVar[int]
-    ORIGINAL_FACE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
-    FLOATING_FIELD_NUMBER: _ClassVar[int]
-    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
-    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
-    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_DELAY_DAYS_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_DAY_FIELD_NUMBER: _ClassVar[int]
-    RECORD_DATE_RULE_FIELD_NUMBER: _ClassVar[int]
-    RECORD_DATE_DAYS_FIELD_NUMBER: _ClassVar[int]
-    agency: MortgageAgency
-    deal: str
-    class_name: str
-    principal_types: _containers.RepeatedScalarFieldContainer[PrincipalType]
-    interest_types: _containers.RepeatedScalarFieldContainer[InterestType]
-    original_face: Decimal
-    coupon_rate: Decimal
-    floating: FloatingRateTerms
-    issue_date: str
-    maturity_date: str
-    day_count: DayCount
-    payment_delay_days: int
-    payment_day: int
-    record_date_rule: RecordDateRule
-    record_date_days: int
-    def __init__(self, agency: _Optional[_Union[MortgageAgency, str]] = ..., deal: _Optional[str] = ..., class_name: _Optional[str] = ..., principal_types: _Optional[_Iterable[_Union[PrincipalType, str]]] = ..., interest_types: _Optional[_Iterable[_Union[InterestType, str]]] = ..., original_face: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., floating: _Optional[_Union[FloatingRateTerms, _Mapping]] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., payment_delay_days: _Optional[int] = ..., payment_day: _Optional[int] = ..., record_date_rule: _Optional[_Union[RecordDateRule, str]] = ..., record_date_days: _Optional[int] = ...) -> None: ...
-
-class CertificateOfDeposit(_message.Message):
-    __slots__ = ("issuer_company_id", "issue_date", "maturity_date", "coupon_rate", "coupon_frequency", "day_count", "business_day_convention", "payment_calendar_id", "minimum_denomination", "deposit_insured", "calls", "survivor_option")
-    ISSUER_COMPANY_ID_FIELD_NUMBER: _ClassVar[int]
-    ISSUE_DATE_FIELD_NUMBER: _ClassVar[int]
-    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_RATE_FIELD_NUMBER: _ClassVar[int]
-    COUPON_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
-    DAY_COUNT_FIELD_NUMBER: _ClassVar[int]
-    BUSINESS_DAY_CONVENTION_FIELD_NUMBER: _ClassVar[int]
-    PAYMENT_CALENDAR_ID_FIELD_NUMBER: _ClassVar[int]
-    MINIMUM_DENOMINATION_FIELD_NUMBER: _ClassVar[int]
-    DEPOSIT_INSURED_FIELD_NUMBER: _ClassVar[int]
-    CALLS_FIELD_NUMBER: _ClassVar[int]
-    SURVIVOR_OPTION_FIELD_NUMBER: _ClassVar[int]
-    issuer_company_id: str
-    issue_date: str
-    maturity_date: str
-    coupon_rate: Decimal
-    coupon_frequency: int
-    day_count: DayCount
-    business_day_convention: BusinessDayConvention
-    payment_calendar_id: str
-    minimum_denomination: Decimal
-    deposit_insured: bool
-    calls: _containers.RepeatedCompositeFieldContainer[RedemptionWindow]
-    survivor_option: bool
-    def __init__(self, issuer_company_id: _Optional[str] = ..., issue_date: _Optional[str] = ..., maturity_date: _Optional[str] = ..., coupon_rate: _Optional[_Union[Decimal, _Mapping]] = ..., coupon_frequency: _Optional[int] = ..., day_count: _Optional[_Union[DayCount, str]] = ..., business_day_convention: _Optional[_Union[BusinessDayConvention, str]] = ..., payment_calendar_id: _Optional[str] = ..., minimum_denomination: _Optional[_Union[Decimal, _Mapping]] = ..., deposit_insured: bool = ..., calls: _Optional[_Iterable[_Union[RedemptionWindow, _Mapping]]] = ..., survivor_option: bool = ...) -> None: ...
 
 class ReportedFact(_message.Message):
     __slots__ = ("meta", "concept", "amount", "value", "period_start", "period_end", "dimensions", "filing")
@@ -10313,6 +10415,24 @@ class PositionEncumbrances(_message.Message):
     encumbrances: _containers.RepeatedCompositeFieldContainer[Encumbrance]
     def __init__(self, instrument_id: _Optional[str] = ..., side: _Optional[_Union[HoldingSide, str]] = ..., encumbrances: _Optional[_Iterable[_Union[Encumbrance, _Mapping]]] = ...) -> None: ...
 
+class ExternalAccountsEvent(_message.Message):
+    __slots__ = ("accounts",)
+    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    accounts: _containers.RepeatedCompositeFieldContainer[ExternalAccount]
+    def __init__(self, accounts: _Optional[_Iterable[_Union[ExternalAccount, _Mapping]]] = ...) -> None: ...
+
+class ExternalAccount(_message.Message):
+    __slots__ = ("external_account_id", "name", "account_kind", "account_kind_as_reported")
+    EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_KIND_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_KIND_AS_REPORTED_FIELD_NUMBER: _ClassVar[int]
+    external_account_id: str
+    name: str
+    account_kind: AccountKind
+    account_kind_as_reported: AsReported
+    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
+
 class Backfill(_message.Message):
     __slots__ = ("contract_version", "field")
     CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
@@ -10320,6 +10440,26 @@ class Backfill(_message.Message):
     contract_version: str
     field: str
     def __init__(self, contract_version: _Optional[str] = ..., field: _Optional[str] = ...) -> None: ...
+
+class MissingInstrumentDetectedEvent(_message.Message):
+    __slots__ = ("source", "asset_class", "identifiers", "as_of_ns", "publisher_instance_id", "reason", "observed_at_ns", "asset_class_as_reported")
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    ASSET_CLASS_FIELD_NUMBER: _ClassVar[int]
+    IDENTIFIERS_FIELD_NUMBER: _ClassVar[int]
+    AS_OF_NS_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_NS_FIELD_NUMBER: _ClassVar[int]
+    ASSET_CLASS_AS_REPORTED_FIELD_NUMBER: _ClassVar[int]
+    source: str
+    asset_class: AssetClass
+    identifiers: _containers.RepeatedCompositeFieldContainer[Identifier]
+    as_of_ns: int
+    publisher_instance_id: str
+    reason: MissReason
+    observed_at_ns: int
+    asset_class_as_reported: AsReported
+    def __init__(self, source: _Optional[str] = ..., asset_class: _Optional[_Union[AssetClass, str]] = ..., identifiers: _Optional[_Iterable[_Union[Identifier, _Mapping]]] = ..., as_of_ns: _Optional[int] = ..., publisher_instance_id: _Optional[str] = ..., reason: _Optional[_Union[MissReason, str]] = ..., observed_at_ns: _Optional[int] = ..., asset_class_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
 
 class OpeningPosition(_message.Message):
     __slots__ = ("instrument_id", "side", "trade_date_quantity", "settled_quantity", "pending", "lots")
@@ -10387,6 +10527,14 @@ class SleeveCross(_message.Message):
     reason: str
     def __init__(self, sleeve_cross_id: _Optional[str] = ..., account_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., giving_sleeve: _Optional[str] = ..., receiving_sleeve: _Optional[str] = ..., quantity: _Optional[_Union[Decimal, _Mapping]] = ..., cross_price: _Optional[_Union[Money, _Mapping]] = ..., price_source: _Optional[str] = ..., order_ids: _Optional[_Iterable[str]] = ..., reason: _Optional[str] = ...) -> None: ...
 
+class VenueCatalogueEvent(_message.Message):
+    __slots__ = ("catalogue", "publisher_instance_id")
+    CATALOGUE_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    catalogue: VenueCatalogue
+    publisher_instance_id: str
+    def __init__(self, catalogue: _Optional[_Union[VenueCatalogue, _Mapping]] = ..., publisher_instance_id: _Optional[str] = ...) -> None: ...
+
 class EventGroupMemberBound(_message.Message):
     __slots__ = ("instrument_id", "floor", "cap", "bound_unit")
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -10398,18 +10546,6 @@ class EventGroupMemberBound(_message.Message):
     cap: EventContractBound
     bound_unit: str
     def __init__(self, instrument_id: _Optional[str] = ..., floor: _Optional[_Union[EventContractBound, _Mapping]] = ..., cap: _Optional[_Union[EventContractBound, _Mapping]] = ..., bound_unit: _Optional[str] = ...) -> None: ...
-
-class ExternalAccount(_message.Message):
-    __slots__ = ("external_account_id", "name", "account_kind", "account_kind_as_reported")
-    EXTERNAL_ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    ACCOUNT_KIND_FIELD_NUMBER: _ClassVar[int]
-    ACCOUNT_KIND_AS_REPORTED_FIELD_NUMBER: _ClassVar[int]
-    external_account_id: str
-    name: str
-    account_kind: AccountKind
-    account_kind_as_reported: AsReported
-    def __init__(self, external_account_id: _Optional[str] = ..., name: _Optional[str] = ..., account_kind: _Optional[_Union[AccountKind, str]] = ..., account_kind_as_reported: _Optional[_Union[AsReported, _Mapping]] = ...) -> None: ...
 
 class LatencySnapshot(_message.Message):
     __slots__ = ("interval_start_ns", "interval_ns", "session", "dataset", "hop", "metric", "histogram", "counters", "clock_skew_ns", "alive_at_ns", "ceilings", "instance_id")
@@ -10920,14 +11056,6 @@ class LocateChangedEvent(_message.Message):
     journal: JournalRef
     cause: ChangeCause
     def __init__(self, locate: _Optional[_Union[Locate, _Mapping]] = ..., entry: _Optional[_Union[EntryMeta, _Mapping]] = ..., journal: _Optional[_Union[JournalRef, _Mapping]] = ..., cause: _Optional[_Union[ChangeCause, _Mapping]] = ...) -> None: ...
-
-class VenueCatalogueEvent(_message.Message):
-    __slots__ = ("catalogue", "publisher_instance_id")
-    CATALOGUE_FIELD_NUMBER: _ClassVar[int]
-    PUBLISHER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
-    catalogue: VenueCatalogue
-    publisher_instance_id: str
-    def __init__(self, catalogue: _Optional[_Union[VenueCatalogue, _Mapping]] = ..., publisher_instance_id: _Optional[str] = ...) -> None: ...
 
 class OutcomesRecordedEvent(_message.Message):
     __slots__ = ("outcome",)

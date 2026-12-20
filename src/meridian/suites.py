@@ -152,6 +152,14 @@ plugin mapping none. v29's own cases are the factor's: the data suite's
 `records-a-pools-factor` (`about: factors`, `meridian.helpers.debt.factor`)
 and each reader's `reads-a-pools-factors` and `hears-a-factor-recorded`
 (`debt.read_factors`; `factors_recorded=`).
+
+Contract 32 adds instruments found by what a person typed
+(`find_instruments`, about `instruments`), a dataset's subjects paged
+(`list_dataset_subjects`, about `datasets`), and four reports a plugin's
+sidecar turns into an ask of the row's owner before the event is published:
+a miss, a venue catalogue, a sync status and the external accounts. The
+plugin reports as before; the `Recorder` keeps the sidecar's ask after the
+report (`RecordMissingInstrument` and the rest), which the case expects.
 """
 
 from __future__ import annotations
@@ -277,6 +285,36 @@ class Sent:
     params: Message
 
 
+#: A plugin's report its sidecar turns into an ask of the row's owner,
+#: recorded before the event is published (contract 32, row 5): the
+#: report's row, and the ask's row with its one field holding the event.
+_ASKED_FOR: Mapping[str, tuple[str, str]] = {
+    "ReportMissingInstrument": ("RecordMissingInstrument", "miss"),
+    "ReportVenueCatalogue": ("RecordVenueCatalogue", "catalogue"),
+    "ReportSyncStatus": ("RecordSyncStatus", "status"),
+    "ReportExternalAccounts": ("RecordExternalAccounts", "accounts"),
+}
+
+
+def _asked_for(row: str, params: Message, instance_id: str) -> Sent | None:
+    """The ask a sidecar makes of a report's owner, as the recorder stands
+    in for the sidecar: the event the report states, from the instance that
+    sent it; None for any other row."""
+    from google.protobuf import json_format
+
+    held = _ASKED_FOR.get(row)
+    if held is None:
+        return None
+    asked, holding = held
+    ask = getattr(ops, f"{asked}Params")()
+    event = getattr(ask, holding)
+    stated = json_format.MessageToDict(params, preserving_proto_field_name=True)
+    json_format.ParseDict(stated, event, ignore_unknown_fields=True)
+    if "publisher_instance_id" in event.DESCRIPTOR.fields_by_name:
+        event.publisher_instance_id = instance_id
+    return Sent(asked, ask)
+
+
 class _Recording:
     """What `Recorder._operations()` answers: any operation, by its name."""
 
@@ -372,7 +410,10 @@ class Recorder(Operations):
     answering nothing. `raw_record` and `note_not_carried` behave as a
     plugin's do. Use `answer` to answer a
     row otherwise, and to give a row the plugin hears what is delivered on
-    it."""
+    it. From contract 32 a report its sidecar turns into an ask of the
+    row's owner -- a missing instrument, a venue catalogue, a sync status,
+    the external accounts -- is kept with that ask after it, as the sidecar
+    sends it (`RecordMissingInstrument` and the rest)."""
 
     def __init__(self, instance_id: str = "suite-plugin", *, provisional: bool = False) -> None:
         self.instance_id = instance_id
@@ -427,8 +468,13 @@ class Recorder(Operations):
         row = str(method)
         self.sent.append(Sent(row, params))
         if row in self._answers:
-            return self._answers[row](params)
-        return _ordinary(row, params, len(self.sent), provisional=self.provisional)
+            answered = self._answers[row](params)
+        else:
+            answered = _ordinary(row, params, len(self.sent), provisional=self.provisional)
+        asked = _asked_for(row, params, self.instance_id)
+        if asked is not None:
+            self.sent.append(asked)
+        return answered
 
     def _standing_views(self) -> Any:
         """The views a standing job is held in here (contract v30): read

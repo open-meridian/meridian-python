@@ -388,6 +388,23 @@ BY_HAND = {
             "await recorder.receive(want_withdrawn=plugin.on_want_withdrawn)",
             "await recorder.hear(plugin)",
         ),
+        # Contract 32's data cases, which a plugin maps or names not
+        # presented itself: its miss, which its sidecar asks the instrument
+        # store to record; it has no picker and pages no dataset's subjects.
+        (
+            '    "reports-its-feed-delay": its_feed_delay,\n}\n',
+            '    "reports-its-feed-delay": its_feed_delay,\n'
+            '    "asks-the-instrument-store-to-record-a-miss": ambiguous,\n}\n'
+            "NOT_PRESENTED_32 = {\n"
+            '    "finds-instruments-by-what-was-typed": "it has no picker",\n'
+            '    "lists-the-subjects-a-dataset-holds": "it pages no dataset\'s subjects",\n'
+            "}\n",
+        ),
+        (
+            '    "it records what its vendor states; it asks no settlement date"\n)\n',
+            '    "it records what its vendor states; it asks no settlement date"\n)\n'
+            "NOT_PRESENTED.update(NOT_PRESENTED_32)\n",
+        ),
     ],
     "quote": [
         (

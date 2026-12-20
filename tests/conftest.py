@@ -1715,13 +1715,13 @@ class FakeSidecar(sidecar_pb2_grpc.SidecarServiceServicer):
         """Core's ListMoves (W6.9) over what was recorded here: the moves
         newest first, each with its person, and per kind what the archive
         holds -- the units archived and not deleted."""
-        from meridian.v1 import config_pb2
+        from meridian.v1 import plugin_configuration_pb2
 
-        asked = config_pb2.ListMovesRequest()
+        asked = plugin_configuration_pb2.ListMovesRequest()
         asked.CopyFrom(request)
-        reply = config_pb2.ListMovesReply(
+        reply = plugin_configuration_pb2.ListMovesReply(
             moves=[
-                config_pb2.MoveRecord(move=move, person=person, at_ns=at_ns)
+                plugin_configuration_pb2.MoveRecord(move=move, person=person, at_ns=at_ns)
                 for move, person, at_ns in reversed(self.moves)
             ]
         )

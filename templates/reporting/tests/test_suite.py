@@ -296,6 +296,9 @@ NOT_PRESENTED: dict[str, str] = {
     "reads-the-source-priorities": (
         "this board reads the deployment's default source; it shows no priorities"
     ),
+    "finds-instruments-by-what-was-typed": (
+        "this board shows the positions held; it has no picker to find an instrument by"
+    ),
 }
 
 

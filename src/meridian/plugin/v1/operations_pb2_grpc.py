@@ -94,6 +94,11 @@ class PluginOperationsStub(object):
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.DontKnowExecutionParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.DontKnowExecutionResult.FromString,
                 _registered_method=True)
+        self.FindInstruments = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/FindInstruments',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsResult.FromString,
+                _registered_method=True)
         self.HandOffBooking = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/HandOffBooking',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.HandOffBookingParams.SerializeToString,
@@ -158,6 +163,11 @@ class PluginOperationsStub(object):
                 '/meridian.plugin.v1.PluginOperations/ListCustodialPositions',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsResult.FromString,
+                _registered_method=True)
+        self.ListDatasetSubjects = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/ListDatasetSubjects',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsResult.FromString,
                 _registered_method=True)
         self.ListDatasets = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/ListDatasets',
@@ -434,6 +444,11 @@ class PluginOperationsStub(object):
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordEncumbrancesParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordEncumbrancesResult.FromString,
                 _registered_method=True)
+        self.RecordExternalAccounts = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/RecordExternalAccounts',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsResult.FromString,
+                _registered_method=True)
         self.RecordFactors = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/RecordFactors',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordFactorsParams.SerializeToString,
@@ -483,6 +498,11 @@ class PluginOperationsStub(object):
                 '/meridian.plugin.v1.PluginOperations/RecordLocateUse',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseResult.FromString,
+                _registered_method=True)
+        self.RecordMissingInstrument = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/RecordMissingInstrument',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentResult.FromString,
                 _registered_method=True)
         self.RecordOpeningBalance = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/RecordOpeningBalance',
@@ -549,10 +569,20 @@ class PluginOperationsStub(object):
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordStatisticsParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordStatisticsResult.FromString,
                 _registered_method=True)
+        self.RecordSyncStatus = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/RecordSyncStatus',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusResult.FromString,
+                _registered_method=True)
         self.RecordTrades = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/RecordTrades',
                 request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesParams.SerializeToString,
                 response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesResult.FromString,
+                _registered_method=True)
+        self.RecordVenueCatalogue = channel.unary_unary(
+                '/meridian.plugin.v1.PluginOperations/RecordVenueCatalogue',
+                request_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueParams.SerializeToString,
+                response_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueResult.FromString,
                 _registered_method=True)
         self.ReleaseLifecycleEvent = channel.unary_unary(
                 '/meridian.plugin.v1.PluginOperations/ReleaseLifecycleEvent',
@@ -788,6 +818,13 @@ class PluginOperationsServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def FindInstruments(self, request, context):
+        """W3.34: platform.reference.query.find-instruments (query; preview).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def HandOffBooking(self, request, context):
         """W11.28: platform.book.command.hand-off-booking (command; preview).
         """
@@ -874,6 +911,13 @@ class PluginOperationsServicer(object):
 
     def ListCustodialPositions(self, request, context):
         """W2.7: platform.street.query.list-custodial-positions (query; stable).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListDatasetSubjects(self, request, context):
+        """W10.9: platform.lake.query.list-dataset-subjects (query; preview).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1264,6 +1308,13 @@ class PluginOperationsServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RecordExternalAccounts(self, request, context):
+        """W2.8: platform.config.command.record-external-accounts (command; preview).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RecordFactors(self, request, context):
         """W10.4: platform.lake.command.record-factors (command; preview).
         """
@@ -1329,6 +1380,13 @@ class PluginOperationsServicer(object):
 
     def RecordLocateUse(self, request, context):
         """W11.19: platform.book.command.record-locate-use (command; stable).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def RecordMissingInstrument(self, request, context):
+        """W3.2: platform.reference.command.record-missing-instrument (command; preview).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1425,8 +1483,22 @@ class PluginOperationsServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RecordSyncStatus(self, request, context):
+        """W2.1: platform.street.command.record-sync-status (command; preview).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RecordTrades(self, request, context):
         """W10.4: platform.lake.command.record-trades (command; preview).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def RecordVenueCatalogue(self, request, context):
+        """W11.20: platform.config.command.record-venue-catalogue (command; preview).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -1699,6 +1771,11 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.DontKnowExecutionParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.DontKnowExecutionResult.SerializeToString,
             ),
+            'FindInstruments': grpc.unary_unary_rpc_method_handler(
+                    servicer.FindInstruments,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsResult.SerializeToString,
+            ),
             'HandOffBooking': grpc.unary_unary_rpc_method_handler(
                     servicer.HandOffBooking,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.HandOffBookingParams.FromString,
@@ -1763,6 +1840,11 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     servicer.ListCustodialPositions,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsResult.SerializeToString,
+            ),
+            'ListDatasetSubjects': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListDatasetSubjects,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsResult.SerializeToString,
             ),
             'ListDatasets': grpc.unary_unary_rpc_method_handler(
                     servicer.ListDatasets,
@@ -2039,6 +2121,11 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordEncumbrancesParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordEncumbrancesResult.SerializeToString,
             ),
+            'RecordExternalAccounts': grpc.unary_unary_rpc_method_handler(
+                    servicer.RecordExternalAccounts,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsResult.SerializeToString,
+            ),
             'RecordFactors': grpc.unary_unary_rpc_method_handler(
                     servicer.RecordFactors,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordFactorsParams.FromString,
@@ -2088,6 +2175,11 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     servicer.RecordLocateUse,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseResult.SerializeToString,
+            ),
+            'RecordMissingInstrument': grpc.unary_unary_rpc_method_handler(
+                    servicer.RecordMissingInstrument,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentResult.SerializeToString,
             ),
             'RecordOpeningBalance': grpc.unary_unary_rpc_method_handler(
                     servicer.RecordOpeningBalance,
@@ -2154,10 +2246,20 @@ def add_PluginOperationsServicer_to_server(servicer, server):
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordStatisticsParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordStatisticsResult.SerializeToString,
             ),
+            'RecordSyncStatus': grpc.unary_unary_rpc_method_handler(
+                    servicer.RecordSyncStatus,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusResult.SerializeToString,
+            ),
             'RecordTrades': grpc.unary_unary_rpc_method_handler(
                     servicer.RecordTrades,
                     request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesParams.FromString,
                     response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesResult.SerializeToString,
+            ),
+            'RecordVenueCatalogue': grpc.unary_unary_rpc_method_handler(
+                    servicer.RecordVenueCatalogue,
+                    request_deserializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueParams.FromString,
+                    response_serializer=meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueResult.SerializeToString,
             ),
             'ReleaseLifecycleEvent': grpc.unary_unary_rpc_method_handler(
                     servicer.ReleaseLifecycleEvent,
@@ -2640,6 +2742,33 @@ class PluginOperations(object):
             _registered_method=True)
 
     @staticmethod
+    def FindInstruments(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/FindInstruments',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.FindInstrumentsResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
     def HandOffBooking(request,
             target,
             options=(),
@@ -2980,6 +3109,33 @@ class PluginOperations(object):
             '/meridian.plugin.v1.PluginOperations/ListCustodialPositions',
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsParams.SerializeToString,
             meridian_dot_plugin_dot_v1_dot_operations__pb2.ListCustodialPositionsResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListDatasetSubjects(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/ListDatasetSubjects',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.ListDatasetSubjectsResult.FromString,
             options,
             channel_credentials,
             insecure,
@@ -4476,6 +4632,33 @@ class PluginOperations(object):
             _registered_method=True)
 
     @staticmethod
+    def RecordExternalAccounts(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/RecordExternalAccounts',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordExternalAccountsResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
     def RecordFactors(request,
             target,
             options=(),
@@ -4735,6 +4918,33 @@ class PluginOperations(object):
             '/meridian.plugin.v1.PluginOperations/RecordLocateUse',
             meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseParams.SerializeToString,
             meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordLocateUseResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RecordMissingInstrument(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/RecordMissingInstrument',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordMissingInstrumentResult.FromString,
             options,
             channel_credentials,
             insecure,
@@ -5097,6 +5307,33 @@ class PluginOperations(object):
             _registered_method=True)
 
     @staticmethod
+    def RecordSyncStatus(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/RecordSyncStatus',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordSyncStatusResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
     def RecordTrades(request,
             target,
             options=(),
@@ -5113,6 +5350,33 @@ class PluginOperations(object):
             '/meridian.plugin.v1.PluginOperations/RecordTrades',
             meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesParams.SerializeToString,
             meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordTradesResult.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RecordVenueCatalogue(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/meridian.plugin.v1.PluginOperations/RecordVenueCatalogue',
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueParams.SerializeToString,
+            meridian_dot_plugin_dot_v1_dot_operations__pb2.RecordVenueCatalogueResult.FromString,
             options,
             channel_credentials,
             insecure,

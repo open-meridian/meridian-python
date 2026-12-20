@@ -138,8 +138,8 @@ if TYPE_CHECKING:
 #: recovery, a version's most shards, an event contract's stated terms and
 #: the source priorities read -- and a newer sidecar still admits it.
 #: Raised with every contract revision that adds something a plugin can
-#: depend on (CONTRACT_CURRENT 31).
-SCHEMA_VERSION = "v31"
+#: depend on (CONTRACT_CURRENT 32).
+SCHEMA_VERSION = "v32"
 
 #: The most a refusal for load is waited out in all, for an act or a read
 #: with no deadline of its own (SDK 0.36.0): past it the refusal is raised.
@@ -164,6 +164,21 @@ _FOR_LOAD = frozenset(
 #: time left; past it the refusal is raised.
 NOT_KNOWN_WAIT_SECONDS = 0.5
 NOT_KNOWN_WAIT_MOST_SECONDS = 8.0
+
+#: A reply lost at the transport, the act perhaps recorded: no answer in
+#: time, the sidecar gone, or an unknown failure carrying no refusal.
+_LOST = frozenset(
+    {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNKNOWN}
+)
+
+
+def _not_known(code: grpc.StatusCode, said: sidecar_pb2.Refusal) -> bool:
+    """Whether an act's outcome is not known: the far end said so
+    (REFUSAL_REASON_OUTCOME_NOT_KNOWN), or its reply was lost at the
+    transport with no refusal beside it."""
+    if said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN:
+        return True
+    return said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED and code in _LOST
 
 
 def act_key() -> str:
@@ -195,6 +210,68 @@ def load_wait(
     asked = float(max(refusal.retry_after_seconds, 1))
     wait = asked * (1 + (rng or random).uniform(0, jitter))
     return wait if wait < left_s else None
+
+
+def refusal_wait(
+    refusal: sidecar_pb2.Refusal,
+    code: grpc.StatusCode,
+    left_s: float,
+    *,
+    not_known_s: float | None = NOT_KNOWN_WAIT_SECONDS,
+    jitter: float = LOAD_WAIT_JITTER,
+    rng: random.Random | None = None,
+) -> float | None:
+    """How long to wait before asking an act or a read again after a
+    refusal, or after an answer whose outcome is not known (contract 32; the
+    record store interface, 4.6 and 5.3), or None to raise it. Keyed on the
+    `Refusal` detail beside the status, never on the words:
+
+    - "not known" (REFUSAL_REASON_OUTCOME_NOT_KNOWN, or a reply lost at the
+      transport with no detail): sent again with the same key after
+      `not_known_s`, while it fits in the `left_s` seconds left. None for a
+      read or an act sent with no key: a "not known" is never sent again
+      without the key that makes it the same act;
+    - RESOURCE_EXHAUSTED: as `load_wait`;
+    - UNAVAILABLE with a retry-after (the owner away or handing over, a
+      writer fenced, a database away): at least the retry-after, up to
+      `jitter` of it more, if that fits in `left_s`. A reason this SDK's
+      copy does not name is waited out the same, by its status and
+      retry-after alone, so a reason added after this SDK is handled;
+    - every other answer, and an UNAVAILABLE with no retry-after, at once.
+    """
+    if _not_known(code, refusal):
+        if not_known_s is None or not_known_s >= left_s:
+            return None
+        return not_known_s
+    if code is grpc.StatusCode.RESOURCE_EXHAUSTED:
+        return load_wait(refusal, code, left_s, jitter=jitter, rng=rng)
+    if code is not grpc.StatusCode.UNAVAILABLE or refusal.retry_after_seconds <= 0:
+        return None
+    wait = refusal.retry_after_seconds * (1 + (rng or random).uniform(0, jitter))
+    return wait if wait < left_s else None
+
+
+def unanswered(reason: int) -> str | int:
+    """An `Unanswered.reason` from a list read, as a plugin shows or logs it
+    (contract 32, row 7): its name where this SDK's copy of
+    `UnansweredReason` names it, else the number itself, kept and never
+    raised, so a lake newer than the SDK may answer a reason added after
+    it."""
+    from .plugin.v1 import operations_pb2
+
+    try:
+        return operations_pb2.UnansweredReason.Name(reason)
+    except ValueError:
+        return reason
+
+
+def _reason_name(reason: int) -> str:
+    """A `RefusalReason`'s name for a log, or its number where this SDK's
+    copy does not name it."""
+    try:
+        return sidecar_pb2.RefusalReason.Name(reason)
+    except ValueError:
+        return str(reason)
 
 
 #: Where a sidecar listens. Loopback, always: a sidecar reachable from another
@@ -2065,25 +2142,35 @@ class Plugin:
                 return answered
             except grpc.aio.AioRpcError as failed:
                 said = _refusal(failed)
-                if keyed and _not_known(failed, said) and not_known < ends - loop.time():
+                waited = refusal_wait(
+                    said,
+                    failed.code(),
+                    ends - loop.time(),
+                    not_known_s=not_known if keyed else None,
+                )
+                if waited is None:
+                    _translated(operation, failed, params.idempotency_key if keyed else "")
+                wait = waited
+                if _not_known(failed.code(), said):
                     # It may be recorded: sent again under the same key,
                     # answered "already recorded" if it was.
-                    wait, not_known = not_known, min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
+                    not_known = min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
                     _load_log.info(
                         "%s: its outcome is not known; sent again in %.1f s", operation, wait
                     )
                 else:
-                    waited = load_wait(said, failed.code(), ends - loop.time())
-                    if waited is None:
-                        _translated(operation, failed, params.idempotency_key if keyed else "")
-                    wait = waited
                     _load_log.info(
-                        "%s refused for load (%s); asked again in %.1f s",
+                        "%s refused (%s, %s); asked again in %.1f s",
                         operation,
-                        sidecar_pb2.RefusalReason.Name(said.reason),
+                        failed.code().name,
+                        _reason_name(said.reason),
                         wait,
                     )
-                await asyncio.sleep(wait)
+                await self._wait(wait)
+
+    async def _wait(self, seconds: float) -> None:
+        """The pause before an act or a read is asked again (`_operate`)."""
+        await asyncio.sleep(seconds)
 
     def _check_open(self) -> None:
         if self._left:
@@ -2173,22 +2260,6 @@ class Plugin:
         return _with_bytes(self._stored, self._storage)
 
 
-#: A reply lost at the transport, the act perhaps recorded: no answer in
-#: time, the sidecar gone, or an unknown failure carrying no refusal.
-_LOST = frozenset(
-    {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNKNOWN}
-)
-
-
-def _not_known(failed: grpc.aio.AioRpcError, said: sidecar_pb2.Refusal) -> bool:
-    """Whether an act's outcome is not known: the far end said so
-    (REFUSAL_REASON_OUTCOME_NOT_KNOWN), or its reply was lost at the
-    transport with no refusal beside it."""
-    if said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN:
-        return True
-    return said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED and failed.code() in _LOST
-
-
 def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> NoReturn:
     """A sidecar's refusal of `operation` in this package's terms, raised,
     with the fields it named beside it, and the key the act was sent under
@@ -2197,7 +2268,7 @@ def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> 
     its time, is a "timeout": no answer known in its time."""
     try:
         unknown = failed.code() is grpc.StatusCode.UNKNOWN
-        if key and unknown and _not_known(failed, _refusal(failed)):
+        if key and unknown and _not_known(failed.code(), _refusal(failed)):
             raise CallFailed(operation, "timeout", failed.details() or "") from failed
         _raised(operation, failed)
     except Exception as raised:
@@ -2219,7 +2290,9 @@ def _raised(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
     # command the component could not check, nothing recorded, to be tried
     # again (contract v10).
     if coded and failed.code() in _CODED:
-        raise CommandRefused(operation, detail, reason, fields=fields) from failed
+        raise CommandRefused(
+            operation, detail, reason, fields=fields, retry_after_s=refusal.retry_after_seconds
+        ) from failed
     kind = _OPERATION_FAILURES.get(failed.code())
     if kind is None:
         raise failed

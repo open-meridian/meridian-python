@@ -42,11 +42,16 @@ states it (`DayClock`) and the deployment's market days read through a role
 object (`MarketDays`). Neither holds a transport or a vendor's pacing: those
 are each plugin's (rulings 1027 and 1028).
 
+From contract 32 (SDK 0.41.0) `reports` holds `Resend`, a plugin's
+reports sent through it so that one refused for now -- the owner away or
+handing over -- is held, counted and sent again at the loop's next pass,
+rather than stopping the loop.
+
 These four were `meridian.roles.chains`, `.packages`, `.lifecycle` and
 `.debt` until 0.34.0; `meridian plugin migrate` rewrites a plugin's
 imports of them.
 """
 
-from . import calendars, chains, debt, lifecycle, packages, sessions
+from . import calendars, chains, debt, lifecycle, packages, reports, sessions
 
-__all__ = ["calendars", "chains", "debt", "lifecycle", "packages", "sessions"]
+__all__ = ["calendars", "chains", "debt", "lifecycle", "packages", "reports", "sessions"]

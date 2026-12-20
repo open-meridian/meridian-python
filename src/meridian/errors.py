@@ -146,7 +146,14 @@ class CommandRefused(CallFailed):
     `retryable` is true for REFUSAL_REASON_REFERENCE_UNAVAILABLE (contract
     v10): the book could not check the command because the instrument store
     did not answer, nothing was recorded, and the same command may be sent
-    again. Every other refusal is not retried.
+    again. From contract 32 it is true as well for the refusals beside
+    UNAVAILABLE with a retry-after -- REFUSAL_REASON_NOT_THE_OWNER (the
+    owner away or handing over), _WRITER_FENCED, _DATABASE_UNAVAILABLE,
+    _NOT_ENOUGH_STANDBYS, and any reason that named a retry-after -- raised
+    once its wait would have run past the act's deadline
+    (`client.refusal_wait`): nothing was recorded, and the same act may be
+    sent again later (`helpers.reports.Resend` does, for a report). Every
+    other refusal is not retried.
 
     From contract v22 the order path's refusals, each beside ABORTED:
     REFUSAL_REASON_ALLOCATION_UNBALANCED (a release whose allocation does not
@@ -169,13 +176,28 @@ class CommandRefused(CallFailed):
     """
 
     def __init__(
-        self, topic: str, detail: str, reason: int, *, fields: tuple[str, ...] = ()
+        self,
+        topic: str,
+        detail: str,
+        reason: int,
+        *,
+        fields: tuple[str, ...] = (),
+        retry_after_s: int = 0,
     ) -> None:
         super().__init__(topic, "refused", detail, fields=fields)
         self.reason = reason
         from .v1 import sidecar_pb2
 
-        self.retryable = reason == sidecar_pb2.REFUSAL_REASON_REFERENCE_UNAVAILABLE
+        # The reasons the contract pairs with UNAVAILABLE and a retry-after
+        # (refusals.tsv), and any refusal that named one: nothing recorded.
+        for_now = {
+            sidecar_pb2.REFUSAL_REASON_REFERENCE_UNAVAILABLE,
+            sidecar_pb2.REFUSAL_REASON_NOT_THE_OWNER,
+            sidecar_pb2.REFUSAL_REASON_WRITER_FENCED,
+            sidecar_pb2.REFUSAL_REASON_DATABASE_UNAVAILABLE,
+            sidecar_pb2.REFUSAL_REASON_NOT_ENOUGH_STANDBYS,
+        }
+        self.retryable = reason in for_now or retry_after_s > 0
 
         try:
             self.reason_name = sidecar_pb2.RefusalReason.Name(reason)

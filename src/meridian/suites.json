@@ -601,6 +601,21 @@
               "row": "ListSourcePriorities"
             }
           ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
         }
       ]
     },
@@ -1348,6 +1363,43 @@
                 "multi_leg_reporting_type": "MULTI_LEG_REPORTING_TYPE_LEG",
                 "package_venue_execution_id": "<set>"
               }
+            }
+          ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "asks-the-instrument-store-to-record-a-miss",
+          "about": "instruments",
+          "since": "v32",
+          "given": "the plugin meets an instrument the deployment has no record of, and its sidecar asks the instrument store to record the miss before the event is published",
+          "expect": [
+            {
+              "row": "RecordMissingInstrument"
+            }
+          ]
+        },
+        {
+          "name": "asks-the-conductor-to-record-its-venue-catalogue",
+          "about": "venues",
+          "since": "v32",
+          "given": "the plugin reports what its venue accepts, and its sidecar asks the conductor to record it before the event is published",
+          "expect": [
+            {
+              "row": "RecordVenueCatalogue"
             }
           ]
         }
@@ -2390,6 +2442,39 @@
                   "deliveries": "<set>"
                 }
               }
+            }
+          ]
+        },
+        {
+          "name": "asks-the-street-to-record-a-sync-status",
+          "about": "sync status",
+          "since": "v32",
+          "given": "the plugin reports how fresh its broker's data is, and its sidecar asks the street to record it before the event is published",
+          "expect": [
+            {
+              "row": "RecordSyncStatus"
+            }
+          ]
+        },
+        {
+          "name": "asks-the-conductor-to-record-its-external-accounts",
+          "about": "account links",
+          "since": "v32",
+          "given": "the plugin reports the accounts its connection sees, and its sidecar asks the conductor to record them before the event is published",
+          "expect": [
+            {
+              "row": "RecordExternalAccounts"
+            }
+          ]
+        },
+        {
+          "name": "asks-the-instrument-store-to-record-a-miss",
+          "about": "instruments",
+          "since": "v32",
+          "given": "the plugin meets an instrument the deployment has no record of, and its sidecar asks the instrument store to record the miss before the event is published",
+          "expect": [
+            {
+              "row": "RecordMissingInstrument"
             }
           ]
         }
@@ -3691,6 +3776,46 @@
               }
             }
           ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "lists-the-subjects-a-dataset-holds",
+          "about": "datasets",
+          "since": "v32",
+          "given": "the plugin pages through the subjects a dataset it reads holds, with the data types held for each",
+          "expect": [
+            {
+              "row": "ListDatasetSubjects",
+              "fields": {
+                "dataset": "<set>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "asks-the-instrument-store-to-record-a-miss",
+          "about": "instruments",
+          "since": "v32",
+          "given": "the plugin meets an instrument the deployment has no record of, and its sidecar asks the instrument store to record the miss before the event is published",
+          "expect": [
+            {
+              "row": "RecordMissingInstrument"
+            }
+          ]
         }
       ]
     },
@@ -4374,6 +4499,21 @@
               "row": "ListSourcePriorities"
             }
           ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
         }
       ]
     },
@@ -5007,6 +5147,21 @@
               "row": "ListSourcePriorities"
             }
           ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
         }
       ]
     },
@@ -5514,6 +5669,21 @@
           "expect": [
             {
               "row": "ListSourcePriorities"
+            }
+          ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
             }
           ]
         }
@@ -6247,6 +6417,21 @@
               "row": "ListSourcePriorities"
             }
           ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
+            }
+          ]
         }
       ]
     },
@@ -6489,6 +6674,21 @@
               "row": "ListEventGroups",
               "fields": {
                 "instrument_ids": "<set>"
+              }
+            }
+          ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
               }
             }
           ]
@@ -7092,6 +7292,21 @@
           "expect": [
             {
               "row": "ListSourcePriorities"
+            }
+          ]
+        },
+        {
+          "name": "finds-instruments-by-what-was-typed",
+          "about": "instruments",
+          "since": "v32",
+          "given": "a person types part of an identifier or a description in the plugin's picker",
+          "expect": [
+            {
+              "row": "FindInstruments",
+              "fields": {
+                "query": "<set>",
+                "limit": "<set>"
+              }
             }
           ]
         }
@@ -8021,6 +8236,20 @@
           "expect": [
             {
               "row": "ListSourcePriorities"
+            }
+          ]
+        },
+        {
+          "name": "lists-the-subjects-a-dataset-holds",
+          "about": "datasets",
+          "since": "v32",
+          "given": "the plugin pages through the subjects a dataset it reads holds, with the data types held for each",
+          "expect": [
+            {
+              "row": "ListDatasetSubjects",
+              "fields": {
+                "dataset": "<set>"
+              }
             }
           ]
         }
