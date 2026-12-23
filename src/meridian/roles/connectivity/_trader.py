@@ -57,6 +57,14 @@ listing market's zone (`market_zone`); its settlement date is the date read's
 guessed date. A filled quantity that falls is the venue taking fills back:
 each fill reported beyond it is busted (`bust_id`).
 
+A fill or bust sent is kept until the book answers it, and sent again as it
+was at the start of each poll, whatever the venue then lists. Until then its
+order alone waits -- nothing more is derived for it and no end reported --
+and the Connections page names it. Nor is an order's end reported while the
+venue states more filled than the book holds: it is remembered, and reported
+after them though the venue lists the order no more. An answer naming no
+execution (the book keeps the fact unplaced) settles nothing.
+
 **The firm's controls.** It reads the trading instructions in force on start
 and hears each change. Under a pause or a stop it sends nothing new: a queued
 placement is held, and sent once the instruction is lifted if the book still
@@ -114,7 +122,7 @@ import contextlib
 import inspect
 import json
 import logging
-from collections.abc import AsyncIterator, Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
@@ -124,7 +132,7 @@ from typing import Any, Protocol, cast
 from ..._durable import write_whole
 from ..._execution_id import fact_key
 from ..._numbers import number
-from ...client import AccountScope
+from ...client import READ_DEADLINE, AccountScope
 from ...errors import CallFailed, CommandRefused, MeridianError
 from ...operations import (
     DateBasis,
@@ -186,9 +194,17 @@ def _status_in_book(placement: ops.Placement) -> str:
 #: The places a fill's price worked out from two averages is rounded to
 #: where the division is not exact.
 PRICE_PLACES = 8
-#: How many polls after a placement ends its order is still read, for a
-#: bust after it filled; then it is let go.
+#: How many polls that read a placement's order after it filled look for a
+#: bust; then it is let go.
 ENDED_POLLS = 10
+#: The seconds the book is given to answer each call an order's fills make,
+#: every time it is asked again within it: longer than the sidecar waits for
+#: the book, and far under what a refusal for load is otherwise waited out
+#: (`client.LOAD_WAIT_MOST_SECONDS`), since the Trader's other orders wait
+#: meanwhile. Once one is given no answer, each after it in that poll is
+#: given the shorter time; a refusal that came back shortens none.
+_BOOK_SECONDS = 10.0
+_HURRIED_SECONDS = 2.0
 #: How many polls after an order ended, or last filled on no placement, its
 #: charges are looked for.
 CHARGE_POLLS = 10
@@ -530,18 +546,24 @@ class Worked:
     base_order: str = ""
     #: Each fill or bust sent and not answered, by its ID: sent again as the
     #: same request, so the book's key check finds the one it may hold.
+    #: While it holds one, nothing more is derived for the order.
     pending: dict[str, Kept] = field(default_factory=dict)
+    #: The venue's record of the order ended, and its raw record's key, until
+    #: that end is reported: read again where the venue lists it no more.
+    ending: tuple[VenueOrder, str] | None = None
 
 
 @dataclass
 class Kept:
     """A fill or bust sent and not answered: its request, sent again as it
-    was, so the book's key check answers it; for a fill, what the order
-    stands filled at once the book holds it, and its average then."""
+    was, so the book's key check answers it; what the order stands filled at
+    once the book holds it, and a fill's average then; and, for a bust, the
+    fill it takes back."""
 
     asked: dict[str, Any]
-    filled: Decimal | None = None
+    filled: Decimal
     average: Decimal | None = None
+    busts: tuple[str, Decimal, str] | None = None
 
 
 @dataclass
@@ -638,21 +660,22 @@ def _conflict(failed: MeridianError) -> bool:
     )
 
 
-#: How a fact's report fails where its outcome is not known: no answer in
-#: its time, or none delivered, the book perhaps holding it.
-_NOT_KNOWN_KINDS = frozenset({"no handler", "timeout"})
+#: The refusals that settle a fill's or bust's request: the book holds its key
+#: under another request, or keeps another source of IDs for the placement, so
+#: this one will never be recorded. Any other failure -- one with no code, one
+#: a grant, a record or time may clear, one this SDK does not name -- does not
+#: say so, and an earlier send may be recorded: the request is kept.
+_SETTLING = frozenset(
+    {
+        sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT,
+        sidecar_pb2.REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED,
+    }
+)
 
 
-def _not_known(failed: MeridianError) -> bool:
-    """Whether a fact's report raised with its outcome not known: no answer
-    in its time, none delivered, or a refusal saying so
-    (REFUSAL_REASON_OUTCOME_NOT_KNOWN). Its request is kept, to be sent
-    again as it was. Any other failure is the book's answer that it holds
-    nothing under the request, which is dropped: the next is derived from
-    the book."""
-    if isinstance(failed, CommandRefused):
-        return failed.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
-    return isinstance(failed, CallFailed) and failed.kind in _NOT_KNOWN_KINDS
+def _said(failed: Exception) -> str:
+    """A failure in words, its type where it has none."""
+    return str(failed) or type(failed).__name__
 
 
 class Watched:
@@ -812,6 +835,14 @@ class Trader(Role):
         #: Each fact on no placement sent and not answered, by its ID: sent
         #: again as the same request.
         self._unplaced_asked: dict[str, Kept] = {}
+        #: Why the book does not hold all the venue states filled, by the
+        #: placement, or the venue order on none: the page's error names it.
+        self._unbooked: dict[str, str] = {}
+        #: Each execution the book answered a report with, by placement and
+        #: ID, counted until a read of the book has reached it.
+        self._answered: dict[str, dict[str, ops.Execution]] = {}
+        #: The seconds the next call an order's fills make is given.
+        self._patience = _BOOK_SECONDS
         self.watermark: ops.Watermark | None = None
         self.published: dict[str, tuple[Catalogue, str, tuple[int, ...]]] = {}
         #: The accounts the key reached when last asked, by their codes.
@@ -1000,6 +1031,17 @@ class Trader(Role):
             self.watched.save()
         worked.base, worked.base_order = held.base, held.venue_order_id
         self._read_back(worked, book)
+        for fact, kept in list(self._unplaced_asked.items()):
+            # A bust of a fill now on the placement is derived there, under
+            # the same key.
+            if (
+                kept.busts is not None
+                and kept.asked["venue_order_id"] == held.venue_order_id
+                and kept.busts[0] in worked.executions
+            ):
+                del self._unplaced_asked[fact]
+        if not self._waits(held.venue_order_id):
+            self._unbooked.pop(held.venue_order_id, None)
         self.decided.add(placement.placement_id)
         self.venue_orders.add(held.venue_order_id)
         log.info(
@@ -1022,7 +1064,14 @@ class Trader(Role):
         if order is not None:
             return [e for e in order.executions if e.placement_id == worked.placement_id]
         found: dict[str, ops.Execution] = {}
+        reached: dict[str, int] | None = None
         async for listed in self._book(worked.account_id):
+            at = {p.partition: p.sequence for p in listed.watermark.partitions}
+            reached = (
+                at
+                if reached is None
+                else {p: min(s, at[p]) for p, s in reached.items() if p in at}
+            )
             for each in listed.orders:
                 for execution in each.executions:
                     if execution.placement_id == worked.placement_id:
@@ -1030,6 +1079,14 @@ class Trader(Role):
             for execution in listed.executions:
                 if execution.placement_id == worked.placement_id:
                     found.setdefault(execution.execution_id, execution)
+        # An answered execution counts until a read shows it, or read past
+        # its place in the journal: one missing then is not in the book.
+        answered = self._answered.get(worked.placement_id, {})
+        for eid, held in list(answered.items()):
+            last = held.last_change
+            passed = last.sequence and (reached or {}).get(last.partition, 0) >= last.sequence
+            if eid in found or passed:
+                del answered[eid]
         return list(found.values())
 
     def _read_back(self, worked: Worked, executions: Sequence[ops.Execution]) -> None:
@@ -1037,8 +1094,12 @@ class Trader(Role):
         read: what it holds filled from this sender (with what the venue
         states the book never held), what replaced orders carried, each
         execution by its venue ID, how many there are, each fill standing
-        (a later bust takes them back) and its first source."""
+        (a later bust takes them back) and its first source. An execution
+        the book answered a report with counts while no read has reached it."""
         pid = worked.placement_id
+        read = {e.execution_id for e in executions}
+        behind = [e for i, e in self._answered.get(pid, {}).items() if i not in read]
+        executions = [*executions, *behind]
         mine = venues_executions(pid, executions)
         worked.held = len(mine)
         worked.executions = {e.venue_execution_id: e.execution_id for e in mine}
@@ -1832,18 +1893,18 @@ class Trader(Role):
     # ── Reading the venue ───────────────────────────────────────────────
 
     async def poll(self) -> None:
-        """One poll: the book's placements changed since the last (a backstop
-        for a delivery lost), then each account's orders at the venue."""
+        """One poll: each fill and bust the book has not answered, sent
+        again; the book's placements changed since the last (a backstop for
+        a delivery lost); then each account's orders at the venue."""
         async with self._lock:
+            await self._send_kept()
+            self._patience = _BOOK_SECONDS
             venue = self._venue()
             if venue is None:
                 return
             if self.watermark is not None:
                 await self.catch_up(since=self.watermark)
-            for worked in self.working.values():
-                if worked.ended:
-                    worked.ended_polls += 1
-            watched = {w.code for w in self.working.values() if w.ended_polls <= ENDED_POLLS}
+            watched = {w.code for w in self.working.values() if _followed(w)}
             codes = sorted(watched | (self.mapped() & set(await self._reached(venue))))
             self._first_read, unread = set(), ""
             for code in codes:
@@ -1867,7 +1928,7 @@ class Trader(Role):
                 held=len(self.held),
                 unknown=sum(1 for w in self.working.values() if w.unknown or w.unanswered),
                 last_poll=self._now(),
-                error=self._unsafe or unread,
+                error="; ".join(filter(None, (self._unsafe or unread, self._said_unbooked()))),
             )
 
     async def _read_orders(
@@ -1881,9 +1942,7 @@ class Trader(Role):
             [w.placement_id for w in mine if w.unanswered], orders, lambda o: o.client_order_id
         )
         for worked in mine:
-            if worked.ended and not (
-                worked.ended == "filled" and worked.ended_polls <= ENDED_POLLS
-            ):
+            if not _followed(worked):
                 continue
             if worked.unanswered:
                 record = answered.get(worked.placement_id)
@@ -1892,12 +1951,18 @@ class Trader(Role):
                         await self._say_unknown(worked, key)
                     continue
                 await self._found(worked, record, key)
-            record = by_id.get(worked.venue_order_id)
-            if record is None:
+            record, read = by_id.get(worked.venue_order_id), key
+            if record is None and worked.ending is not None and not worked.ended:
+                # Listed no more, its end not reported while its fills were
+                # not all in the book: gone on from as it was last read.
+                record, read = worked.ending
+            if record is None or record.order_id != worked.venue_order_id:
                 continue
+            if worked.ended and not worked.pending:
+                worked.ended_polls += 1
             if worked.rfq_request and worked.accepted and not worked.quotes_said:
                 await self._quote_outcomes(worked, key)
-            await self._report_status(venue, worked, record, key, by_id)
+            await self._report_status(venue, worked, record, read, by_id)
             await self._under_stop(worked)
         if code not in self.mapped():
             return
@@ -1919,7 +1984,8 @@ class Trader(Role):
                 continue
             if record.replaces and record.replaces in placed:
                 continue
-            await self._originated(venue, code, record, key)
+            why = await self._alone(self._originated(venue, code, record, key))
+            self._booked_whole(record.order_id, code, why)
 
     async def _say_unknown(self, worked: Worked, key: str) -> None:
         """A placement noted as sent, by another pod or an earlier process,
@@ -1970,9 +2036,10 @@ class Trader(Role):
         worked.unanswered = False
         worked.unreported = False
 
-    async def _originated(self, venue: Venue, code: str, record: VenueOrder, key: str) -> None:
+    async def _originated(self, venue: Venue, code: str, record: VenueOrder, key: str) -> str:
         """A venue order no placement names (contract v23): each fill after
-        the plugin first watched the account reported on no placement."""
+        the plugin first watched the account reported on no placement. Why
+        the book does not hold one sent; "" for none."""
         held = self.watched.orders.get(record.order_id)
         if held is None and record.filled and code in self._first_read:
             # What it had filled when the plugin first read the account is
@@ -1995,10 +2062,10 @@ class Trader(Role):
                 average=record.average,
             )
             self.watched.save()
-            return
+            return ""
         if held is None:
             if not record.filled:
-                return
+                return ""
             since = self.watched.since.get(code)
             last = record.filled_at or record.updated_at or record.placed_at
             if since is None or (last is not None and last < since):
@@ -2011,7 +2078,7 @@ class Trader(Role):
                         code,
                         record.order_id,
                     )
-                return
+                return ""
             held = Originated(
                 venue_order_id=record.order_id,
                 code=code,
@@ -2022,30 +2089,29 @@ class Trader(Role):
             self.watched.orders[record.order_id] = held
             self.watched.save()
         if held.adopted:
-            return
-        if held.sent is not None and (kept := self._unplaced_asked.get(held.sent[0])):
-            # Sent again as it was before another is derived: the book's
-            # writer answers it by its key, where a read may not show it yet.
-            await self._unplaced_reported(held, held.sent[0], kept)
+            return ""
+        if self._waits(held.venue_order_id):
+            # Sent again at the start of each poll: nothing more is derived
+            # for the order until the book answers it.
+            return self._unbooked.get(held.venue_order_id, "")
         if held.sent is not None:
             await self._sent_in_book(held)
         if record.filled < held.filled:
-            await self._originated_busts(held, record.filled, key)
-            return
+            return await self._originated_busts(held, record.filled, key)
         if record.filled == held.filled:
-            return
+            return ""
         at = record.filled_at or record.updated_at or self._now()
         if not held.instrument_id and not await self._originated_instrument(
             venue, held, at, record
         ):
-            return
+            return ""
         if not held.side:
             log.warning(
                 "%s: the venue's side %r names none of the contract's: not reported",
                 held.venue_order_id,
                 record.side,
             )
-            return
+            return ""
         grown = record.filled - held.filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         if record.last_fill is not None and record.last_fill[0] == grown:
@@ -2057,7 +2123,7 @@ class Trader(Role):
             said = record.average
             kind = ops.EXECUTION_KIND_INFERRED
         else:
-            return
+            return ""
         derived = fill_id(
             held.venue_order_id, len(held.executions), _ns_or_0(record.updated_at), said, grown
         )
@@ -2069,7 +2135,7 @@ class Trader(Role):
                 said,
                 record.updated_at,
             )
-            return
+            return ""
         traded = self._trade_date(at, record.market_zone)
         settles = await self.compute_date(
             settlement=ops.SettlementDateInputs(
@@ -2080,85 +2146,84 @@ class Trader(Role):
         computed = settles.outcome == ops.DATE_OUTCOME_COMPUTED and bool(settles.date)
         stated = "" if computed else await self._stated(venue, code, record, traded)
         if not computed and not stated:
-            return
-        kept = self._unplaced_asked.setdefault(
-            derived,
-            Kept(
-                dict(
-                    venue_account_code=code,
-                    instrument_id=held.instrument_id,
-                    side=cast(Any, held.side),
-                    venue_order_id=held.venue_order_id,
-                    venue_client_order_id=held.client_order_id,
-                    venue_execution_id=derived,
-                    kind=kind,
-                    source=ops.EXECUTION_SOURCE_PRIMARY,
-                    quantity=grown,
-                    price=Money(price, held.currency or self.default_currency),
-                    trade_time_ns=_ns(at),
-                    trade_date=traded.isoformat(),
-                    finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
-                    settlement_date=stated,
-                    computed_settlement_date=settles.date if computed else "",
-                    settlement_date_basis=basis_of(settles.basis) if computed else None,
-                    raw_record=self._raw(key),
-                    idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
-                    execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
-                ),
-                record.filled,
-                record.average,
+            return ""
+        kept = self._unplaced_asked[derived] = Kept(
+            dict(
+                venue_account_code=code,
+                instrument_id=held.instrument_id,
+                side=cast(Any, held.side),
+                venue_order_id=held.venue_order_id,
+                venue_client_order_id=held.client_order_id,
+                venue_execution_id=derived,
+                kind=kind,
+                source=ops.EXECUTION_SOURCE_PRIMARY,
+                quantity=grown,
+                price=Money(price, held.currency or self.default_currency),
+                trade_time_ns=_ns(at),
+                trade_date=traded.isoformat(),
+                finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
+                settlement_date=stated,
+                computed_settlement_date=settles.date if computed else "",
+                settlement_date_basis=basis_of(settles.basis) if computed else None,
+                raw_record=self._raw(key),
+                idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+                execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
             ),
+            record.filled,
+            record.average,
         )
         # Kept before it is sent: should its reply be lost, or the process
         # stop before the answer is kept, the book is read for it first.
         held.sent = (derived, record.filled, traded.isoformat())
         self.watched.save()
-        if await self._unplaced_reported(held, derived, kept):
+        why = await self._unplaced_reported(held, derived, kept)
+        if not why:
             log.info(
                 "%s: a fill of %s on no placement (%s), placed outside the platform",
                 code,
                 grown,
                 held.venue_order_id,
             )
+        return why
 
-    async def _unplaced_reported(self, held: Originated, fact: str, kept: Kept) -> bool:
-        """A fill on no placement sent, as the same request however often
-        while its outcome is not known (raised then, kept to be sent
-        again); True where the book holds it. Held as sent where the book
-        holds its key under another request, read for in the book at the
-        next read; forgotten where the book refused it."""
-        assert kept.filled is not None
-        try:
-            done = await self.report_execution(**kept.asked)
-        except MeridianError as failed:
-            if _not_known(failed):
-                raise
-            self._unplaced_asked.pop(fact, None)
-            if _conflict(failed):
-                log.warning(
-                    "%s: the book holds %s under another request; read again before the next",
-                    held.venue_order_id,
-                    fact,
-                )
-                return False
-            held.sent = None
-            self.watched.save()
-            log.warning(
-                "%s: the book refused %s (%s); derived again at the next read",
-                held.venue_order_id,
-                fact,
-                failed,
-            )
-            return False
+    def _waits(self, venue_order_id: str) -> bool:
+        """Whether a fill or bust sent on no placement for a venue order is
+        not answered yet."""
+        return any(
+            kept.asked["venue_order_id"] == venue_order_id
+            for kept in self._unplaced_asked.values()
+        )
+
+    async def _unplaced_reported(self, held: Originated, fact: str, kept: Kept) -> str:
+        """A fill or bust on no placement sent, and counted once the book
+        holds it: "" then, else why not. A fill whose key the book holds
+        under another request is held as sent, read for in the book at the
+        next read; one it refused otherwise is forgotten."""
+        why, done = await self._told(held.venue_order_id, fact, kept)
+        if why:
+            return why
         self._unplaced_asked.pop(fact, None)
-        held.sent = None
-        held.executions[fact] = _recorded(done)
-        held.fills.append((fact, kept.filled, str(kept.asked["trade_date"])))
-        held.filled = kept.filled
-        held.average = kept.average
-        held.charge_polls = 0
+        if isinstance(done, CommandRefused):
+            if not _conflict(done):
+                if kept.busts is None:
+                    held.sent = None
+                    self.watched.save()
+                return f"the book refused it: {_said(done)}"
+            if kept.busts is None:
+                return "the book holds it under another request"
+        else:
+            held.executions[fact] = _recorded(done)
+        if kept.busts is not None:
+            # Its key held under another request too: the book holds the bust.
+            held.fills.remove(kept.busts)
+            held.filled = max([c for _, c, _ in held.fills], default=kept.filled)
+        else:
+            held.sent = None
+            held.fills.append((fact, kept.filled, str(kept.asked["trade_date"])))
+            held.filled, held.average = kept.filled, kept.average
+            held.charge_polls = 0
         self.watched.save()
-        return True
+        return ""
 
     async def _originated_instrument(
         self, venue: Venue, held: Originated, at: datetime, order: VenueOrder | None = None
@@ -2222,60 +2287,45 @@ class Trader(Role):
         held.sent = None
         self.watched.save()
 
-    async def _originated_busts(self, held: Originated, filled: Decimal, key: str) -> None:
+    async def _originated_busts(self, held: Originated, filled: Decimal, key: str) -> str:
         """Each fill on no placement beyond what the venue now states filled,
-        busted: closed in the book with nothing to answer (ruling 18)."""
-        for fill, cumulative, traded in sorted(held.fills, key=lambda f: f[1], reverse=True):
+        busted: closed in the book with nothing to answer (ruling 18). Why
+        the book does not hold one; "" where it holds each."""
+        for entry in sorted(held.fills, key=lambda f: f[1], reverse=True):
+            fill, cumulative, traded = entry
             if cumulative <= filled:
                 break
             busted = held.executions.get(fill, "")
-            if busted:
-                kept = self._unplaced_asked.setdefault(
-                    bust_id(fill),
-                    Kept(
-                        dict(
-                            venue_account_code=held.code,
-                            instrument_id=held.instrument_id,
-                            side=cast(Any, held.side),
-                            venue_order_id=held.venue_order_id,
-                            venue_execution_id=bust_id(fill),
-                            kind=ops.EXECUTION_KIND_VENUE_REPORTED,
-                            source=ops.EXECUTION_SOURCE_PRIMARY,
-                            quantity=Decimal(0),
-                            price=Money(
-                                held.average or Decimal(0),
-                                held.currency or self.default_currency,
-                            ),
-                            trade_date=traded,
-                            supersedes=busted,
-                            raw_record=self._raw(key),
-                            idempotency_key=fact_key(None, bust_id(fill)),
-                            execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
-                        )
+            if not busted:
+                held.fills.remove(entry)
+                continue
+            kept = self._unplaced_asked[bust_id(fill)] = Kept(
+                dict(
+                    venue_account_code=held.code,
+                    instrument_id=held.instrument_id,
+                    side=cast(Any, held.side),
+                    venue_order_id=held.venue_order_id,
+                    venue_execution_id=bust_id(fill),
+                    kind=ops.EXECUTION_KIND_VENUE_REPORTED,
+                    source=ops.EXECUTION_SOURCE_PRIMARY,
+                    quantity=Decimal(0),
+                    price=Money(
+                        held.average or Decimal(0), held.currency or self.default_currency
                     ),
-                )
-                try:
-                    done = await self.report_execution(**kept.asked)
-                except MeridianError as failed:
-                    if _not_known(failed):
-                        raise
-                    self._unplaced_asked.pop(bust_id(fill), None)
-                    if not _conflict(failed):
-                        log.warning(
-                            "%s: the book refused %s (%s); asked again at the next read",
-                            held.venue_order_id,
-                            bust_id(fill),
-                            failed,
-                        )
-                        break
-                    # The bust's key held: the book holds the bust.
-                    done = None
-                self._unplaced_asked.pop(bust_id(fill), None)
-                if done is not None:
-                    held.executions[bust_id(fill)] = _recorded(done)
-            held.fills.remove((fill, cumulative, traded))
+                    trade_date=traded,
+                    supersedes=busted,
+                    raw_record=self._raw(key),
+                    idempotency_key=fact_key(None, bust_id(fill)),
+                    execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
+                ),
+                filled,
+                busts=entry,
+            )
+            if why := await self._unplaced_reported(held, bust_id(fill), kept):
+                return why
         held.filled = max([c for _, c, _ in held.fills], default=filled)
         self.watched.save()
+        return ""
 
     async def on_update(
         self, event: str, record: VenueOrder, fill: Fill | None, key: str
@@ -2316,6 +2366,10 @@ class Trader(Role):
                 record.order_id != worked.venue_order_id
                 and record.replaces == worked.venue_order_id
             ):
+                if worked.pending:
+                    # What the order it replaces filled is not in the book
+                    # yet: followed at the poll that reads it settled.
+                    return
                 _, quantity, limit = worked.replacing or (
                     "",
                     record.quantity or Decimal(0),
@@ -2338,11 +2392,13 @@ class Trader(Role):
             if worked.seen is not None and record.updated_at < worked.seen:
                 return
             worked.seen = record.updated_at
+        ends = venue.statuses.get(record.status) in ENDING
+        worked.ending = (record, key) if ends else None
         if worked.adopted:
             # The accept's placement, created at filled: its order's later
             # fills and busts alone (contract v23).
-            await self._fills(venue, worked, record, key, fill)
-            if venue.statuses.get(record.status) in (FILLED, CANCELLED, EXPIRED, REJECTED):
+            whole = await self._fills(venue, worked, record, key, fill)
+            if whole and ends:
                 worked.ended = worked.ended or "filled"
             return
         category = venue.statuses.get(record.status)
@@ -2363,19 +2419,8 @@ class Trader(Role):
                 raw_record=self._raw(key),
             )
             worked.said_unknown = False
-        if category == REJECTED and not worked.ended:
-            worked.ended = "rejected"
-            await self.report_placement(
-                placement_id=worked.placement_id,
-                event=ops.PLACEMENT_EVENT_REJECTED,
-                rejection_reason=ops.REJECTION_REASON_VENUE_REJECTED,
-                rejection_as_reported=ops.AsReported(
-                    scheme=f"{venue.source}:order-status",
-                    code=record.status,
-                    text=record.reason or record.status,
-                ),
-                raw_record=self._raw(key),
-            )
+        if category == REJECTED and not (worked.ended or record.filled or worked.pending):
+            await self._rejected(venue, worked, record, key)
             return
         if not worked.acknowledged or worked.unknown:
             worked.acknowledged = True
@@ -2392,8 +2437,7 @@ class Trader(Role):
             )
         if category == REPLACED and record.replaced_by and by_id is not None:
             successor = by_id.get(record.replaced_by)
-            await self._fills(venue, worked, record, key, None)
-            if successor is not None:
+            if await self._fills(venue, worked, record, key, None) and successor is not None:
                 if worked.replacing is not None:
                     _, quantity, limit = worked.replacing
                     await self._replaced(worked, successor, quantity, limit, key)
@@ -2417,8 +2461,14 @@ class Trader(Role):
                 limit is None or record.limit == as_decimal(limit.amount)
             ):
                 await self._replaced(worked, record, quantity, limit, key)
-        await self._fills(venue, worked, record, key, fill)
-        if category in (CANCELLED, EXPIRED) and not worked.ended:
+        whole = await self._fills(venue, worked, record, key, fill)
+        if category in ENDING and not whole:
+            # Not ended while the venue states more filled than the book
+            # holds, or a fill or bust sent is not answered: read again.
+            return
+        if category == REJECTED and not worked.ended:
+            await self._rejected(venue, worked, record, key)
+        elif category in (CANCELLED, EXPIRED) and not worked.ended:
             worked.ended = ENDING[category]
             await self.report_placement(
                 placement_id=worked.placement_id,
@@ -2445,32 +2495,162 @@ class Trader(Role):
         elif category == FILLED:
             worked.ended = "filled"
 
+    async def _rejected(
+        self, venue: Venue, worked: Worked, record: VenueOrder, key: str
+    ) -> None:
+        """An order the venue rejected after taking it, reported as it says."""
+        worked.ended = "rejected"
+        await self.report_placement(
+            placement_id=worked.placement_id,
+            event=ops.PLACEMENT_EVENT_REJECTED,
+            rejection_reason=ops.REJECTION_REASON_VENUE_REJECTED,
+            rejection_as_reported=ops.AsReported(
+                scheme=f"{venue.source}:order-status",
+                code=record.status,
+                text=record.reason or record.status,
+            ),
+            raw_record=self._raw(key),
+        )
+
+    # ── What the book has not answered ──────────────────────────────────
+
+    async def _send_kept(self) -> None:
+        """Each fill and bust the book has not answered, sent again as it
+        was, from the request alone, whatever the venue now lists: all
+        together and each given `_BOOK_SECONDS`, so one it does not answer
+        holds back no other."""
+
+        async def placed(worked: Worked, fact: str, kept: Kept) -> None:
+            self._booked_whole(
+                worked.placement_id, worked.code, await self._reported(worked, fact, kept)
+            )
+
+        async def unplaced(held: Originated, fact: str, kept: Kept) -> None:
+            why = await self._unplaced_reported(held, fact, kept)
+            self._booked_whole(held.venue_order_id, held.code, why)
+
+        sends: list[Awaitable[None]] = [
+            placed(worked, fact, kept)
+            for worked in self.working.values()
+            for fact, kept in worked.pending.items()
+        ]
+        for fact, kept in list(self._unplaced_asked.items()):
+            held = self.watched.orders.get(str(kept.asked["venue_order_id"]))
+            if held is not None and held.adopted:
+                continue
+            if held is None or not (
+                kept.busts in held.fills if kept.busts else held.sent and held.sent[0] == fact
+            ):
+                # Settled by another pod, its order read from storage since.
+                del self._unplaced_asked[fact]
+                self._unbooked.pop(str(kept.asked["venue_order_id"]), None)
+                continue
+            sends.append(unplaced(held, fact, kept))
+        token = READ_DEADLINE.set(_BOOK_SECONDS)
+        try:
+            for raised in await asyncio.gather(*sends, return_exceptions=True):
+                if isinstance(raised, BaseException):
+                    raise raised
+        finally:
+            READ_DEADLINE.reset(token)
+
+    async def _told(self, named: str, fact: str, kept: Kept) -> tuple[str, Any]:
+        """A fill or bust sent, as the same request however often, until the
+        book answers it (M8 section 9 item 6): "" and its answer, or the
+        refusal that settles it (`_SETTLING`). Else why it is not settled:
+        whatever the failure, an earlier send may be recorded, so the
+        request is kept and its order waits; nothing is raised."""
+        try:
+            done = await self.report_execution(**kept.asked)
+        except Exception as failed:
+            if isinstance(failed, CommandRefused) and failed.reason in _SETTLING:
+                log.warning(
+                    "%s: the book will not record %s (%s); read again before the next",
+                    named,
+                    fact,
+                    failed,
+                )
+                return "", failed
+            self._hurry(failed)
+            log.warning("%s: %s is not answered (%s); sent again", named, fact, _said(failed))
+            return f"not answered: {_said(failed)}", None
+        if not done.HasField("execution"):
+            # Kept by the book for a person, on no account it could place it
+            # in: not in the book as this order's fill until it says so.
+            log.warning("%s: the book keeps %s unplaced; sent again", named, fact)
+            return "the book keeps it unplaced, in no account", None
+        return "", done
+
+    def _hurry(self, failed: Exception) -> None:
+        """A call given no answer shortens those after it in this poll; one
+        refused was answered."""
+        if isinstance(failed, CallFailed) and failed.kind in ("timeout", "no handler"):
+            self._patience = _HURRIED_SECONDS
+
+    async def _alone(self, work: Awaitable[str]) -> str:
+        """An order's fills worked, each call given what the book is given
+        (`_BOOK_SECONDS`): why the book does not hold them all, "" where it
+        does. A call that fails is its order's alone, asked again at the
+        next read, so nothing is raised."""
+        token = READ_DEADLINE.set(self._patience)
+        try:
+            return await work
+        except Exception as failed:
+            self._hurry(failed)
+            return _said(failed)
+        finally:
+            READ_DEADLINE.reset(token)
+
+    def _booked_whole(self, named: str, account: str, why: str) -> bool:
+        """Whether the book holds all the venue states filled on an order;
+        where it does not, why, said on the Connections page by the
+        placement (or the venue order on none) and its account."""
+        if not why:
+            self._unbooked.pop(named, None)
+            return True
+        said = f"{named} in {account}: its fills are not all in the book: {why}"
+        if self._unbooked.get(named) != said:
+            log.warning("%s", said)
+        self._unbooked[named] = said
+        self.shown.error = self._unsafe or self._said_unbooked()
+        return False
+
+    def _said_unbooked(self) -> str:
+        """The first order whose fills are not all in the book, and how many
+        more there are."""
+        more = len(self._unbooked) - 1
+        first = next(iter(self._unbooked.values()), "")
+        return f"{first} (and {more} more)" if more > 0 else first
+
     async def _fills(
         self, venue: Venue, worked: Worked, record: VenueOrder, key: str, fill: Fill | None
-    ) -> None:
+    ) -> bool:
+        """An order's fills reported as the venue now states them: whether
+        the book holds them all. One waiting for an answer has nothing more
+        derived, its request sent again at the start of the next poll."""
+        if worked.pending:
+            return False
+        why = await self._alone(self._derived(venue, worked, record, key, fill))
+        return self._booked_whole(worked.placement_id, worked.code, why)
+
+    async def _derived(
+        self, venue: Venue, worked: Worked, record: VenueOrder, key: str, fill: Fill | None
+    ) -> str:
         """A fill from the order's filled quantity growing: of the order the
         venue holds now, counted on from the fills of any it replaced; as the
-        venue stated it where it did, else inferred from the averages."""
+        venue stated it where it did, else inferred from the averages. Why
+        the book does not hold what the venue states; "" where it does."""
         own = record.filled
-        # A fill sent and not answered is sent again as it was before
-        # another is derived: the book's writer answers it by its key,
-        # where a read may not show it yet.
-        for fact, kept in list(worked.pending.items()):
-            if kept.filled is None:
-                continue
-            done = await self._reported(worked, fact, kept.asked)
-            if done is not None and fact not in worked.executions:
-                self._booked(worked, fact, done, kept)
         if worked.carried + own != worked.filled:
             # Read from the book just before deriving: what it holds filled
             # and how many fills, never what this process last sent (M8
             # section 9 item 3).
             self._read_back(worked, await self._book_holds(worked))
         filled = worked.carried + own
-        if filled < worked.filled:
-            await self._busts(worked, filled, key)
+        if filled < worked.filled and (why := await self._busts(worked, filled, key)):
+            return why
         if filled <= worked.filled:
-            return
+            return ""
         grown = filled - worked.filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         at = record.filled_at or record.updated_at
@@ -2496,7 +2676,7 @@ class Trader(Role):
                     price,
                 )
         else:
-            return
+            return "the venue states no price for a fill"
         at = at or self._now()
         traded = self._trade_date(at, record.market_zone)
         await _symbol_filled(self, venue.source, worked, record.symbol, _ns(at))
@@ -2517,7 +2697,7 @@ class Trader(Role):
                     worked.placement_id,
                     ops.DateOutcome.Name(settles.outcome),
                 )
-            return
+            return "a fill has no settlement date yet"
         worked.waiting = False
         if self.latency is not None and kind == ops.EXECUTION_KIND_VENUE_REPORTED:
             self.latency.fill_delay(self.session, self._clock_ns() - _ns(at))
@@ -2546,49 +2726,60 @@ class Trader(Role):
                 said,
                 record.updated_at,
             )
-            return
-        kept = worked.pending.setdefault(
-            derived,
-            Kept(
-                dict(
-                    placement_id=worked.placement_id,
-                    venue_account_code=worked.code,
-                    venue_order_id=worked.venue_order_id,
-                    venue_execution_id=derived,
-                    kind=kind,
-                    source=ops.EXECUTION_SOURCE_PRIMARY,
-                    quantity=grown,
-                    price=Money(price, worked.currency),
-                    trade_time_ns=_ns(at),
-                    trade_date=traded.isoformat(),
-                    finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
-                    settlement_date=stated,
-                    computed_settlement_date=settles.date if computed else "",
-                    settlement_date_basis=basis_of(settles.basis) if computed else None,
-                    raw_record=self._raw(key),
-                    idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
-                    execution_id_source=cast(Any, self._source(worked)),
-                ),
-                filled,
-                record.average,
+            return "a fill derives no ID"
+        kept = worked.pending[derived] = Kept(
+            dict(
+                placement_id=worked.placement_id,
+                venue_account_code=worked.code,
+                venue_order_id=worked.venue_order_id,
+                venue_execution_id=derived,
+                kind=kind,
+                source=ops.EXECUTION_SOURCE_PRIMARY,
+                quantity=grown,
+                price=Money(price, worked.currency),
+                trade_time_ns=_ns(at),
+                trade_date=traded.isoformat(),
+                finality=Finality(level=ops.FINALITY_LEVEL_FINAL, at_ns=_ns(at)),
+                settlement_date=stated,
+                computed_settlement_date=settles.date if computed else "",
+                settlement_date_basis=basis_of(settles.basis) if computed else None,
+                raw_record=self._raw(key),
+                idempotency_key=fact_key(ops.FINALITY_LEVEL_FINAL, derived),
+                execution_id_source=cast(Any, self._source(worked)),
             ),
+            filled,
+            record.average,
         )
-        done = await self._reported(worked, derived, kept.asked)
-        if done is not None:
-            self._booked(worked, derived, done, kept)
+        return await self._reported(worked, derived, kept)
 
     def _booked(self, worked: Worked, fact: str, done: Any, kept: Kept) -> None:
-        """A fill the book answered held: counted on from."""
-        assert kept.filled is not None
+        """A fill or bust the book answered held: counted on from, and in
+        any later read of the book that is still behind it."""
         worked.executions[fact] = _recorded(done)
         worked.held += 1
-        worked.fills.append((fact, kept.filled, str(kept.asked["trade_date"])))
-        worked.filled = kept.filled
-        worked.average = kept.average
+        answered = self._answered.setdefault(worked.placement_id, {})
+        answered[done.execution.execution_id] = done.execution
+        if kept.busts is not None:
+            if kept.busts in worked.fills:
+                worked.fills.remove(kept.busts)
+            worked.filled = max([c for _, c, _ in worked.fills], default=worked.base)
+            worked.carried = min(worked.carried, worked.filled)
+            if worked.filled == worked.carried:
+                worked.average = None
+            return
+        if kept.asked["venue_order_id"] != worked.venue_order_id:
+            # Its order was replaced while it waited: carried by the new one.
+            worked.carried += kept.asked["quantity"]
+            worked.filled += kept.asked["quantity"]
+        else:
+            worked.filled, worked.average = kept.filled, kept.average
+        worked.fills.append((fact, worked.filled, str(kept.asked["trade_date"])))
 
-    async def _busts(self, worked: Worked, filled: Decimal, key: str) -> None:
-        """Each fill reported beyond what the venue now states filled, busted."""
-        for fill, cumulative, traded in sorted(worked.fills, key=lambda f: f[1], reverse=True):
+    async def _busts(self, worked: Worked, filled: Decimal, key: str) -> str:
+        """Each fill reported beyond what the venue now states filled,
+        busted. Why the book does not hold one; "" where it holds each."""
+        for entry in sorted(worked.fills, key=lambda f: f[1], reverse=True):
+            fill, cumulative, traded = entry
             if cumulative <= filled:
                 break
             busted = worked.executions.get(fill) or await self._execution_in_book(worked, fill)
@@ -2597,68 +2788,41 @@ class Trader(Role):
                     "%s: no execution in the book for %s to bust", worked.placement_id, fill
                 )
                 continue
-            kept = worked.pending.setdefault(
-                bust_id(fill),
-                Kept(
-                    dict(
-                        placement_id=worked.placement_id,
-                        venue_account_code=worked.code,
-                        venue_order_id=worked.venue_order_id,
-                        venue_execution_id=bust_id(fill),
-                        kind=ops.EXECUTION_KIND_VENUE_REPORTED,
-                        source=ops.EXECUTION_SOURCE_PRIMARY,
-                        quantity=Decimal(0),
-                        price=Money(worked.average or Decimal(0), worked.currency),
-                        trade_date=traded,
-                        supersedes=busted,
-                        raw_record=self._raw(key),
-                        idempotency_key=fact_key(None, bust_id(fill)),
-                        execution_id_source=cast(Any, self._source(worked)),
-                    )
+            kept = worked.pending[bust_id(fill)] = Kept(
+                dict(
+                    placement_id=worked.placement_id,
+                    venue_account_code=worked.code,
+                    venue_order_id=worked.venue_order_id,
+                    venue_execution_id=bust_id(fill),
+                    kind=ops.EXECUTION_KIND_VENUE_REPORTED,
+                    source=ops.EXECUTION_SOURCE_PRIMARY,
+                    quantity=Decimal(0),
+                    price=Money(worked.average or Decimal(0), worked.currency),
+                    trade_date=traded,
+                    supersedes=busted,
+                    raw_record=self._raw(key),
+                    idempotency_key=fact_key(None, bust_id(fill)),
+                    execution_id_source=cast(Any, self._source(worked)),
                 ),
+                filled,
+                busts=entry,
             )
-            done = await self._reported(worked, bust_id(fill), kept.asked)
-            if done is None:
-                return
-            worked.executions[bust_id(fill)] = _recorded(done)
-            worked.held += 1
-            worked.fills.remove((fill, cumulative, traded))
-        worked.filled = max([c for _, c, _ in worked.fills], default=Decimal(0))
-        worked.carried = min(worked.carried, worked.filled)
-        if worked.filled == worked.carried:
-            worked.average = None
+            if why := await self._reported(worked, bust_id(fill), kept):
+                return why
+        return ""
 
-    async def _reported(self, worked: Worked, fact: str, asked: dict[str, Any]) -> Any:
-        """A fill or bust sent, as the same request however often while its
-        outcome is not known (M8 section 9 item 6): raised then, the request
-        kept to be sent again. The book's answer; or None where the book
-        answered otherwise -- holding the fact's key under another request
-        (a reply lost before), or refusing it -- the request dropped, and
-        the placement read from the book before the next is derived."""
-        try:
-            done = await self.report_execution(**asked)
-        except MeridianError as failed:
-            if _not_known(failed):
-                raise
-            # What this process holds filled is not the book's, so the next
-            # fill or bust reads the book first (`_fills`).
-            worked.pending.pop(fact, None)
-            if _conflict(failed):
-                log.warning(
-                    "%s: the book holds %s under another request; read again before the next",
-                    worked.placement_id,
-                    fact,
-                )
-            else:
-                log.warning(
-                    "%s: the book refused %s (%s); derived again from the book next read",
-                    worked.placement_id,
-                    fact,
-                    failed,
-                )
-            return None
+    async def _reported(self, worked: Worked, fact: str, kept: Kept) -> str:
+        """A fill or bust on a placement sent, and counted once the book
+        holds it: "" then, else why not. One it will not record is dropped,
+        and the placement read from the book before the next is derived."""
+        why, done = await self._told(worked.placement_id, fact, kept)
+        if why:
+            return why
         worked.pending.pop(fact, None)
-        return done
+        if isinstance(done, CommandRefused):
+            return f"the book refused it: {_said(done)}"
+        self._booked(worked, fact, done, kept)
+        return ""
 
     def _source(self, worked: Worked) -> int:
         """The source a fact on the placement states its ID's: derived, as
@@ -2882,6 +3046,8 @@ class Trader(Role):
         self.published.clear()
         self.watermark = None
         self._first_read = set()
+        self._unbooked.clear()
+        self._answered.clear()
 
     def _from_storage(self) -> None:
         """The trading files it was not given, read from the plugin's
@@ -2935,6 +3101,12 @@ class Trader(Role):
                 log.warning("this poll stopped: %s", failed)
             every = self.poll_seconds
             await asyncio.sleep(every() if callable(every) else every)
+
+
+def _followed(worked: Worked) -> bool:
+    """Whether a placement's order is still read at the venue: until it
+    ended, or, filled, was looked at `ENDED_POLLS` times for a bust."""
+    return not worked.ended or (worked.ended == "filled" and worked.ended_polls < ENDED_POLLS)
 
 
 def _asked(placement: ops.Placement, order: ops.Order, symbol: str) -> Asked:

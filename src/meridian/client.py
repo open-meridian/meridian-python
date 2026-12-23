@@ -343,6 +343,8 @@ _CODED = (
     # A deletion inside the hold over the instance, REFUSAL_REASON_WITHIN_HOLD
     # (W4.13, contract v16): refused before it leaves the sidecar.
     grpc.StatusCode.FAILED_PRECONDITION,
+    # A refusal for load (`_FOR_LOAD`), raised once its wait does not fit.
+    grpc.StatusCode.RESOURCE_EXHAUSTED,
 )
 
 #: Where the sidecar sends a refusal's code, beside its status: a `Refusal`,
