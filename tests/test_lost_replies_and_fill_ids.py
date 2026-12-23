@@ -39,7 +39,7 @@ from meridian.operations import Money, as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.plugin.v1 import operations_pb2_grpc
 from meridian.roles import connectivity
-from meridian.roles.connectivity import VenueOrder, testing
+from meridian.roles.connectivity import VenueOrder, _trader, testing
 from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2, sidecar_pb2_grpc
 from test_connectivity_trader import FakeVenue, Rig, placed, run
@@ -193,6 +193,62 @@ def test_the_poll_goes_on_past_a_fill_whose_reply_was_lost_at_the_transport() ->
     assert asyncio.run(polled()), "a reply lost at the transport does not end the poll"
     sent = recorder.on("ReportExecution")
     assert len(sent) > 1 and all(each == sent[0] for each in sent), "kept, sent again as it was"
+
+
+class FillsRefused(Book):
+    """A sidecar refusing every fill for load, naming a retry-after."""
+
+    async def ReportExecution(self, request, context):  # noqa: N802
+        self.asked.append(request)
+        said = refusal(sidecar_pb2.REFUSAL_REASON_OVERLOADED, 1)
+        await context.abort(
+            grpc.StatusCode.RESOURCE_EXHAUSTED,
+            "refused",
+            trailing_metadata=(("meridian-refusal-bin", said.SerializeToString()),),
+        )
+
+
+async def test_fills_refused_for_load_hold_a_poll_one_bounded_wait_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three orders' fills refused for load, through a real client: the
+    Trader's lock is held one bounded wait for them all, not each for as
+    long as the client waits a refusal for load out."""
+    monkeypatch.setattr(_trader, "_BOOK_SECONDS", 1.5, raising=False)
+    monkeypatch.setattr(_trader, "_HURRIED_SECONDS", 0.2, raising=False)
+    monkeypatch.setattr("meridian.client.LOAD_WAIT_MOST_SECONDS", 4.0)
+    held = FillsRefused()
+    server = grpc.aio.server()
+    sidecar_pb2_grpc.add_SidecarServiceServicer_to_server(FakeSidecar(), server)
+    operations_pb2_grpc.add_PluginOperationsServicer_to_server(held, server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    await server.start()
+    plugin = await meridian.connect(f"127.0.0.1:{port}", heartbeat=False, roles=[])
+    try:
+        rig = Rig(Recorder("broker"))
+        orders = [rig.placement(f"PLC-01JAE0000000000000000000{n}") for n in (1, 2, 3)]
+        rig.holds(*orders)
+        await rig.hear(*orders)
+        recorded = rig.recorder._operate
+
+        async def operate(method: object, params: object) -> object:
+            if isinstance(params, ops.ReportExecutionParams):
+                return await plugin._operate(plugin._operations().ReportExecution, params)
+            return await recorded(method, params)
+
+        monkeypatch.setattr(rig.recorder, "_operate", operate)
+        for n in ("1", "2", "3"):
+            rig.fake.fill(n, "5", "230")
+        loop = asyncio.get_running_loop()
+        for _ in range(2):
+            before = loop.time()
+            with contextlib.suppress(meridian.MeridianError):
+                await rig.poll()
+            assert loop.time() - before < 2.5
+        assert len({each.placement_id for each in held.asked}) == 3
+    finally:
+        await plugin.leave()
+        await server.stop(grace=None)
 
 
 async def test_another_refusal_is_raised_at_once(book) -> None:
