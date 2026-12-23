@@ -225,9 +225,9 @@ contract-diff:
 # bindings, and when SCHEMA_VERSION is not the bundle's contract number
 # (tools/check_contract.py); `check-contract` runs that script's self-test
 # first.
-# Bundle 32.1's c1, on meridian-schema's contract-32.1 branch, vendored here
+# Bundle 32.1's c2, on meridian-schema's contract-32.1 branch, vendored here
 # byte for byte; back to its main when the bundle lands.
-SCHEMA_REV := 6d7f33db9d34290a24550c60284aef2634b247fc
+SCHEMA_REV := 2f407ab2e3c48a2520280818371ba9ef6820a693
 SCHEMA_REPO := https://github.com/open-meridian/meridian-schema.git
 SCRATCH     := .schema-scratch
 
@@ -294,8 +294,8 @@ DESIGN ?= ../meridian-design
 # pinned here by commit as the schema is pinned in pyproject.toml. Core's own
 # interop gate overrides this with its working tree, so a change to both lands
 # without either waiting on the other's push.
-# Bundle 32.1's c1 in core: v32-contract-32-1, the commit that pins it
-# (3d3d3a26); back to core's main when the bundle lands.
+# Bundle 32.1 in core: v32-contract-32-1 at 3d3d3a26, which pins c1; c2
+# changes no proto; back to core's main when the bundle lands.
 CORE_REV   := 3d3d3a267ffeada05bf27f067f8bd1f8aa5bc5bb
 CORE_PROTO ?= https://github.com/open-meridian/meridian-core.git\#$(CORE_REV):proto
 # And meridian-schema's, which core's import, at the revision vendored here.
