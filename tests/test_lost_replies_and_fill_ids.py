@@ -211,9 +211,9 @@ class FillsRefused(Book):
 async def test_fills_refused_for_load_hold_a_poll_one_bounded_wait_together(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Three orders' fills refused for load, through a real client: the
-    Trader's lock is held one bounded wait for them all, not each for as
-    long as the client waits a refusal for load out."""
+    """Three orders' fills refused for load, through a real client: sent
+    first, each is given one bounded wait; kept, the Trader's lock is held
+    one for them all, not as long as the client waits a refusal out."""
     monkeypatch.setattr(_trader, "_BOOK_SECONDS", 1.5, raising=False)
     monkeypatch.setattr(_trader, "_HURRIED_SECONDS", 0.2, raising=False)
     monkeypatch.setattr("meridian.client.LOAD_WAIT_MOST_SECONDS", 4.0)
@@ -240,11 +240,11 @@ async def test_fills_refused_for_load_hold_a_poll_one_bounded_wait_together(
         for n in ("1", "2", "3"):
             rig.fake.fill(n, "5", "230")
         loop = asyncio.get_running_loop()
-        for _ in range(2):
+        for most in (4.5, 2.5):
             before = loop.time()
             with contextlib.suppress(meridian.MeridianError):
                 await rig.poll()
-            assert loop.time() - before < 2.5
+            assert loop.time() - before < most
         assert len({each.placement_id for each in held.asked}) == 3
     finally:
         await plugin.leave()

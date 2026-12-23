@@ -854,6 +854,141 @@ def test_a_kept_request_is_sent_again_though_the_venue_lists_the_order_no_more(
     polled(rig, 2)
     assert len(rig.executions) == before + 1, "sent again, once"
     assert not rig.trader.shown.error
+    if placement:
+        ends = [p.event for p in rig.recorder.on("ReportPlacement")]
+        assert ends.count(ops.PLACEMENT_EVENT_CANCELLED) == 1, "its end, seen before, is said"
+
+
+def test_a_fill_with_no_date_yet_and_its_orders_end_outlast_the_venues_list() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.fake.fill("1", "5", "230")
+    rig.fake.held["1"] = replace(rig.fake.held["1"], status="canceled")
+    rig.recorder.answer(
+        "ComputeDate", lambda _: ops.ComputeDateResult(outcome=ops.DATE_OUTCOME_CALENDAR_ABSENT)
+    )
+    run(rig.poll())
+    del rig.fake.held["1"]
+    rig.recorder.answer("ComputeDate", lambda _: testing.settled())
+    run(rig.poll(2))
+    assert in_book(rig) == Decimal(5)
+    said = [p.event for p in rig.recorder.on("ReportPlacement")]
+    assert said.count(ops.PLACEMENT_EVENT_CANCELLED) == 1
+
+
+# ── An answer naming no execution settles nothing ─────────────────────────
+
+
+@pytest.mark.parametrize("placement", [True, False], ids=["placement", "no placement"])
+def test_a_fill_the_book_keeps_unplaced_is_not_taken_as_booked(placement: bool) -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    order = "1" if placement else "90"
+    placed_rig(rig) if placement else filled_on(venue, "1")
+    run(rig.poll())
+    venue.fill(order, "4", "230")
+    venue.held[order] = replace(venue.held[order], status="canceled")
+    rig.recorder.answer(
+        "ReportExecution", lambda _: ops.ReportExecutionResult(unplaced=ops.UnplacedFact())
+    )
+    run(rig.poll(2))
+    assert (PLC if placement else order) in rig.trader.shown.error
+    said = [p.event for p in rig.recorder.on("ReportPlacement")]
+    assert ops.PLACEMENT_EVENT_CANCELLED not in said
+    # Its account mapped again, the same request reaches the book.
+    rig.recorder.answer("ReportExecution", rig._keyed)
+    run(rig.poll())
+    sent = rig.recorder.on("ReportExecution")
+    assert len(sent) == 3 and sent[0] == sent[1] == sent[2]
+    assert len(rig.executions) == 1 and not rig.trader.shown.error
+    said = [p.event for p in rig.recorder.on("ReportPlacement")]
+    assert said.count(ops.PLACEMENT_EVENT_CANCELLED) == int(placement)
+
+
+# ── An execution answered counts until a read has reached it ──────────────
+
+
+def test_an_execution_a_read_has_shown_is_not_counted_once_the_book_lacks_it() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    for minute, filled in ((30, "5"), (31, "6")):
+        rig.fake.fill("1", filled, "230", at=testing.NOW.replace(minute=minute))
+        run(rig.poll())
+    # The book restored to before the first: the last read had shown it.
+    del rig.executions[0]
+    rig.fake.fill("1", "8", "230", at=testing.NOW.replace(minute=32))
+    run(rig.poll())
+    assert in_book(rig) == Decimal(8)
+
+
+@pytest.mark.parametrize(
+    ("sequence", "sent"),
+    [(7, ["5", "8"]), (9, ["5", "3"])],
+    ids=["read past it", "read behind"],
+)
+def test_an_execution_missing_from_a_read_past_it_is_not_counted(
+    sequence: int, sent: list[str]
+) -> None:
+    rig = Keyed(Recorder("broker"))  # each read of its book is at sequence 7
+    placed_rig(rig)
+    executed = rig._executed
+
+    def journaled(params: Any) -> ops.ReportExecutionResult:
+        answered = executed(params)
+        place = ops.JournalRef(partition="book", sequence=sequence)
+        answered.execution.last_change.CopyFrom(place)
+        return answered
+
+    rig._executed = journaled  # type: ignore[method-assign]
+    rig.hide = True
+    for minute, filled in ((30, "5"), (31, "8")):
+        rig.fake.fill("1", filled, "230", at=testing.NOW.replace(minute=minute))
+        run(rig.poll())
+    assert [as_decimal(e.quantity) for e in rig.recorded()] == [Decimal(q) for q in sent]
+
+
+# ── A bust kept on no placement, its fill then on one ─────────────────────
+
+
+def test_a_kept_bust_whose_fill_an_accept_moved_is_the_placements() -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    run(rig.poll())
+    filled_on(venue, "4")
+    run(rig.poll())
+    venue.held["90"] = replace(venue.held["90"], filled=Decimal(0), last_fill=None)
+    # The accept came first: the book holds the fill on a placement.
+    rig.executions[0].placement_id = PLC
+    rig.away["90"] = refused(STATUS.INVALID_ARGUMENT)
+    run(rig.poll())
+    assert "90" in rig.trader.shown.error
+    accepted = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="90")
+    rig.holds(accepted)
+    run(rig.hear(accepted))
+    run(rig.poll(2))
+    assert in_book(rig) == 0 and len(rig.executions) == 2, "busted once, on the placement"
+    assert not rig.trader.shown.error
+
+
+def test_a_kept_bust_whose_fill_no_accept_moved_is_kept() -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    run(rig.poll())
+    for minute, filled in ((30, "2"), (31, "4")):
+        filled_on(venue, filled)
+        venue.held["90"] = replace(
+            venue.held["90"], updated_at=testing.NOW.replace(minute=minute)
+        )
+        run(rig.poll())
+    venue.held["90"] = replace(venue.held["90"], filled=Decimal(2), last_fill=None)
+    rig.away["90"] = refused(*OVERLOADED)
+    run(rig.poll())
+    rig.executions[0].placement_id = PLC
+    accepted = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="90")
+    rig.holds(accepted)
+    run(rig.hear(accepted))
+    run(rig.poll())
+    assert rig.trader._waits("90") and "90" in rig.trader.shown.error
 
 
 def test_a_filled_orders_polls_are_counted_only_where_it_was_read() -> None:
@@ -981,3 +1116,51 @@ def test_each_call_an_orders_fills_make_is_given_seconds_not_minutes() -> None:
     polled(rig, 2)
     assert len(given) >= 5 and all(g is not None and g <= 10 for g in given)
     assert READ_DEADLINE.get() is None
+
+
+def test_a_refusal_that_came_back_shortens_no_other_orders_reads() -> None:
+    rig = two_placed()
+    rig.away[PLC] = refused(STATUS.INVALID_ARGUMENT)
+    rig.recorder.answer("ListOrders", slow_to_list(rig))
+    rig.fake.fill("1", "5", "230")
+    rig.fake.fill("2", "10", "230")
+    run(rig.poll())
+    assert booked(rig, TWO) == Decimal(10)
+
+
+def test_a_kept_request_given_no_answer_shortens_no_other_orders_reads() -> None:
+    rig = two_placed()
+    rig.away[PLC] = refused(STATUS.DEADLINE_EXCEEDED)
+    rig.fake.fill("1", "5", "230")
+    run(rig.poll())
+    rig.recorder.answer("ListOrders", slow_to_list(rig))
+    rig.fake.fill("2", "10", "230")
+    run(rig.poll())
+    assert booked(rig, TWO) == Decimal(10)
+
+
+def test_a_call_given_no_answer_shortens_those_after_it_in_its_poll() -> None:
+    rig = two_placed()
+    rig.away[PLC] = refused(STATUS.DEADLINE_EXCEEDED)
+    given: list[float | None] = []
+    dated = rig.recorder._answers["ComputeDate"]
+    rig.recorder.answer(
+        "ComputeDate", lambda asked: given.append(READ_DEADLINE.get()) or dated(asked)
+    )
+    rig.fake.fill("1", "5", "230")
+    rig.fake.fill("2", "10", "230")
+    run(rig.poll())
+    first, second = given
+    assert first is not None and second is not None and second < first
+
+
+def slow_to_list(rig: Rig) -> Any:
+    """The rig's book, taking three seconds to list its orders."""
+
+    def listed(asked: Any) -> ops.ListOrdersResult:
+        given = READ_DEADLINE.get()
+        if given is not None and given < 3:
+            raise refused(STATUS.DEADLINE_EXCEEDED)
+        return rig._listed(asked)
+
+    return listed
