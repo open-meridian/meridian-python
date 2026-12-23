@@ -1042,7 +1042,7 @@ RECORD_MOVE_REQUEST_RULE_LENGTH = Length(least=0, most=200)
 
 REFUSAL_RETRY_AFTER_SECONDS_RANGE = Range(least=0, most=300, capped=False)
 """meridian.v1.Refusal.retry_after_seconds: says how long to wait before
-sending a request refused for load again"""
+sending a refused request again"""
 
 SIDECAR_RECEIVE_LIMIT_RANGE = Range(least=0, most=1024, capped=True)
 """SidecarReceive.limit: bounds what the sidecar holds for a plugin that reads

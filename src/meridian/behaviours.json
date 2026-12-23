@@ -2274,6 +2274,110 @@
           ]
         },
         {
+          "name": "refusal-wait-waits-out-an-item-owned-elsewhere-with-no-reason",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_UNSPECIFIED",
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-waits-out-a-hold-that-ended",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_UNSPECIFIED",
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-waits-out-nobody-served-before-its-deadline",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_UNSPECIFIED",
+                "retry_after_s": 1,
+                "left_s": 30
+              },
+              "expect": {
+                "asks_again": true,
+                "wait_s": {
+                  "at_least": 1,
+                  "at_most": 1.2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "refusal-wait-raises-a-wait-past-its-deadline-with-no-reason",
+          "subject": "client.refusal_wait",
+          "kind": "steps",
+          "given": {
+            "jitter": 0.2,
+            "seed": 7
+          },
+          "steps": [
+            {
+              "call": "refused",
+              "args": {
+                "status": "UNAVAILABLE",
+                "reason": "REFUSAL_REASON_UNSPECIFIED",
+                "retry_after_s": 1,
+                "left_s": 0.5
+              },
+              "expect": {
+                "asks_again": false
+              }
+            }
+          ]
+        },
+        {
           "name": "refusal-wait-sends-not-known-again-with-the-same-key",
           "subject": "client.refusal_wait",
           "kind": "steps",
