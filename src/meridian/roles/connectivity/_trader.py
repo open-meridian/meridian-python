@@ -642,16 +642,28 @@ def _conflict(failed: MeridianError) -> bool:
 #: its time, or none delivered, the book perhaps holding it.
 _NOT_KNOWN_KINDS = frozenset({"no handler", "timeout"})
 
+#: The refusals that say nothing of the request beside those to be asked
+#: again later (`CommandRefused.retryable`): made before the book looked at it.
+_NOT_KNOWN_REASONS = frozenset(
+    {
+        sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN,
+        sidecar_pb2.REFUSAL_REASON_OVERLOADED,
+        sidecar_pb2.REFUSAL_REASON_RATE_LIMITED,
+        sidecar_pb2.REFUSAL_REASON_DEADLINE_PASSED,
+        sidecar_pb2.REFUSAL_REASON_SHARD_FENCED,
+    }
+)
+
 
 def _not_known(failed: MeridianError) -> bool:
     """Whether a fact's report raised with its outcome not known: no answer
-    in its time, none delivered, or a refusal saying so
-    (REFUSAL_REASON_OUTCOME_NOT_KNOWN). Its request is kept, to be sent
-    again as it was. Any other failure is the book's answer that it holds
-    nothing under the request, which is dropped: the next is derived from
-    the book."""
+    in its time, none delivered, or a refusal that does not answer the
+    request (for load, the owner or its database away): an earlier send of
+    it may be recorded all the same. Its request is kept, to be sent again
+    as it was. Any other failure is the book's answer to the request, which
+    is dropped: the next is derived from the book."""
     if isinstance(failed, CommandRefused):
-        return failed.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN
+        return failed.retryable or failed.reason in _NOT_KNOWN_REASONS
     return isinstance(failed, CallFailed) and failed.kind in _NOT_KNOWN_KINDS
 
 

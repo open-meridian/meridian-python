@@ -37,10 +37,12 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
+import grpc
 import pytest
 
-from meridian import CallFailed, CommandRefused
+from meridian import CallFailed, CommandRefused, MeridianError
 from meridian._execution_id import derived
+from meridian.client import REFUSAL_METADATA, _translated
 from meridian.helpers import packages
 from meridian.operations import Money, as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
@@ -170,9 +172,13 @@ class Keyed(Rig):
         self.lost: Any = lambda: CallFailed(
             "ReportExecution", "no handler", "the reply was lost"
         )
+        #: Refusals to raise before the book looks at what is sent, in turn.
+        self.refuse: list[Any] = []
         recorder.answer("ReportExecution", self._keyed)
 
     def _keyed(self, params: Any) -> ops.ReportExecutionResult:
+        if self.refuse:
+            raise self.refuse.pop(0)
         asked = params.SerializeToString(deterministic=True)
         if params.idempotency_key in self.keys:
             before, answered = self.keys[params.idempotency_key]
@@ -491,3 +497,150 @@ def test_a_lost_reply_on_no_placement_a_read_behind_then_a_change_books_it_once(
     )
     run(rig.poll())
     assert len(rig.recorded()) == 1
+
+
+# ── A refusal to be asked again later settles nothing ────────────────────
+
+LOAD, AWAY = grpc.StatusCode.RESOURCE_EXHAUSTED, grpc.StatusCode.UNAVAILABLE
+#: The refusals saying nothing of what was sent, each beside its status and
+#: with the retry-after it names: refused before the book looked at it.
+ASKED_LATER = [
+    pytest.param(LOAD, sidecar_pb2.REFUSAL_REASON_OVERLOADED, 1, id="overloaded"),
+    pytest.param(LOAD, sidecar_pb2.REFUSAL_REASON_RATE_LIMITED, 1, id="rate limited"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_NOT_THE_OWNER, 60, id="not the owner"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_WRITER_FENCED, 60, id="writer fenced"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_DATABASE_UNAVAILABLE, 60, id="database away"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_NOT_ENOUGH_STANDBYS, 60, id="standbys"),
+    pytest.param(AWAY, 9999, 60, id="a reason not named here"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_REFERENCE_UNAVAILABLE, 0, id="reference"),
+    pytest.param(AWAY, sidecar_pb2.REFUSAL_REASON_DEADLINE_PASSED, 0, id="deadline passed"),
+    pytest.param(
+        grpc.StatusCode.FAILED_PRECONDITION,
+        sidecar_pb2.REFUSAL_REASON_SHARD_FENCED,
+        0,
+        id="shard fenced",
+    ),
+]
+asked_later = pytest.mark.parametrize(("code", "reason", "after"), ASKED_LATER)
+
+
+def refused(code: grpc.StatusCode, reason: Any, after: int) -> MeridianError:
+    """A report's refusal as the client raises it from the wire."""
+    said = sidecar_pb2.Refusal(reason=reason, retry_after_seconds=after)
+    failed = grpc.aio.AioRpcError(
+        code,
+        grpc.aio.Metadata(),
+        grpc.aio.Metadata((REFUSAL_METADATA, said.SerializeToString())),
+        "refused",
+    )
+    with pytest.raises(MeridianError) as raised:
+        _translated("ReportExecution", failed, "fill:4:x")
+    return raised.value
+
+
+def polled(rig: Rig, times: int = 1) -> None:
+    """Polls as `Trader.run` makes them: one stopped is followed by the next."""
+    for _ in range(times):
+        with contextlib.suppress(MeridianError):
+            run(rig.poll())
+
+
+def filled_on(venue: FakeVenue, filled: str) -> None:
+    """Venue order 90, which no placement names, filled to `filled` of 5."""
+    venue.held["90"] = VenueOrder("90", "", "partially_filled", symbol="AAPL", side="buy",
+                                  quantity=Decimal(5), filled=Decimal(filled),
+                                  average=Decimal(230), updated_at=testing.NOW)  # fmt: skip
+
+
+@asked_later
+def test_a_lost_fill_then_refused_for_now_is_booked_once(
+    code: grpc.StatusCode, reason: Any, after: int
+) -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.hide = True
+    lost_on_first_fill(rig)
+    rig.fake.fill("1", "8", "230", at=testing.NOW.replace(minute=31))
+    rig.refuse = [refused(code, reason, after)]
+    polled(rig)
+    # The book's read catches up; the venue has filled no more.
+    rig.executions, rig.unseen, rig.hide = rig.recorded(), [], False
+    polled(rig, 2)
+    assert in_book(rig) == Decimal(8), "what the venue filled, no fill twice"
+    sent = rig.recorder.on("ReportExecution")
+    assert len(sent) == 4 and sent[0] == sent[1] == sent[2], "kept until the book answers it"
+
+
+def test_a_fill_recorded_then_refused_for_load_within_one_act_is_booked_once() -> None:
+    # The act's first reply lost at the transport, its re-send refused for
+    # load past the act's time: the refusal is all the Trader sees.
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.hide = True
+    rig.lost = lambda: refused(LOAD, sidecar_pb2.REFUSAL_REASON_OVERLOADED, 1)
+    rig.fake.fill("1", "5", "230")
+    rig.lose = 1
+    polled(rig)
+    rig.fake.held["1"] = replace(
+        rig.fake.held["1"], status="canceled", updated_at=testing.NOW.replace(minute=31)
+    )
+    polled(rig, 2)
+    assert [as_decimal(e.quantity) for e in rig.recorded()] == [Decimal(5)]
+
+
+@asked_later
+def test_a_lost_fill_on_no_placement_then_refused_for_now_is_booked_once(
+    code: grpc.StatusCode, reason: Any, after: int
+) -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    filled_on(venue, "2")
+    run(rig.poll())
+    venue.fill("90", "4", "230")
+    rig.hide = True
+    rig.lose = 1
+    polled(rig)
+    venue.fill("90", "5", "230", at=testing.NOW.replace(minute=31))
+    rig.refuse = [refused(code, reason, after)]
+    polled(rig, 3)
+    assert [as_decimal(e.quantity) for e in rig.recorded()] == [Decimal(2), Decimal(1)]
+
+
+def test_a_fill_refused_for_now_on_an_order_then_cancelled_is_not_missed() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.fake.fill("1", "5", "230")
+    rig.fake.held["1"] = replace(rig.fake.held["1"], status="canceled")
+    rig.refuse = [refused(LOAD, sidecar_pb2.REFUSAL_REASON_OVERLOADED, 1)]
+    polled(rig, 3)
+    assert in_book(rig) == Decimal(5)
+    assert [p.event for p in rig.recorder.on("ReportPlacement")][-1] == (
+        ops.PLACEMENT_EVENT_CANCELLED
+    ), "and the cancel said after it"
+
+
+@asked_later
+@pytest.mark.parametrize("placement", [True, False], ids=["placement", "no placement"])
+def test_a_lost_bust_then_refused_for_now_is_sent_again_as_it_was(
+    placement: bool, code: grpc.StatusCode, reason: Any, after: int
+) -> None:
+    venue = FakeVenue("ACC-NUMBER-1")
+    rig = Keyed(Recorder("broker"), broker=venue)
+    if placement:
+        placed_rig(rig)
+    else:
+        filled_on(venue, "1")
+        run(rig.poll())
+    order = "1" if placement else "90"
+    venue.fill(order, "4", "230")
+    run(rig.poll())
+    venue.held[order] = replace(
+        venue.held[order], filled=Decimal(0 if placement else 1), last_fill=None
+    )
+    rig.lose, rig.hide = 1, True
+    polled(rig)
+    rig.refuse = [refused(code, reason, after)]
+    polled(rig, 2)
+    _, *busts = rig.recorder.on("ReportExecution")
+    assert len(busts) == 3 and busts[0] == busts[1] == busts[2]
+    assert len(rig.recorded()) == 2, "the fill and its one bust"

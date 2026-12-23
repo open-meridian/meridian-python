@@ -18,6 +18,10 @@ before 0.37.2 are in the README's upgrade table.
 - `CommandRefused.retryable` is true for a refusal beside `UNAVAILABLE` with a retry-after (`NOT_THE_OWNER`, `WRITER_FENCED`, `DATABASE_UNAVAILABLE`, `NOT_ENOUGH_STANDBYS`).
 - The dev extra pins mypy, grpc-stubs and types-protobuf.
 
+### Fixed
+
+- The connectivity `Trader` keeps a fill or bust whose report is refused for load or because the book is away, and sends it again as it was, so a fill whose first reply was lost is no longer booked twice, nor one on an order since cancelled missed; an act refused for load past its time raises `CommandRefused` with its reason.
+
 ## 0.40.0 - 2026-12-13
 
 ### Added
