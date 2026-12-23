@@ -175,10 +175,21 @@ _LOST = frozenset(
 def _not_known(code: grpc.StatusCode, said: sidecar_pb2.Refusal) -> bool:
     """Whether an act's outcome is not known: the far end said so
     (REFUSAL_REASON_OUTCOME_NOT_KNOWN), or its reply was lost at the
-    transport with no refusal beside it."""
+    transport with no refusal beside it. A refusal with no reason that names
+    a retry-after is a refusal, never a reply lost."""
     if said.reason == sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN:
         return True
-    return said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED and code in _LOST
+    return (
+        said.reason == sidecar_pb2.REFUSAL_REASON_UNSPECIFIED
+        and said.retry_after_seconds == 0
+        and code in _LOST
+    )
+
+
+#: The statuses that refuse an attempt before its key is looked up: for
+#: load, or by a writer that could not serve or check it. Neither says
+#: whether an attempt before it was recorded.
+_KEY_NOT_READ = frozenset({grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.RESOURCE_EXHAUSTED})
 
 
 def act_key() -> str:
@@ -2133,6 +2144,9 @@ class Plugin:
         # load is waited out at most LOAD_WAIT_MOST_SECONDS in all.
         ends = loop.time() + (given if given is not None else LOAD_WAIT_MOST_SECONDS)
         not_known = NOT_KNOWN_WAIT_SECONDS
+        # Whether an attempt's reply was lost: that attempt may be recorded,
+        # whatever a later one is refused with.
+        lost = False
         while True:
             try:
                 if given is None:
@@ -2149,9 +2163,11 @@ class Plugin:
                     not_known_s=not_known if keyed else None,
                 )
                 if waited is None:
-                    _translated(operation, failed, params.idempotency_key if keyed else "")
+                    key = params.idempotency_key if keyed else ""
+                    _translated(operation, failed, key, lost)
                 wait = waited
                 if _not_known(failed.code(), said):
+                    lost = True
                     # It may be recorded: sent again under the same key,
                     # answered "already recorded" if it was.
                     not_known = min(not_known * 2, NOT_KNOWN_WAIT_MOST_SECONDS)
@@ -2260,15 +2276,20 @@ class Plugin:
         return _with_bytes(self._stored, self._storage)
 
 
-def _translated(operation: str, failed: grpc.aio.AioRpcError, key: str = "") -> NoReturn:
+def _translated(
+    operation: str, failed: grpc.aio.AioRpcError, key: str = "", lost: bool = False
+) -> NoReturn:
     """A sidecar's refusal of `operation` in this package's terms, raised,
     with the fields it named beside it, and the key the act was sent under
     (`idempotency_key`), so a caller asking again sends the same act. An
     act whose last reply was an UNKNOWN with its outcome not known, past
-    its time, is a "timeout": no answer known in its time."""
+    its time, is a "timeout": no answer known in its time. So is one whose
+    earlier reply was `lost` and whose last was refused before its key was
+    looked up (`_KEY_NOT_READ`): only an answer to the key settles the act."""
     try:
-        unknown = failed.code() is grpc.StatusCode.UNKNOWN
-        if key and unknown and _not_known(failed.code(), _refusal(failed)):
+        code, said = failed.code(), _refusal(failed)
+        unknown = code is grpc.StatusCode.UNKNOWN and _not_known(code, said)
+        if key and (unknown or (lost and code in _KEY_NOT_READ)):
             raise CallFailed(operation, "timeout", failed.details() or "") from failed
         _raised(operation, failed)
     except Exception as raised:

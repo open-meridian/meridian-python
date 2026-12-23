@@ -184,3 +184,72 @@ def test_an_unanswered_reason_is_named_or_kept_as_its_number() -> None:
     assert unanswered(newer) == newer
     read = ops.Unanswered(reason=newer)  # protobuf keeps an unknown number
     assert unanswered(read.reason) == newer
+
+
+async def _refused_past_its_time(owned, refusals) -> Exception:
+    """An act given two seconds, answered `refusals` in turn; what it raised."""
+    held, plugin = owned
+    held.refusals = list(refusals)
+    given = READ_DEADLINE.set(2.0)
+    try:
+        with pytest.raises(meridian.MeridianError) as raised:
+            await plugin._acts.acknowledge_alert(alert_id="ALT-1", idempotency_key="k-1")
+    finally:
+        READ_DEADLINE.reset(given)
+    assert set(held.keys) == {"k-1"}
+    return raised.value
+
+
+@pytest.mark.parametrize(
+    ("code", "reason", "after"),
+    [
+        (UNAVAILABLE, sidecar_pb2.REFUSAL_REASON_UNSPECIFIED, 5),
+        (UNAVAILABLE, sidecar_pb2.REFUSAL_REASON_NOT_THE_OWNER, 5),
+        (grpc.StatusCode.RESOURCE_EXHAUSTED, sidecar_pb2.REFUSAL_REASON_OVERLOADED, 5),
+        # A command the component could not check, with no retry-after.
+        (UNAVAILABLE, sidecar_pb2.REFUSAL_REASON_DATABASE_UNAVAILABLE, 0),
+    ],
+)
+async def test_an_act_whose_reply_was_lost_is_not_known_though_refused_after(
+    owned, code: grpc.StatusCode, reason: int, after: int
+) -> None:
+    """The refusal says its own attempt recorded nothing, and nothing of the
+    one before it, so past its time the act is "not known" under its key,
+    never raised as refused."""
+    lost = refusal(sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN)
+    failed = await _refused_past_its_time(
+        owned, [(grpc.StatusCode.UNKNOWN, lost), (code, refusal(reason, after))]
+    )
+    assert isinstance(failed, meridian.CallFailed) and failed.kind == "timeout"
+    assert failed.idempotency_key == "k-1"  # type: ignore[attr-defined]
+    assert len(owned[0].keys) == 2
+
+
+async def test_an_act_only_refused_is_raised_as_refused(owned) -> None:
+    """With no reply lost before it, a refusal whose wait does not fit is
+    raised as it was said: nothing was recorded."""
+    owner = refusal(sidecar_pb2.REFUSAL_REASON_NOT_THE_OWNER, 5)
+    failed = await _refused_past_its_time(owned, [(UNAVAILABLE, owner)])
+    assert isinstance(failed, meridian.CommandRefused)
+    assert len(owned[0].keys) == 1
+
+
+async def test_an_act_refused_with_no_reason_waits_its_retry_after(owned) -> None:
+    """No reason and a retry-after is a refusal, not a reply lost: asked
+    again no sooner than it says (bundle 32.1)."""
+    held, plugin = owned
+    held.refusals = [(UNAVAILABLE, refusal(sidecar_pb2.REFUSAL_REASON_UNSPECIFIED, 1))]
+    await plugin._acts.acknowledge_alert(alert_id="ALT-1", idempotency_key="k-1")
+    assert held.keys == ["k-1", "k-1"]
+    assert held.asked[1] - held.asked[0] >= 1.0
+
+
+async def test_a_reply_lost_then_the_keys_own_answer_is_raised_as_it_was_said(owned) -> None:
+    """The book's refusal of the act under its key settles it."""
+    conflict = refusal(sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT)
+    lost = refusal(sidecar_pb2.REFUSAL_REASON_OUTCOME_NOT_KNOWN)
+    failed = await _refused_past_its_time(
+        owned, [(grpc.StatusCode.UNKNOWN, lost), (grpc.StatusCode.ABORTED, conflict)]
+    )
+    assert isinstance(failed, meridian.CommandRefused)
+    assert failed.reason == sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT
