@@ -4239,17 +4239,17 @@ def _figure(
     now = None if own is None else own + listed.before
     changed = total not in (worked.quantity, now)
     figure = own + total - worked.quantity if changed and own is not None else own
+    if now is not None and now not in (total, worked.quantity):
+        return figure, (
+            f"the venue's orders come to {now} and the book's placement to"
+            f" {worked.quantity}: they do not agree, so nothing is sent; look at both"
+        )
     if meaning == "none":
         return figure, "the venue takes no quantity on a replace" if changed else ""
     if not changed and getattr(venue, "quantity_left_out", False):
         return figure, ""
     if figure is None:
         return None, "the venue states no quantity for its order, and one is to be sent"
-    if now not in (total, worked.quantity):
-        return figure, (
-            f"the venue's orders come to {now} and the book's placement to"
-            f" {worked.quantity}: they do not agree, so no quantity is sent; look at both"
-        )
     if figure <= filled:
         return figure, f"its order has filled {filled}, and {figure} would be asked for"
     if meaning == "leaves" and filled:

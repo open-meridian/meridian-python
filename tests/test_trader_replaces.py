@@ -685,3 +685,40 @@ def test_a_replace_waits_for_a_fill_the_book_has_not_answered() -> None:
 
     run(steps())
     assert desk.sent == [("1", Decimal(10))] and not desk.book.trader.shown.error
+
+
+# ── The venue and the book agree first ────────────────────────────────────
+
+
+@pytest.mark.parametrize(("declared", "left_out"), [("total", True), ("none", False)])
+def test_no_price_is_changed_of_an_order_for_more_than_the_book_has(
+    declared: str, left_out: bool
+) -> None:
+    desk = Desk(declared, left_out=left_out, new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.held["1"] = replace(desk.venue.held["1"], quantity=Decimal(12))
+        await desk.replaces()
+
+    run(steps())
+    assert not desk.sent and "12" in desk.why() and "10" in desk.why()
+    assert PLC in desk.book.trader.shown.error
+
+
+def test_a_replace_taken_and_untold_is_not_closed_by_the_price_after_it() -> None:
+    """10 to 12 is taken and never told; a new process hears the price that
+    waited behind it."""
+    desk = Desk("total", left_out=True, new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["taken, unanswered"]
+        await desk.replaces(quantity="12")
+        await desk.replaces("232")
+        await desk.restarts()
+        await desk.poll()
+
+    run(steps())
+    assert len(desk.sent) == 1 and not desk.told(REPLACED)
+    assert "12" in desk.book.trader.shown.error
