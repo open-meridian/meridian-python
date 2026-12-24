@@ -1295,13 +1295,21 @@ class Sequence:
             }:
                 # One a later change was refused after, open for good.
                 allowed.add(p.placement_id)
+            if p.placement_id in exchange.lated and book.pending_changes(p.placement_id):
+                # A change back, not answered, that a late listing showed made.
+                allowed.add(p.placement_id)
             for c in asked if exchange.on(p.placement_id) else ():
                 shown = exchange.held[exchange.on(p.placement_id)[-1]]
                 taken = c.outcome == PENDING and shown.status == "filled" and self.was_sent(c)
                 shows = c.placement_change.HasField("limit_price") and self._asks_for(
                     c, shown.limit, exchange.tifs[shown.order_id]
                 )
-                untold = p.placement_id not in {*exchange.lated, *exchange.lost, *named}
+                untold = p.placement_id not in {
+                    *exchange.lated,
+                    *exchange.lost,
+                    *book.named,
+                    *named,
+                }
                 untold = untold and "restart" not in self.uses
                 if taken and shows and untold:
                     yield f"{c.change_request_id}: taken, its order filled, and not told"
@@ -1311,6 +1319,13 @@ class Sequence:
                     allowed.add(p.placement_id)
                     works = placement_state_live(book.placement_state(p.placement_id))
                     works = works and c is asked[-1] and "restart" not in self.uses
+                    # Filled, it waited no more; a fill taken back after that
+                    # does not name it again.
+                    works = works and not any(
+                        e.supersedes
+                        for e in book.executions
+                        if e.placement_id == c.placement_id
+                    )
                     if works and c.change_request_id not in error:
                         yield f"{c.change_request_id}: closed, never sent, and not named"
         # Its cancel taken and never carried out.
