@@ -617,6 +617,8 @@ class Worked:
     #: Whether the venue answered a replace of this process: a listing may be
     #: behind that answer, so one that shows a change asked for proves nothing.
     replaced: bool = False
+    #: Whether a replace heard waits to be sent, and is named so.
+    waits: bool = False
     symbols: set[str] = field(default_factory=set)
     ended_polls: int = 0
     waiting: bool = False
@@ -2218,6 +2220,15 @@ class Trader(Role):
         asked = {request.change_request_id for request in pending}
         if ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds:
             worked.changes |= asked
+            worked.waits = False
+            if ("change", worked.placement_id) in self._unseen:
+                # One waited to be sent, or was closed unsent. It stays named:
+                # the venue may refuse the cancel, and the order work on.
+                for request in pending:
+                    if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE:
+                        why = "will not be sent: a cancel was asked for after it"
+                        named = request.change_request_id
+                        self._name("change", worked.placement_id, f"{named} {why}")
             worked.cancel_asked = True
             if not worked.cancel_sent:
                 await self._cancel(worked, cause=None, reason="")
@@ -2263,6 +2274,7 @@ class Trader(Role):
                 why = "the book closed it with the replace before it"
                 named = request.change_request_id
                 self._name("change", pid, f"{named} was not sent: {why}; ask for it again")
+        worked.waits = False
         requests = [
             (placement, request)
             for placement, request in requests
@@ -2284,6 +2296,7 @@ class Trader(Role):
         if listed is None:
             named = request.change_request_id
             self._heard.setdefault(pid, heard)
+            worked.waits = True
             self._name("change", pid, f"{named} is not sent yet: {why}")
             return
         worked.changes.update(request.change_request_id for _, request in requests)
@@ -2498,6 +2511,10 @@ class Trader(Role):
         one's fills carried. One the venue made on its own is restated: its
         `quantity` is the new order's, None where the venue states none. The
         old one is read on from `before`, where the venue listed it."""
+        if worked.replacing is None and worked.waits:
+            # None of this process's: one waiting may be the one taken, sent
+            # before a restart. Still open in the book, it is named again.
+            self._settled("change", worked.placement_id)
         worked.replacing = None
         self._settled("asked", worked.placement_id)
         now_id = (record.order_id if record is not None else "") or worked.venue_order_id

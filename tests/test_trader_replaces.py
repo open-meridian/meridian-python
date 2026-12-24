@@ -399,6 +399,25 @@ def test_a_quantity_is_not_changed_where_the_order_is_not_what_the_book_says(
     assert "12" in desk.why() and "10" in desk.why()
 
 
+def test_a_replace_waiting_when_a_cancel_is_asked_for_and_refused_is_named() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["unanswered"]
+        await desk.replaces("231")
+        await desk.replaces("232")
+        desk.venue.fails["cancel"] = ["refused"]
+        held = desk.book.of(PLC)
+        held.CopyFrom(testing.asking(held, ops.PLACEMENT_CHANGE_KIND_CANCEL, "CRQ-3"))
+        await desk.book.hear(held)
+        await desk.poll()
+
+    run(steps())
+    assert len(desk.sent) == 1 and len(desk.told(REJECTED)) == 1
+    assert "CRQ-2 will not be sent: a cancel" in desk.book.trader.shown.error
+
+
 def test_an_order_that_lists_more_than_the_book_holds_is_not_replaced() -> None:
     """4 of 10 filled, and the new order made for 10, not for the rest: at
     another price it would be asked for 10 again."""
