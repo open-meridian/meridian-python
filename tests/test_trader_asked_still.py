@@ -232,6 +232,56 @@ def test_a_replace_asked_for_after_one_refused_is_sent_and_the_older_is_not() ->
     assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error
 
 
+@pytest.mark.parametrize("later", [REPLACE, CANCEL], ids=["replace", "cancel"])
+def test_a_replace_is_not_sent_once_a_change_is_heard_while_the_orders_are_listed(
+    later: Any,
+) -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        orders = desk.venue.orders
+        change = {"quantity": testing.decimal("5")} if later == REPLACE else {}
+
+        async def meanwhile(code: str) -> Any:
+            desk.venue.orders = orders  # type: ignore[method-assign]
+            await desk.book.hear(_asks(desk, later, "CRQ-2", **change))
+            return await orders(code)
+
+        desk.venue.orders = meanwhile  # type: ignore[method-assign]
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("20")))
+        assert not desk.sent
+        await desk.poll(2)
+
+    run(steps())
+    assert [q for _, q in desk.sent] == ([5] if later == REPLACE else [])
+    assert len(_cancels(desk)) == (later == CANCEL)
+    assert not desk.book.pending_changes(PLC)
+
+
+@pytest.mark.parametrize("carries", [False, True], ids=["dropped", "asked again"])
+def test_a_quantity_waiting_that_the_replace_after_it_leaves_out_is_named(
+    carries: bool,
+) -> None:
+    """The later replace goes alone, and the book closes both with its report."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.unread = 1
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("5")))
+        assert not desk.sent
+        change: dict[str, Any] = {"quantity": testing.decimal("5")} if carries else {}
+        change["limit_price"] = testing.money("231")
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-2", **change))
+        await desk.poll(2)
+
+    run(steps())
+    assert [q for _, q in desk.sent] == [5 if carries else 10]
+    assert not desk.book.pending_changes(PLC)
+    assert ("CRQ-1" in desk.book.trader.shown.error) is not carries
+
+
 # ── A cancel refused in the place of the replace before it ────────────────
 
 
@@ -280,6 +330,29 @@ def test_a_cancel_refused_so_is_not_sent_once_another_change_is_asked_for() -> N
 
     run(steps())
     assert not _cancels(desk) and desk.most() == 6
+
+
+def test_a_cancel_refused_so_is_sent_no_more_once_a_change_is_heard_in_a_poll() -> None:
+    """The change is heard while the venue's orders are read, after what was
+    heard before was taken up."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        desk.venue.fails["cancel"] = ["unanswered"] * 9
+        await desk.poll()
+        before, orders = len(_cancels(desk)), desk.venue.orders
+
+        async def meanwhile(code: str) -> Any:
+            desk.venue.orders = orders  # type: ignore[method-assign]
+            await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", limit_price=testing.money("7")))
+            return await orders(code)
+
+        desk.venue.orders = meanwhile  # type: ignore[method-assign]
+        await desk.poll()
+        assert len(_cancels(desk)) == before
+
+    run(steps())
 
 
 def test_a_cancel_refused_so_before_a_start_is_named_and_not_sent() -> None:

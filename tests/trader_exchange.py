@@ -4,6 +4,7 @@ what it lists, and what truly happened to each order."""
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
@@ -121,9 +122,27 @@ class Exchange(FakeVenue):
         #: made already is not known taken.
         self.lated: set[str] = set()
         self.past: dict[str, list[VenueOrder]] = {}
-        #: The placements a cancel was asked for by the `ems` that the venue
-        #: has not answered since, having been asked: taken, or refused.
-        self.unanswered: set[str] = set()
+        #: The cancels the `ems` asked for that the venue has not answered
+        #: since, taken or refused, by placement.
+        self.unanswered: dict[str, set[str]] = {}
+        #: Whether the Trader was given a request: a refusal of the venue's
+        #: answers no cancel it could not know of.
+        self.known: Any = lambda crq: True
+        #: Whether the desk still asks for a cancel of a placement.
+        self.wanted: Any = lambda pid: True
+        #: How many changes of each placement it refused.
+        self.refusals: Counter[str] = Counter()
+        #: Whether a cancel is refused while a replace of the order, its reply
+        #: lost, is still being made: until the orders are next listed.
+        self.one_at_a_time = False
+        self.making: set[str] = set()
+
+    def answers(self, pid: str, *, refused: bool = False) -> None:
+        """It took the cancel of a placement's order, or refused it."""
+        self.refusals[pid] += refused
+        asked = self.unanswered.pop(pid, set())
+        if refused and (unknown := {crq for crq in asked if not self.known(crq)}):
+            self.unanswered[pid] = unknown
 
     async def _reply(self, call: str, works: Any, pid: str = "") -> Any:
         """The venue does what is asked, or not; its reply held, or lost."""
@@ -176,6 +195,7 @@ class Exchange(FakeVenue):
         return await self._reply("orders", self._listed)
 
     def _listed(self) -> tuple[list[VenueOrder], str]:
+        self.making.clear()
         listed = [o for i, o in self.held.items() if i not in self.dropped]
         if not self.polled:
             how, self.late = self.late, ""
@@ -227,8 +247,10 @@ class Exchange(FakeVenue):
     async def cancel(self, code: str, order_id: str) -> Any:  # type: ignore[override]
         self.asked.append(("cancel", order_id))
         pid = self.true[order_id].placement
-        if not self.works(order_id):
-            self.unanswered.discard(pid)
+        if not self.wanted(pid):
+            self.wrong.append(f"{pid}: a cancel sent that the desk no longer asks for")
+        if not self.works(order_id) or order_id in self.making:
+            self.answers(pid, refused=True)
             raise VenueRefused("422", "Order is not open", "")
 
         def cancelled() -> str:
@@ -243,9 +265,9 @@ class Exchange(FakeVenue):
         try:
             done = await self._reply("cancel", cancelled)
         except VenueRefused:
-            self.unanswered.discard(pid)
+            self.answers(pid, refused=True)
             raise
-        self.unanswered.discard(pid)
+        self.answers(pid)
         return done
 
     def replaced(self, oid: str, left: Decimal | None = None, limit: Any = None) -> str:
@@ -265,6 +287,7 @@ class Exchange(FakeVenue):
     async def replace(self, code: str, order: Any, order_id: str, change: Any) -> Any:  # type: ignore[override]
         self._sends(f"a replace of {order_id}")
         if not self.live(order_id):
+            self.refusals[self.true[order_id].placement] += 1
             raise VenueRefused("422", "Order is not open", "")
         held = self.held[order_id]
         left_out = self.quantity_left_out and not change.quantity_changed
@@ -301,7 +324,15 @@ class Exchange(FakeVenue):
             self.past.setdefault(order_id, []).append(now)
             return now, ""
 
-        return await self._reply("replace", changed, self.true[order_id].placement)
+        try:
+            return await self._reply("replace", changed, pid)
+        except VenueRefused:
+            self.refusals[pid] += 1
+            raise
+        except Exception:
+            if self.one_at_a_time and self.works(order_id) and self.held[order_id] != held:
+                self.making.add(order_id)
+            raise
 
     def not_replaceable(self, change: Any) -> str:
         return ""

@@ -14,11 +14,16 @@ faults stop and enough polls have passed, whatever the sequence was:
 - one the venue took of an order since filled was told;
 - nothing was raised out of a delivery.
 
-Nothing is sent that is not asked for still: no placement with a change open,
-and no replace a later request was refused after. The `ems` asks for changes of
-placements queued and held back too, of a time in force, a price, or both; the
-listing before a replace may be late, by what the book holds already; and a new
-process reads the book in two pages, a cancel asked for between them.
+Nothing is sent that is not asked for still, by what the Trader was given: no
+placement with a change open, no replace but the last thing asked for, and no
+cancel once it is closed and something else is asked for. The `ems` asks for
+changes of placements queued and held back too, of a time in force, a price, or
+both, and while a poll, a listing before a replace or the venue's accounts are
+read; that listing may be late, by what the book holds already; a venue may
+refuse a cancel while it makes a replace; and a new process reads the book in
+two pages, a cancel asked for between them. Each request is held to its own
+end: one closed or left open, never sent, and whose terms no later one names,
+is named itself.
 
 And after every step: what the venue has filled and working is never more than
 was ordered, and the book has no more filled than the venue ever said.
@@ -143,8 +148,10 @@ class Book(Ledger, Rig):
         #: Of each change refused while the venue had taken back a fill still
         #: held here: the executions held then.
         self.taken_back: dict[str, set[str]] = {}
-        #: The process that told each refusal, by the change it closed.
-        self.refused_by: dict[str, Any] = {}
+        #: The change requests given to this process, heard or read; and those
+        #: closed by a refusal before it was given them.
+        self.given: set[str] = set()
+        self.closed_first: set[str] = set()
         #: What each placement was refused and has not recorded since.
         self.refused: dict[str, set[str]] = {}
         #: Whether a read leaves out the fills on no placement.
@@ -173,6 +180,13 @@ class Book(Ledger, Rig):
             recorder.answer(
                 row, lambda asked, row=row, works=works: self._call(row, works, asked)
             )
+
+    def gives(self, placements: Any) -> None:
+        self.given |= {c.change_request_id for p in placements for c in p.change_requests}
+
+    async def hear(self, *placements: ops.Placement) -> None:
+        self.gives(placements)
+        await super().hear(*placements)
 
     def make(self) -> Any:
         trader = super().make()
@@ -268,6 +282,7 @@ class Book(Ledger, Rig):
                 del listed.executions[:]
                 listed.executions.extend(mine)
             listed.watermark.partitions[0].sequence = len(self.executions)
+            self.gives(p for o in listed.orders for p in o.placements)
             return listed
         finally:
             self.executions = whole
@@ -332,7 +347,13 @@ class Book(Ledger, Rig):
         self.refused.get(pid, set()).discard(ops.PlacementEvent.Name(event))
         pending = self.pending_changes(pid)
         if pending and self.refuses_a_change(asked):
-            self.refused_by[pending[-1].change_request_id] = self.trader
+            crq = pending[-1].change_request_id
+            if crq not in self.given:
+                self.closed_first.add(crq)
+            if asked.rejection_reason != ops.REJECTION_REASON_UNSUPPORTED:
+                self.exchange.refusals[pid] -= 1
+                if self.exchange.refusals[pid] < 0:
+                    self.wrong.append(f"{pid}: a refusal told that the venue never gave")
         if pending and self.refuses_a_change(asked) and self.exceeds(pid):
             held = {e.execution_id for e in self._standing() if e.placement_id == pid}
             self.taken_back[pending[-1].change_request_id] = held
@@ -395,6 +416,7 @@ class Book(Ledger, Rig):
         for oid, order in self.watched.orders.items():
             kept.orders[oid] = Originated.of(json.loads(json.dumps(order.held())))
         self.watched, self.reached = kept, 0
+        self.given.clear()
         self.trader = self.make()
         self.trader.started.clear()
 
@@ -440,6 +462,10 @@ STEPS_OF = {
     "first read fails": (),
     "no account": ("accept", "accept", "no reads", "stop"),
 }
+#: Drawn together in some, beside each alone.
+CHANGES = {
+    "cancel", "replace", "replaces fail", "cancels fail", "overlap", "reads fail"
+}  # fmt: skip
 #: What is nothing without another.
 NEEDS = {
     "accept": "outside",
@@ -511,7 +537,13 @@ class Sequence:
         self.trace: list[str] = []
         self.exchange = Exchange(Rig.code)
         self.book = Book(Recorder("broker"), self.exchange)
+        #: What was added since the seeds below were found, drawn apart: not
+        #: used where a fault is lifted, so each still shows at its seed.
+        self.wide, self.more = not lifted, random.Random(f"more {seed}")
         self.uses = {u for u in STEPS_OF if self.draw.random() < 0.2}
+        if self.wide and self.more.random() < 0.15:
+            # Changes that meet each other, and what fails of them.
+            self.uses |= CHANGES
         self.uses |= {w for name in lifted for w in (KNOWN | FIXED)[name].uses}
         self.uses |= {NEEDS[u] for u in self.uses if u in NEEDS}
         self.steps = ["fill", "fill", "poll", "poll"]
@@ -528,10 +560,11 @@ class Sequence:
         self.exchange.replace_quantity, self.exchange.counts = counted[:2]
         self.exchange.quantity_left_out = counted[2]
         self.book.narrows = bool(seed % 4)
-        #: What was added since the seeds below were found, drawn apart: not
-        #: used where a fault is lifted, so each still shows at its seed.
-        self.wide, self.more = not lifted, random.Random(f"more {seed}")
         if self.wide:
+            self.exchange.known = self.book.given.__contains__
+            self.exchange.one_at_a_time = self.more.random() < 0.5
+            if "stop" not in self.steps:
+                self.exchange.wanted = self.wanted
             self.exchange.asked_for = self.asked_for
             self.exchange.retimed = self.retimed
             self.exchange.booked = self.book.followed
@@ -539,8 +572,6 @@ class Sequence:
         #: and those asked for with another open.
         self.asked_at: dict[str, int] = {}
         self.with_another: set[str] = set()
-        #: The cancels asked for between two pages of a start's read.
-        self.unheard: set[str] = set()
         self.stopped = False
         self.requests = self.accepted = self.placed = 0
         #: The placements filled when a process before this one ended.
@@ -729,7 +760,9 @@ class Sequence:
         }:
             self.with_another |= {*others, f"CRQ-{self.requests}"}
         if kind == ops.PLACEMENT_CHANGE_KIND_CANCEL:
-            self.exchange.unanswered.add(held.placement_id)
+            self.exchange.unanswered.setdefault(held.placement_id, set()).add(
+                f"CRQ-{self.requests}"
+            )
         asked = testing.asking(held, kind, f"CRQ-{self.requests}", **change)
         held.CopyFrom(asked)
         if self.wide and kind == REPLACE and self.more.random() < 0.3:
@@ -737,7 +770,7 @@ class Sequence:
             self.requests += 1
             self.asked_at[f"CRQ-{self.requests}"] = len(self.exchange.changes)
             self.with_another |= {f"CRQ-{self.requests - 1}", f"CRQ-{self.requests}"}
-            price = testing.money(str(231 + self.requests % 100 / 100))
+            price = testing.money(str(229 + self.requests % 100 / 100))
             crq = f"CRQ-{self.requests}"
             held.CopyFrom(testing.asking(held, REPLACE, crq, limit_price=price))
             if self.more.random() < 0.5:
@@ -789,8 +822,24 @@ class Sequence:
         still = self._still(self.book.of(pid))
         if not tif:
             return not still
-        replaces = [c for c in still if c.placement_change.kind == REPLACE]
-        return any(self._asks_for(c, limit, tif) for c in replaces)
+        # The last asked for that the Trader was given: no cancel, and no
+        # other replace.
+        last = [c for c in still if c.change_request_id in self.book.given][-1:]
+        return any(
+            c.placement_change.kind == REPLACE and self._asks_for(c, limit, tif) for c in last
+        )
+
+    def wanted(self, pid: str) -> bool:
+        """Whether a cancel is asked for still: one open, or the last change
+        asked for that the Trader was given, closed or not."""
+        if not pid.startswith("PLC-01"):
+            return True
+        asked = [
+            c for c in self.book.of(pid).change_requests
+            if c.change_request_id in self.book.given
+        ]  # fmt: skip
+        cancels = [c for c in asked if c.placement_change.kind != REPLACE]
+        return any(c.outcome == PENDING or c is asked[-1] for c in cancels)
 
     def retimed(self, pid: str, limit: Decimal | None, tif: int) -> bool:
         """Whether a replace still asked for names it, or the last the book has
@@ -815,6 +864,16 @@ class Sequence:
             for pid, limit, tif in since
         )
 
+    @staticmethod
+    def dropped(request: ops.ChangeRequest, asked: list[ops.ChangeRequest]) -> bool:
+        """Whether it asked for something no replace after it does."""
+        since = asked[asked.index(request) + 1 :]
+        return any(
+            not any(field == f for c in since for f, _ in c.placement_change.ListFields())
+            for field, _ in request.placement_change.ListFields()
+            if field.name != "kind"
+        )
+
     def between_pages(self) -> None:
         """A cancel asked for while a start reads the book: in the book, and
         its delivery passed over."""
@@ -831,12 +890,11 @@ class Sequence:
         """A cancel in the book, its delivery passed over."""
         held = self.book.of(pid)
         self.requests += 1
-        self.exchange.unanswered.add(pid)
         kind, crq = ops.PLACEMENT_CHANGE_KIND_CANCEL, f"CRQ-{self.requests}"
+        self.exchange.unanswered.setdefault(pid, set()).add(crq)
         if self.book.pending_changes(pid):
             self.with_another.add(crq)
         held.CopyFrom(testing.asking(held, kind, crq))
-        self.unheard.add(crq)
         self.trace.append(f"  {pid[-2:]}: {crq}, a cancel not heard")
 
     async def venue_replaces(self) -> Any:
@@ -959,7 +1017,9 @@ class Sequence:
         if not self._refusable(pid) or self.draw.random() < 0.5:
             self.exchange.state(oid, status="canceled")
             return f"{oid} cancelled"
-        self.exchange.unanswered.discard(pid)
+        self.exchange.answers(pid, refused=True)
+        # The one refusal ends a stop's request too.
+        self.exchange.refusals[pid] += "stop" in self.steps
         await self._stream("order_cancel_rejected", self.exchange.held[oid], None)
         return f"{oid} refused"
 
@@ -1029,17 +1089,31 @@ class Sequence:
     async def overlap(self) -> Any:
         """A call to the venue whose reply is held while others run."""
         call = self.draw.choice(["cancel", "replace", "place", "orders"])
+        if self.wide and self.more.random() < 0.2:
+            # Before a placement is sent: the venue's accounts are read.
+            call = "accounts"
         first = {"cancel": "stop" if self.draw.random() < 0.5 else "cancel"}.get(call, call)
-        first = "poll" if call == "orders" else first
+        first = {"orders": "poll", "accounts": "place"}.get(call, first)
+        if self.wide and call == "orders" and self.more.random() < 0.5:
+            # The listing before a replace, not a poll's.
+            first = "replace"
         others = self.draw.choices(
             ["stop", "lift", "missed", "fill", "end", "poll", "update", "standing"],
             k=self.draw.randint(1, 3),
         )
+        if self.wide and call == "orders" and self.exchange.counts == "leaves":
+            # A fill on the way, between the listing and the replace of an
+            # order with none, is ordered again there: accepted, as bounded.
+            others = [o for o in others if o != "fill"]
         if self.lifts("14603"):
             others = self.draw.choices(["replace", "poll"], k=2)
         if "stop" not in self.uses:
             others = [o for o in others if o not in ("stop", "lift", "missed")]
             first = "cancel" if first == "stop" else first
+        if self.wide:
+            others += [
+                each for each in ("cancel", "replace") if self.more.random() < 0.4
+            ]  # fmt: skip
         venue = self.exchange
         venue.hold = call
         venue.holding.clear()
@@ -1297,15 +1371,19 @@ class Sequence:
             changes = [c for c in held.change_requests if not c.entry.actor.HasField("venue")]
             for at, c in enumerate(changes):
                 crq = c.change_request_id
-                if c.outcome == REFUSED and crq in self.unheard & self.with_another:
+                if c.outcome == REFUSED:
                     # Refused in the place of a replace before it: not sent
-                    # where another change was asked for since, and named where
-                    # a process before this one told the refusal.
-                    before = book.refused_by.get(crq) is not book.trader
-                    if changes[at + 1 :] or (before and f"{crq} reads refused" in error):
-                        exchange.unanswered.discard(pid)
-            if works and pid in exchange.unanswered and not exchange.forgotten & {*mine}:
-                yield f"{pid}: a cancel asked for has no answer, and is asked no more"
+                    # where another change was asked for since, or where it is
+                    # named and the Trader was not given it first.
+                    unsaid = crq not in book.closed_first or f"{crq} reads refused" not in error
+                    if changes[at + 1 :] or not unsaid:
+                        exchange.unanswered.get(pid, set()).discard(crq)
+                if (
+                    works
+                    and crq in exchange.unanswered.get(pid, ())
+                    and not exchange.forgotten & {*mine}
+                ):
+                    yield f"{pid}: {crq}, a cancel, has no answer, and is asked no more"
             stuck = unknown and ended and book.ends[pid] and "OUTCOME_RESOLVED" in lost
             if stuck and pid not in error:
                 yield f"{pid}: its outcome unknown in the book for good, and not named"
@@ -1356,9 +1434,13 @@ class Sequence:
                     error = error.replace(words, "").strip("; ")
                     named = set(re.findall(r"PLC-\w+", error))
             works = any(exchange.live(o) for o in exchange.on(p.placement_id)[-1:])
-            for c in self._still(p) if works else ():
+            still = self._still(p) if works else []
+            for c in still:
                 untried = c.placement_change.kind == REPLACE and not self.was_sent(c)
-                if untried and p.placement_id not in {*named, *book.named}:
+                untried = untried and self.dropped(c, [r for r in asked if r in still])
+                if untried and p.placement_id not in book.named:
+                    untried = c.change_request_id not in error
+                if untried and p.placement_id not in book.named:
                     yield f"{c.change_request_id}: open, never sent, and not named"
             if p.placement_id in exchange.lated and book.pending_changes(p.placement_id):
                 # A change back, not answered, that a late listing showed made.
@@ -1373,8 +1455,8 @@ class Sequence:
                     *exchange.lated,
                     *exchange.lost,
                     *book.named,
-                    *named,
                 }
+                untold = untold and c.change_request_id not in error
                 untold = untold and "restart" not in self.uses
                 if taken and shows and untold:
                     yield f"{c.change_request_id}: taken, its order filled, and not told"
@@ -1383,7 +1465,7 @@ class Sequence:
                         yield f"{c.change_request_id}: told taken, and never sent"
                     allowed.add(p.placement_id)
                     works = placement_state_live(book.placement_state(p.placement_id))
-                    works = works and c is asked[-1] and "restart" not in self.uses
+                    works = works and self.dropped(c, asked) and "restart" not in self.uses
                     # Filled, it waited no more; a fill taken back after that
                     # does not name it again.
                     works = works and not any(
