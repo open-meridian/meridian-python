@@ -293,11 +293,10 @@ def test_sent(tmp_path):
 
 
 def _unknowns(recorder: Recorder) -> list[str]:
-    return [
-        p.placement_id
-        for p in recorder.on("ReportPlacement")
-        if p.event == ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN
-    ]
+    """Each act saying a placement's outcome unknown, one sent again once."""
+    every = enumerate(recorder.on("ReportPlacement"))
+    unknown = [(n, p) for n, p in every if p.event == ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN]
+    return list({p.idempotency_key or str(n): p.placement_id for n, p in unknown}.values())
 
 
 def test_a_marker_with_no_order_at_the_venue_is_said_unknown_once(tmp_path: Path) -> None:
@@ -776,10 +775,10 @@ def test_an_rfq_acceptance_noted_with_nothing_behind_it_is_said_unknown_once(
         venue = first.venue
 
         def lost(*_: Any) -> Any:
-            raise RuntimeError("the process ended before the venue was asked")
+            raise SystemExit("the process ended before the venue was asked")
 
         venue.accept_quote = lost
-        with pytest.raises(RuntimeError):
+        with pytest.raises(SystemExit):
             await first.hear(_picked(held))
         del venue.accept_quote
         again = _rfq_rig(file, venue)
@@ -1396,8 +1395,7 @@ def test_an_rfq_acceptances_quote_outcomes_failing_are_recorded_at_the_next_poll
             return await record(**kw)
 
         rig.trader.report_placement_quote = once_failing
-        with pytest.raises(MeridianError):
-            await rig.hear(_picked(held))
+        await rig.hear(_picked(held))
         assert rig.venue.accepted == ["Q-B"]
         rig.venue.orders = lambda code: (
             [VenueOrder("V-RFQ-1", held.placement_id, "open", placed_at=testing.NOW)],

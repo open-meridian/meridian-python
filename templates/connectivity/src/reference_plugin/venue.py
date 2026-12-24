@@ -94,5 +94,9 @@ class StandInVenue:
         self.held[order_id] = held
         return held, self.keep("replaced", {"order_id": order_id})
 
+    #: What a quantity on this venue's replace counts (`Venue`): none is taken.
+    #: Declare your venue's; without it, no order that has filled is replaced.
+    replace_quantity = "none"
+
     def not_replaceable(self, change: Change) -> str:
         return "the venue changes no order's quantity" if change.quantity_changed else ""

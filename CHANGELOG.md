@@ -18,9 +18,26 @@ before 0.37.2 are in the README's upgrade table.
 - `CommandRefused.retryable` is true for a refusal beside `UNAVAILABLE` with a retry-after (`NOT_THE_OWNER`, `WRITER_FENCED`, `DATABASE_UNAVAILABLE`, `NOT_ENOUGH_STANDBYS`).
 - The dev extra pins mypy, grpc-stubs and types-protobuf.
 
+- **Breaking:** the connectivity `Trader` asks a venue to replace an order in that order's own quantity (`Change.quantity`), no longer the placement's total, and rejects the change `unsupported`, sending nothing, where the order or one before it has filled and the adapter does not declare what its venue counts. An adapter that sends a quantity declares `replace_quantity` (`total`, `leaves` or `none`) to go on replacing such orders, and `quantity_left_out` where it sends none for a price change; `Change.quantity` may be None.
+- The connectivity `Trader` reads the venue's order just before it replaces it, and hands it to `Venue.replace`; it sends one replace at a time, the next once the venue has answered the last and the book has been told.
+
 ### Fixed
 
+- The connectivity `Trader` no longer asks a venue for more than was ordered when it replaces an order that itself replaced a partly filled one. Releases 0.30.0 to 0.40.0 did, where the adapter states a quantity and the venue works each new order by its own fills: look at placements replaced more than once after a partial fill.
+- The connectivity `Trader` tells the book of a replace the venue took in place on an order that had replaced another, and, after a restart, of one the venue's order already shows, without asking for it again.
 - The connectivity `Trader`, while it runs, keeps a fill or bust it sent until the book records it or says it never will, and sends it again as it was at each poll, so a fill whose first reply was lost is no longer booked twice, nor one on an order since cancelled missed; meanwhile that order alone waits, named in the Connections page's error, and its end is reported after its fills; an act refused for load past its time raises `CommandRefused` with its reason. ([#85](https://github.com/open-meridian/meridian-python/pull/85))
+- The connectivity `Trader` prices a fill after a restart, or after one was taken back, from the fills the book holds, and books each fill once and whole across an accept, a replacement, a partial reversal or a failed read.
+- The connectivity `Trader` reports a placement's event until the book answers it, however long the book fails without a reason; one it refuses by its reason ten times before an order's end is dropped and named. A fill or bust never is: however often the book refuses it, its order's end waits and the Connections page names the order with the book's code, so a fill the book refuses for good leaves the placement working in the book.
+- The connectivity `Trader` keeps to a trading stop while it is in force: each order known to work under it has a cancel the venue took, or is asked again at each poll and named, and no poll or failed report holds the cancels up.
+- The connectivity `Trader` takes a send, quote request, accept or replace whose adapter raises an unexpected error as not answered, names it, and follows what the venue made of it; the error no longer ends the poll.
+- The connectivity `Trader` reports a rejected order's end after its fills and reversals, a replaced order's included.
+- The connectivity `Trader` restates an order the venue replaced itself with what was already filled and the new order's quantity, or with none where the venue states none, and follows the new order at once, under a trading stop too, whether or not the book holds the old one's fills.
+- The connectivity `Trader` takes up an order done for the day after a restart: its later fills are booked and a trading stop cancels it.
+- The connectivity `Trader` keeps an order named on the Connections page, with the book's code, while the book holds its outcome unknown because it refused the report that resolves it, a process started since included.
+- The connectivity `Trader` reports an RFQ quote and its outcome as first asked until the book answers, so a lost reply no longer stops its order's fills being reported.
+- The connectivity `Trader` asks again at each poll for a cancel the venue did not answer, and names it; an order that three answered polls show still working after the venue took its cancel is named, with the time waited, and not asked for again.
+- The connectivity `Trader` keeps a placement, and names it, while the venue's accounts cannot be read; it rejected it as unsupported.
+- The connectivity `Trader` never sends a queued placement whose venue order the book names, as an accept's is once a fill of it is taken back.
 
 ## 0.40.0 - 2026-12-13
 
