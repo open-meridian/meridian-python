@@ -1818,23 +1818,38 @@ class Trader(Role):
         # One heard while it was sent.
         await self._under_stop(worked)
 
-    async def _changed_unsent(self, placement: ops.Placement, order: ops.Order | None) -> bool:
-        """Whether a change is asked for of a placement never sent, by the
-        book's record as read and what was heard since. Nothing is sent then:
-        a cancel is answered here, since no venue holds the order, and a
-        replace alone has the placement rejected, to be placed anew. Where no
-        raw record can be kept of it, it waits unsent, and named."""
-        pid = placement.placement_id
+    def _still_asked(self, *read: ops.Placement) -> list[ops.ChangeRequest]:
+        """The changes the desk asks for still of a placement, the last one
+        asked for last: by the book's records of it as read and by what was
+        heard since. The one look before anything is sent, a
+        placement, a replace or the acceptance of a quote: the last thing
+        before the venue is called, nothing awaited between."""
+        pending = ops.CHANGE_REQUEST_OUTCOME_PENDING
         latest: dict[str, ops.ChangeRequest] = {}
-        for each in (placement, _current(order, placement), self._heard.get(pid, placement)):
-            latest.update({r.change_request_id: r for r in each.change_requests})
-        kinds = {
-            request.placement_change.kind
-            for request in latest.values()
-            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
+        for each in (*read, self._heard.get(read[0].placement_id, read[0])):
+            for request in each.change_requests:
+                known = latest.get(request.change_request_id)
+                if known is None or known.outcome == pending:
+                    # One closed stays closed, whatever an older copy says.
+                    latest[request.change_request_id] = request
+        asked = [r for r in latest.values() if not _by_a_stop(r)]
+        late = {r.change_request_id for r in _late(asked)}
+        return [
+            request
+            for request in asked
+            if request.outcome == pending
             and request.HasField("placement_change")
-            and not _by_a_stop(request)
-        }
+            and request.change_request_id not in late
+        ]
+
+    async def _changed_unsent(self, placement: ops.Placement, order: ops.Order | None) -> bool:
+        """Whether a change is asked for of a placement never sent. Nothing is
+        sent then: a cancel is answered here, since no venue holds the order,
+        and a replace alone has the placement rejected, to be placed anew.
+        Where no raw record can be kept of it, it waits unsent, and named."""
+        pid = placement.placement_id
+        asked = self._still_asked(placement, _current(order, placement))
+        kinds = {request.placement_change.kind for request in asked}
         cancelled = ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds
         if not cancelled and ops.PLACEMENT_CHANGE_KIND_REPLACE not in kinds:
             return False
@@ -2228,13 +2243,17 @@ class Trader(Role):
                 log.warning("%s: not accepted, its symbol not known", worked.placement_id)
             worked.no_symbol = True
             return
-        asked = worked.asked
+        asked, order = worked.asked, None
         if asked is None and noted not in self._sent:
             order = await self._order_of(placement)
             if order is None or self.in_force(placement.account_id) is not None:
                 self.held[worked.placement_id] = placement
                 return
             asked = _asked(placement, order, worked.symbol)
+        if noted not in self._sent and self._still_asked(placement, _current(order, placement)):
+            # Named with the change (`_asked_to_change`).
+            log.info("%s: not accepted: a change is asked for", worked.placement_id)
+            return
         # The acceptance makes the venue's order, so it is noted as a send is
         # (0.37.0): never sent again after a restart, nor by a second pod in
         # a takeover's lapse; its order is then found by the placement's ID,
@@ -2245,6 +2264,7 @@ class Trader(Role):
             self._unanswered(worked, placement)
             return
         worked.accepted = picked
+        self._settled("change", worked.placement_id)
         taking = VenueQuote(
             dealer=quote.dealer_id,
             dealer_quote_id=dealer_quote_id,
@@ -2307,9 +2327,17 @@ class Trader(Role):
             and request.change_request_id not in worked.changes
             and not _by_a_stop(request)
         ]
-        if worked.ended:
+        # A request for quotes, or one whose acceptance the venue refused.
+        no_order = worked.rfq_request and not (worked.venue_order_id or worked.unanswered)
+        if worked.ended or no_order:
             self._settled("change", worked.placement_id)
         if not pending or worked.ended:
+            return
+        if no_order:
+            named = ", ".join(request.change_request_id for request in pending)
+            why = "is not answered: the venue holds a request for quotes, and no order"
+            why = f"{named} {why}; no quote is accepted while it is open"
+            self._name("change", worked.placement_id, why)
             return
         if not worked.acknowledged or not worked.venue_order_id:
             # Answered once the venue has acknowledged the order: the book
@@ -2351,14 +2379,7 @@ class Trader(Role):
         later was what the desk wanted. None is sent, by this process or one
         after it; each is named for as long as the book shows it open."""
         asked = [r for r in held.change_requests if not _by_a_stop(r)]
-        refused = [r.outcome == ops.CHANGE_REQUEST_OUTCOME_REJECTED for r in asked]
-        last = max((at for at, each in enumerate(refused) if each), default=0)
-        late = [
-            request.change_request_id
-            for request in asked[:last]
-            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
-            and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
-        ]
+        late = [request.change_request_id for request in _late(asked)]
         worked.changes.update(late)
         at_venue = worked.replacing.request if worked.replacing is not None else ""
         named = ", ".join(each for each in late if each != at_venue)
@@ -2429,6 +2450,11 @@ class Trader(Role):
                 self.held[pid] = heard
                 log.info("%s: not replaced: a stop is in force", pid)
                 return
+            asked = self._still_asked(held, heard)
+            if not asked or asked[-1].change_request_id != request.change_request_id:
+                # Asked for, or closed, while the orders were read: what was
+                # heard is taken up next.
+                listed, why = None, "a later change is taken up first"
         if listed is None:
             named = request.change_request_id
             self._heard.setdefault(pid, heard)
@@ -4229,6 +4255,19 @@ def _current(order: ops.Order | None, placement: ops.Placement) -> ops.Placement
     """A placement as its order's record holds it, else as it was heard."""
     held = order.placements if order is not None else ()
     return next((p for p in held if p.placement_id == placement.placement_id), placement)
+
+
+def _late(asked: Sequence[ops.ChangeRequest]) -> list[ops.ChangeRequest]:
+    """Of the changes asked for, in turn: each replace still open that a later
+    change was refused after."""
+    refused = [r.outcome == ops.CHANGE_REQUEST_OUTCOME_REJECTED for r in asked]
+    last = max((at for at, each in enumerate(refused) if each), default=0)
+    return [
+        request
+        for request in asked[:last]
+        if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
+        and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+    ]
 
 
 @dataclass(frozen=True)
