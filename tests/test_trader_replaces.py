@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -416,6 +417,34 @@ def test_a_replace_waiting_when_a_cancel_is_asked_for_and_refused_is_named() -> 
     run(steps())
     assert len(desk.sent) == 1 and len(desk.told(REJECTED)) == 1
     assert "CRQ-2 will not be sent: a cancel" in desk.book.trader.shown.error
+
+
+def test_a_stop_set_while_the_orders_are_read_for_a_replace_lets_none_go() -> None:
+    desk = Desk("total")
+    orders = desk.venue.orders
+
+    async def steps() -> None:
+        await desk.places()
+        entry = ops.EntryMeta(entry_id="ENT-stop-1")
+        target = ops.TradingInstructionTarget(account_id=testing.ACCOUNT)
+        stop = ops.TradingInstruction(
+            target=target, value=ops.TRADING_INSTRUCTION_VALUE_STOP, entry=entry
+        )
+
+        async def reading(code: str) -> Any:
+            desk.book.instructions.append(stop)
+            await desk.book.trader.on_trading_instruction_changed(
+                SimpleNamespace(message=ops.TradingInstructionChangedEvent(instruction=stop))
+            )
+            desk.venue.orders = orders  # type: ignore[method-assign]
+            return await orders(code)
+
+        desk.venue.orders = reading  # type: ignore[method-assign]
+        desk.venue.fails["cancel"] = ["refused"]
+        await desk.replaces("231")
+
+    run(steps())
+    assert not desk.sent and PLC in desk.book.trader.held
 
 
 def test_an_order_that_lists_more_than_the_book_holds_is_not_replaced() -> None:

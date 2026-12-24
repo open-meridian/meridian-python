@@ -2293,6 +2293,11 @@ class Trader(Role):
         listed: _Listed | None = None
         if not why:
             listed, why = await self._listed(venue, worked)
+            if self._stopped(worked.account_id):
+                # Set while the orders were read: a stop waits for nothing.
+                self.held[pid] = heard
+                log.info("%s: not replaced: a stop is in force", pid)
+                return
         if listed is None:
             named = request.change_request_id
             self._heard.setdefault(pid, heard)
