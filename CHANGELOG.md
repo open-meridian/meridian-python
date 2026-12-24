@@ -21,6 +21,8 @@ before 0.37.2 are in the README's upgrade table.
 ### Fixed
 
 - The connectivity `Trader`, while it runs, keeps a fill or bust it sent until the book records it or says it never will, and sends it again as it was at each poll, so a fill whose first reply was lost is no longer booked twice, nor one on an order since cancelled missed; meanwhile that order alone waits, named in the Connections page's error, and its end is reported after its fills; an act refused for load past its time raises `CommandRefused` with its reason. ([#85](https://github.com/open-meridian/meridian-python/pull/85))
+- The connectivity `Trader` prices a fill after a restart, or after one was taken back, from the fills the book holds, and books each fill once and whole across an accept, a replacement, a partial reversal or a failed read.
+- The connectivity `Trader` reports a placement's event until the book answers it, and a trading stop's venue cancels no longer wait for a poll or end at the first report that fails.
 
 ## 0.40.0 - 2026-12-13
 

@@ -865,7 +865,8 @@ def test_a_fill_with_no_date_yet_and_its_orders_end_outlast_the_venues_list() ->
     rig.fake.fill("1", "5", "230")
     rig.fake.held["1"] = replace(rig.fake.held["1"], status="canceled")
     rig.recorder.answer(
-        "ComputeDate", lambda _: ops.ComputeDateResult(outcome=ops.DATE_OUTCOME_CALENDAR_ABSENT)
+        "ComputeDate",
+        lambda _: ops.ComputeDateResult(outcome=ops.DATE_OUTCOME_CALENDAR_NOT_HELD),
     )
     run(rig.poll())
     del rig.fake.held["1"]
@@ -1026,7 +1027,8 @@ def test_an_order_ends_only_once_its_fill_with_no_date_yet_is_booked(status: str
     rig.fake.fill("1", "5", "230")
     rig.fake.held["1"] = replace(rig.fake.held["1"], status=status)
     rig.recorder.answer(
-        "ComputeDate", lambda _: ops.ComputeDateResult(outcome=ops.DATE_OUTCOME_CALENDAR_ABSENT)
+        "ComputeDate",
+        lambda _: ops.ComputeDateResult(outcome=ops.DATE_OUTCOME_CALENDAR_NOT_HELD),
     )
     run(rig.poll(2))
     ends = {ops.PLACEMENT_EVENT_CANCELLED, ops.PLACEMENT_EVENT_REJECTED}
