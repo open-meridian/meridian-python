@@ -8,10 +8,17 @@ under one key, again at each poll until the book answers: a failure, or an
 answer that keeps the fact unplaced, settles nothing. What must be done only
 once the book has a fact, such as noting it said, is done then (`then`).
 
-One the book will never record is dropped and named. One it refuses with no
-such word holds what follows it, and is named, until an end is waiting
-behind it: tried `REFUSED_MOST` times then, it is dropped and named, so a
-refusal never keeps an order's end from the book."""
+One the book will never record is dropped and named. One it refuses with
+another code holds what follows it, and is named, until an end is waiting
+behind it: refused `REFUSED_MOST` times then, it is dropped and named, so a
+refusal never keeps an order's end from the book. A failure with no code --
+a book whose database failed a moment, an account not in scope yet -- is no
+answer, however often it comes: it is never counted.
+
+A fill or bust is not in these lists and is never dropped on a count: the
+`Trader` keeps it (`Worked.pending`), and its order's end waits for it. One
+refused `REFUSED_MOST` times steps behind the end instead, still sent: the
+book records a fill reported after its placement ended, as a late fact."""
 
 from __future__ import annotations
 
@@ -20,13 +27,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from ...errors import CallFailed, CommandRefused, NotGranted
+from ...errors import CallFailed, CommandRefused
 from ...plugin.v1 import operations_pb2 as ops
 from ...v1 import sidecar_pb2
 
 log = logging.getLogger("meridian.roles.connectivity")
 
-#: How many times a fact refused is tried while an order's end waits for it.
+#: How many times the book refuses a fact while an order's end waits for it.
 REFUSED_MOST = 10
 _ENDS = (
     ops.PLACEMENT_EVENT_CANCELLED,
@@ -51,14 +58,13 @@ def _never(failed: Exception) -> bool:
     return isinstance(failed, CallFailed) and failed.kind == "invalid"
 
 
-def _refused(failed: Exception) -> bool:
-    """Whether the book, or the sidecar, answered with a refusal, and not one
-    that asks to be tried again later."""
+def refused(failed: object) -> bool:
+    """Whether the book answered with a refusal, by its code or as malformed,
+    and not one that asks to be tried again later. Any other failure is no
+    answer."""
     if isinstance(failed, CommandRefused):
         return not failed.retryable
-    if isinstance(failed, CallFailed):
-        return failed.kind not in ("timeout", "no handler")
-    return isinstance(failed, NotGranted)
+    return isinstance(failed, Exception) and _never(failed)
 
 
 @dataclass(eq=False)
@@ -156,7 +162,7 @@ class Telling:
         try:
             done = await self._send(fact.act, asked)
         except Exception as failed:
-            fact.refusals += _refused(failed)
+            fact.refusals += refused(failed)
             ends = any(each.ends for each in waiting[1:])
             if _never(failed) or (ends and fact.refusals >= REFUSED_MOST):
                 self.dropped[named] = f"the book will not record {fact.act}: {said(failed)}"

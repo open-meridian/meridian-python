@@ -30,6 +30,7 @@ from meridian.roles.connectivity import (
     testing,
 )
 from meridian.suites import Recorder
+from meridian.v1 import sidecar_pb2
 from test_connectivity_trader import FakeVenue
 from test_fills_read_from_the_book import (
     OVERLOADED,
@@ -54,6 +55,9 @@ STOP = ops.TRADING_INSTRUCTION_VALUE_STOP
 ACTIVE = ops.TRADING_INSTRUCTION_VALUE_ACTIVE
 CANCEL = ops.PLACEMENT_CHANGE_KIND_CANCEL
 REPLACE = ops.PLACEMENT_CHANGE_KIND_REPLACE
+#: What core answers for a book whose database failed a moment: no code.
+OUTAGE = grpc.StatusCode.ABORTED
+CLAIMED = (grpc.StatusCode.ABORTED, sidecar_pb2.REFUSAL_REASON_CLAIMED)
 
 
 def run(work: Any) -> None:
@@ -312,12 +316,95 @@ def test_a_standing_status_is_said_once_until_it_changes() -> None:
 def test_a_request_refused_for_good_does_not_hold_back_the_end() -> None:
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)
-    rig.recorder.answer(
-        "RequestPlacementChange", _raising(refused(grpc.StatusCode.PERMISSION_DENIED))
-    )
+    rig.recorder.answer("RequestPlacementChange", _raising(refused(*CLAIMED)))
     run(rig.instruct(STOP))
     polled(rig, 15)
     assert ended(rig) == 1 and PLC in rig.trader.shown.error
+
+
+def test_an_outage_of_any_length_loses_no_fill() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    said = told(rig)
+    rig.away[PLC] = refused(OUTAGE)
+    states(rig.fake, "1", "5", "230", status="canceled")
+    polled(rig, 15)
+    assert stood(rig) == [] and said == [] and PLC in rig.trader.shown.error
+    rig.away.clear()
+    polled(rig, 2)
+    assert stood(rig) == [("5", "230")] and said == ["CANCELLED"]
+    assert not rig.trader.shown.error
+
+
+@pytest.mark.parametrize("status", [OUTAGE, grpc.StatusCode.RESOURCE_EXHAUSTED,
+                                    grpc.StatusCode.PERMISSION_DENIED])  # fmt: skip
+def test_an_outage_of_any_length_drops_no_fact(status: Any) -> None:
+    """The stop's request and the end behind it, neither answered: a failure
+    with no code is no answer, and is never counted."""
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    for row in ("RequestPlacementChange", "ReportPlacement"):
+        rig.recorder.answer(row, _raising(refused(status)))
+    run(rig.instruct(STOP))
+    polled(rig, 15)
+    asked = rig.recorder.on("RequestPlacementChange")
+    assert len({a.idempotency_key for a in asked}) == 1 and PLC in rig.trader.shown.error
+    said = told(rig)
+    polled(rig, 1)
+    assert said == ["request", "CANCELLED"] and not rig.trader.shown.error
+
+
+def test_a_fill_refused_for_long_steps_behind_its_orders_end_and_is_still_sent() -> None:
+    """Core records a fill reported after its placement's end."""
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    said = told(rig)
+    rig.away[PLC] = refused(*CLAIMED)
+    states(rig.fake, "1", "5", "230", status="partially_filled")
+    run(rig.poll())
+    states(rig.fake, "1", "8", "230", status="canceled")
+    polled(rig, 7)
+    assert said == [], "the end waits for the fill"
+    polled(rig, 5)
+    assert said == ["CANCELLED"] and PLC in rig.trader.shown.error
+    rig.fake.held.clear()
+    polled(rig, 3)
+    rig.away.clear()
+    polled(rig, 3)
+    assert stood(rig) == [("5", "230"), ("3", "230")]
+    assert said == ["CANCELLED"] and not rig.trader.shown.error
+
+
+def test_a_fill_behind_its_orders_end_is_found_by_a_new_process(tmp_path: Path) -> None:
+    rig = Keyed(Recorder("broker"), sent=Sent(tmp_path / "sent.json"))
+    placed_rig(rig)
+    rig.away[PLC] = refused(*CLAIMED)
+    states(rig.fake, "1", "5", "230", status="canceled")
+    polled(rig, 12)
+    assert ended(rig) == 1
+    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_CANCELLED, venue_order_id="1"))
+    rig.away.clear()
+    for _ in range(2):
+        rig.sent = Sent(tmp_path / "sent.json")
+        restarted(rig)
+        run(rig.poll(2))
+    assert stood(rig) == [("5", "230")] and ended(rig) == 1
+    assert not rig.trader.shown.error
+
+
+def test_a_fill_the_book_will_never_record_stays_named_and_its_end_is_told() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    said = told(rig)
+    rig.away[PLC] = refused(
+        grpc.StatusCode.ABORTED, sidecar_pb2.REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED
+    )
+    states(rig.fake, "1", "5", "230", status="canceled")
+    polled(rig, 12)
+    rig.fake.held.clear()
+    run(rig.hear(rig.placement(state=ops.PLACEMENT_STATE_CANCELLED, venue_order_id="1")))
+    polled(rig, 3)
+    assert said == ["CANCELLED"] and PLC in rig.trader.shown.error
 
 
 def test_an_end_the_book_keeps_unplaced_is_sent_again() -> None:
