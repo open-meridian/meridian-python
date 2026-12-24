@@ -620,8 +620,8 @@ class Worked:
     standing: str = ""
     #: The changes acted on, or closed in the book before this process.
     changes: set[str] = field(default_factory=set)
-    #: The placement's total quantity as the book was last told it, 0 before
-    #: a replace is asked for; and the replace not answered.
+    #: The placement's total quantity as the book was last told it, 0 for an
+    #: accept's before a replace is asked for; and the replace not answered.
     quantity: Decimal = Decimal(0)
     replacing: _Replacing | None = None
     #: Whether the order was ever replaced, by this process or one before it:
@@ -1781,6 +1781,7 @@ class Trader(Role):
             instrument_id=order.instrument_id,
             currency=found.instrument.currency or self.default_currency,
             symbol=symbol,
+            quantity=as_decimal(placement.quantity),
         )
         if placement.placement_type == ops.PLACEMENT_TYPE_RFQ:
             await self._request_quotes(venue, worked, asked, symbol)
@@ -1990,6 +1991,7 @@ class Trader(Role):
             # As it was sent: never named again, by a ticker or the hook.
             symbol=_symbol_noted(self, placement.placement_id, found, venue.source),
             account_id=placement.account_id,
+            quantity=as_decimal(placement.quantity),
             # A status not mapped that the book holds said: said no more
             # while the venue says it still.
             unknown=_status_in_book(placement),
@@ -3392,6 +3394,7 @@ class Trader(Role):
         if worked.ended == "filled" and not ends:
             # A fill taken back after it filled: it works again.
             worked.ended, worked.ended_polls, worked.cancel_sent = "", 0, False
+            self._settled("short", worked.placement_id)
         if worked.adopted:
             # The accept's placement, created at filled: its order's later
             # fills and busts alone (contract v23).
@@ -3457,8 +3460,9 @@ class Trader(Role):
                     )
                 await self._report_status(venue, worked, successor, key, by_id)
             return
-        if worked.replacing is not None and category == WORKING:
-            # A replace the venue never answered, shown taken in place.
+        if worked.replacing is not None and category in (WORKING, FILLED):
+            # A replace the venue never answered, shown taken in place, by an
+            # order that has filled since too.
             # The order shows the quantity the venue was sent; the book is
             # told the placement's.
             asked = worked.replacing
@@ -3503,6 +3507,14 @@ class Trader(Role):
             )
         elif category == FILLED:
             worked.ended = "filled"
+            if whole and worked.filled < worked.quantity:
+                # A reduction the venue took and no process told, say: the
+                # rest stays committed in the book, and nothing works it.
+                why = f"the venue's order is filled at {worked.filled}, and the book's"
+                why = f"{why} placement is for {worked.quantity}: look at both"
+                self._name("short", worked.placement_id, why)
+            else:
+                self._settled("short", worked.placement_id)
         if worked.ended:
             for settled in ("asked", "change", "superseded"):
                 self._settled(settled, worked.placement_id)

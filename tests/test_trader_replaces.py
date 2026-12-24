@@ -722,3 +722,30 @@ def test_a_replace_taken_and_untold_is_not_closed_by_the_price_after_it() -> Non
     run(steps())
     assert len(desk.sent) == 1 and not desk.told(REPLACED)
     assert "12" in desk.book.trader.shown.error
+
+
+# ── Filled before a replace was told ──────────────────────────────────────
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+def test_a_reduction_taken_and_filled_whole_is_told_or_named(restarts: bool) -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["taken, unanswered"]
+        await desk.replaces("", quantity="6")
+        await desk.fills("1", 6, read=False)
+        if restarts:
+            await desk.restarts()
+        await desk.poll(2)
+
+    run(steps())
+    assert desk.venue.held["1"].status == "filled"
+    error = desk.book.trader.shown.error
+    if restarts:
+        # Which request it was, no process knows: a person looks.
+        assert not desk.told(REPLACED) and PLC in error and "for 10" in error
+    else:
+        assert desk.quantities() == [Decimal(6)] and not error
+        assert not desk.book.placement_open(PLC)
