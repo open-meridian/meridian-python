@@ -5,6 +5,7 @@ faults stop and enough polls have passed, whatever the sequence was:
 - the book holds, per order, what the venue says is filled, at its average;
 - what a placement has open in the book is what works at the venue;
 - each order's end is reported once, and none before its fills;
+- a cancel the `ems` asked for was answered by the venue, or its order is over;
 - an acknowledgement and a replacement the venue made are in the book;
 - under a trading stop no order the Trader placed still works at the venue,
   the book's faults going on or not;
@@ -210,6 +211,9 @@ class Exchange(FakeVenue):
         #: own.
         self.exact = False
         self.past: dict[str, list[VenueOrder]] = {}
+        #: The placements a cancel was asked for by the `ems` that the venue
+        #: has not answered since, having been asked: taken, or refused.
+        self.unanswered: set[str] = set()
 
     async def _reply(self, call: str, works: Any, pid: str = "") -> Any:
         """The venue does what is asked, or not; its reply held, or lost."""
@@ -287,7 +291,9 @@ class Exchange(FakeVenue):
 
     async def cancel(self, code: str, order_id: str) -> Any:  # type: ignore[override]
         self.asked.append(("cancel", order_id))
+        pid = self.true[order_id].placement
         if not self.works(order_id):
+            self.unanswered.discard(pid)
             raise VenueRefused("422", "Order is not open", "")
 
         def cancelled() -> str:
@@ -299,7 +305,13 @@ class Exchange(FakeVenue):
                 self.state(order_id, status="canceled")
             return ""
 
-        return await self._reply("cancel", cancelled)
+        try:
+            done = await self._reply("cancel", cancelled)
+        except VenueRefused:
+            self.unanswered.discard(pid)
+            raise
+        self.unanswered.discard(pid)
+        return done
 
     def replaced(self, oid: str) -> str:
         """The order replaced by a new one for what is left of it."""
@@ -636,6 +648,8 @@ FIXED = {
                ("replace",), 43, "working at the venue of 10 ordered"),
     "4": Known("a stop cancelled the order replaced, not the one that worked",
                ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
+    "5": Known("a cancel the `ems` asked for and the venue did not answer",
+               ("cancels fail",), 47, "a cancel asked for has no answer"),
 }  # fmt: skip
 
 
@@ -845,6 +859,8 @@ class Sequence:
             return False
         held = self.draw.choice(ready)
         self.requests += 1
+        if kind == ops.PLACEMENT_CHANGE_KIND_CANCEL:
+            self.exchange.unanswered.add(held.placement_id)
         asked = testing.asking(held, kind, f"CRQ-{self.requests}", **change)
         held.CopyFrom(asked)
         await self.hear(held)
@@ -984,6 +1000,7 @@ class Sequence:
         if not self._refusable(pid) or self.draw.random() < 0.5:
             self.exchange.state(oid, status="canceled")
             return f"{oid} cancelled"
+        self.exchange.unanswered.discard(pid)
         await self._stream("order_cancel_rejected", self.exchange.held[oid], None)
         return f"{oid} refused"
 
@@ -1308,6 +1325,8 @@ class Sequence:
                 ended and not book.ends[pid] and lost & {"CANCELLED", "EXPIRED", "REJECTED"}
             )
             works = sum((exchange.left(o) for o in mine), NONE)
+            if works and pid in exchange.unanswered:
+                yield f"{pid}: a cancel asked for has no answer, and is asked no more"
             stuck = unknown and ended and book.ends[pid] and "OUTCOME_RESOLVED" in lost
             if stuck and pid not in error:
                 yield f"{pid}: its outcome unknown in the book for good, and not named"

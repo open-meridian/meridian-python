@@ -45,6 +45,7 @@ resolved (`outcome resolved`) once the venue's orders show what became of
 it. An adapter raising anything else out of a send, a quote request, an
 accept, a replace or a cancel is taken as one that did not answer: nothing
 is raised on, and the page names it until the venue shows what became of it.
+A cancel not answered is asked for again at each poll while its order works.
 
 **Fills.** The account's orders are read on a poll, and, where the venue
 streams its trade updates, each update handed on (`on_update`). Where the
@@ -1549,6 +1550,14 @@ class Trader(Role):
         for worked in list(self.working.values()):
             await self._under_stop(worked)
 
+    async def _cancel_again(self) -> None:
+        """Each cancel the `ems` asked for that the venue did not answer, or
+        whose order the venue has replaced since, asked for again. Where a
+        stop binds the order, the stop's own is asked (`_under_stop`)."""
+        for worked in list(self.working.values()):
+            if _to_cancel(worked) and await self._stop_on(worked) is None:
+                await self._cancel(worked, cause=None, reason="")
+
     async def _under_stop(self, worked: Worked) -> None:
         """One order held to the stops. The book is told by whoever holds the
         Trader (`_settle`), never here: a stop does not wait for it."""
@@ -1558,6 +1567,8 @@ class Trader(Role):
             stop = None
         if stop is None or worked.ended or worked.ending:
             self._settled("stop", pid)
+        if not _to_cancel(worked):
+            self._settled("cancel", pid)
         while stop is not None and worked.venue_order_id:
             order = worked.venue_order_id
             if (
@@ -2161,6 +2172,8 @@ class Trader(Role):
         elif cause is not None and not taken:
             why = why or "the venue refused its cancel"
             self._name("stop", pid, f"works under a stop: {why}; asked again")
+        elif worked.cancel_asked:
+            self._name("cancel", pid, f"{why or 'its order was replaced'}; asked again")
         if taken and cause is not None and fact is not None:
             # Under the order's own key: a new order the venue made of it, or
             # another cancel after one the venue refused, is another request.
@@ -2340,6 +2353,7 @@ class Trader(Role):
             try:
                 await self._polled()
             finally:
+                await self._cancel_again()
                 await self._settle()
 
     async def _polled(self) -> None:
@@ -3764,6 +3778,14 @@ def _current(order: ops.Order | None, placement: ops.Placement) -> ops.Placement
     """A placement as its order's record holds it, else as it was heard."""
     held = order.placements if order is not None else ()
     return next((p for p in held if p.placement_id == placement.placement_id), placement)
+
+
+def _to_cancel(worked: Worked) -> bool:
+    """Whether the `ems` asked for a cancel of an order that works, which the
+    venue has neither taken nor refused."""
+    order = worked.venue_order_id
+    done = worked.ended or worked.ending or worked.cancel_sent
+    return worked.cancel_asked and bool(order) and not done and worked.cancelling != order
 
 
 def _by_a_stop(request: ops.ChangeRequest) -> bool:

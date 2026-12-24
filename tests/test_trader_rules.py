@@ -768,6 +768,38 @@ def test_a_stop_cancels_an_order_whose_asked_for_cancel_failed(how: str) -> None
     assert cancels(rig) == ["1", "1"]
 
 
+@pytest.mark.parametrize("how", [VenueUnanswered("timed out", ""), RuntimeError("the adapter")])
+@pytest.mark.parametrize("then", ["taken", "refused"])
+def test_a_cancel_asked_for_and_not_answered_is_named_and_asked_again(
+    how: Exception, then: str
+) -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    taken = rig.fake.cancel
+    answers = [how, how, *([VenueRefused("422", "too late", "")] if then == "refused" else [])]
+
+    def cancel(code: str, order_id: str) -> str:
+        if answers:
+            rig.fake.asked.append(("cancel", order_id))
+            raise answers.pop(0)
+        return taken(code, order_id)
+
+    rig.fake.cancel = cancel  # type: ignore[method-assign]
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    held = testing.asking(held, CANCEL)
+    rig.holds(held)
+    for asked in (["1"], ["1", "1"]):
+        run(rig.hear(held) if len(asked) == 1 else rig.poll())
+        assert cancels(rig) == asked
+        assert PLC in rig.trader.shown.error and str(how) in rig.trader.shown.error
+    run(rig.poll(3))
+    assert cancels(rig) == ["1", "1", "1"] and not rig.trader.shown.error
+    refusals = [
+        p for p in rig.recorder.on("ReportPlacement") if p.event == ops.PLACEMENT_EVENT_REJECTED
+    ]
+    assert len(refusals) == (then == "refused")
+
+
 def test_a_replace_that_raises_is_not_known_named_and_leaves_the_stop_in_force() -> None:
     rig = slow()
 
