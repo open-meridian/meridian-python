@@ -22,6 +22,7 @@ from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles import connectivity
 from meridian.roles.connectivity import (
+    Originated,
     Sent,
     VenueOrder,
     VenueRefused,
@@ -538,6 +539,27 @@ def test_an_accept_heard_as_its_fill_is_under_an_accounts_stop() -> None:
     run(rig.trader.on_execution_recorded(heard(fill)))
     run(rig.poll())
     assert cancels(rig) == ["90"]
+
+
+@pytest.mark.parametrize("again", [False, True], ids=["", "restarted"])
+def test_an_outside_order_read_as_ended_is_not_cancelled_under_a_stop(again: bool) -> None:
+    rig = outside_rig()
+    states(rig.fake, "90", "5", "230", status="canceled")
+    run(rig.poll())
+    del rig.fake.held["90"]
+    if again:
+        kept = {k: Originated.of(o.held()) for k, o in rig.watched.orders.items()}
+        rig.watched.orders = kept
+        rig.trader = rig.make()
+    run(rig.instruct(STOP))
+    for each in rig.executions:
+        each.placement_id = AFTER_ACCEPT
+    held = rig.placement(AFTER_ACCEPT, state=ops.PLACEMENT_STATE_FILLED, venue_order_id="90")
+    rig.holds(held)
+    run(rig.hear(held))
+    run(rig.poll(2))
+    assert AFTER_ACCEPT in rig.trader.working
+    assert (cancels(rig), rig.trader.shown.error) == ([], "")
 
 
 def test_a_delivery_not_taken_up_is_found_again_from_the_book() -> None:

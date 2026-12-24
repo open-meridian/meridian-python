@@ -662,6 +662,9 @@ class Originated:
     #: the order's history and its fills left on no placement, kept at the
     #: first adoption, so a restart counts on from the same.
     base: Decimal | None = None
+    #: The venue last listed it as ended: it may list it no more, and a stop
+    #: has nothing to cancel.
+    over: bool = False
     #: What the book was told it paid, from the average it was counted on
     #: from; None once a bust or a fill found in the book left that unknown.
     _paid: Decimal | None = None
@@ -686,6 +689,7 @@ class Originated:
             if self.sent is None
             else [self.sent[0], str(self.sent[1]), self.sent[2]],
             "base": None if self.base is None else str(self.base),
+            **({"over": True} if self.over else {}),
         }
 
     @staticmethod
@@ -709,6 +713,7 @@ class Originated:
             charges={str(k): dict(v) for k, v in (held.get("charges") or {}).items()},
             sent=_sent_of(held.get("sent")),
             base=number(held.get("base")),
+            over=held.get("over") is True,
         )
 
 
@@ -1506,6 +1511,9 @@ class Trader(Role):
         """One order held to the stops. The book is told by whoever holds the
         Trader (`_settle`), never here: a stop does not wait for it."""
         stop, pid = await self._stop_on(worked), worked.placement_id
+        outside = self.watched.orders.get(worked.venue_order_id)
+        if outside is not None and outside.over:
+            stop = None
         if stop is None or worked.ended or worked.ending:
             self._settled("stop", pid)
         while stop is not None and worked.venue_order_id:
@@ -2276,6 +2284,7 @@ class Trader(Role):
                 log.warning("%s: the orders were not read: %s", code, failed)
                 continue
             await self._read_orders(venue, code, orders, key)
+            self._ended_outside(venue, {o.order_id: o for o in orders})
             if code in self._first_read:
                 # First watched once read to its end: a read that failed
                 # leaves what its orders had filled their history.
@@ -2378,6 +2387,16 @@ class Trader(Role):
             self._owed.pop(record.order_id, None)
             if not self._booked_whole(record.order_id, code, why):
                 self._owed[record.order_id] = (code, record, read)
+
+    def _ended_outside(self, venue: Venue, by_id: dict[str, VenueOrder]) -> None:
+        """Whether each watched order listed is ended, kept as it changes."""
+        changed = False
+        for oid, held in self.watched.orders.items():
+            if oid in by_id:
+                over = venue.statuses.get(by_id[oid].status) in ENDING
+                changed, held.over = changed or over != held.over, over
+        if changed:
+            self.watched.save()
 
     async def _read_order(
         self,
