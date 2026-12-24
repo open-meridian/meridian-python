@@ -2230,14 +2230,15 @@ class Trader(Role):
         self,
         worked: Worked,
         record: VenueOrder | None,
-        quantity: Decimal,
+        quantity: Decimal | None,
         limit: ops.Money | None,
         key: str,
         event: int = ops.PLACEMENT_EVENT_REPLACED,
     ) -> None:
         """A replace the venue took, reported with the quantity and limit now;
         a new order, where the venue gave one, followed from here, the old
-        one's fills carried."""
+        one's fills carried. One the venue made on its own is restated: its
+        `quantity` is the new order's, None where the venue states none."""
         worked.replacing = None
         self._settled("asked", worked.placement_id)
         now_id = (record.order_id if record is not None else "") or worked.venue_order_id
@@ -2249,6 +2250,8 @@ class Trader(Role):
             # A cancel was of the order replaced: a stop cancels this one.
             worked.cancel_sent = False
             self._count(worked)
+        if event == ops.PLACEMENT_EVENT_RESTATED and quantity is not None:
+            quantity += self._filled_before(worked)
         await self._say(
             placement_id=worked.placement_id,
             event=cast(Any, event),
@@ -2260,6 +2263,17 @@ class Trader(Role):
             raw_record=self._raw(key),
         )
         await self._under_stop(worked)
+
+    def _filled_before(self, worked: Worked) -> Decimal:
+        """What the orders a placement's order replaced had filled, each as
+        the venue last listed it, else as the book holds it."""
+        return sum(
+            (
+                self._held_of(worked, order)[0] if seen is None else seen[0].filled
+                for order, seen in worked._before.items()
+            ),
+            Decimal(0),
+        )
 
     async def _change_refused(
         self,
@@ -2972,7 +2986,7 @@ class Trader(Role):
                     await self._replaced(
                         worked,
                         successor,
-                        successor.quantity or Decimal(0),
+                        successor.quantity,
                         None,
                         key,
                         event=ops.PLACEMENT_EVENT_RESTATED,

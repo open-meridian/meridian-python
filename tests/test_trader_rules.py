@@ -326,6 +326,36 @@ def test_a_stops_own_request_read_back_is_not_a_cancel_the_ems_asked_for(
     assert said == ["request", "REJECTED"] and cancels(rig) == sent == ["1"]
 
 
+@pytest.mark.parametrize("another_process", [False, True])
+@pytest.mark.parametrize(("left", "whole"), [(Decimal(6), Decimal(10)), (None, None)])
+def test_the_venues_own_replacement_carries_what_the_order_before_it_filled(
+    left: Decimal | None, whole: Decimal | None, another_process: bool
+) -> None:
+    """The placement is for both: 4 filled of the one replaced and 6 of the
+    one that works. A venue that states no quantity changes none."""
+    rig = Keyed(Recorder("broker"))
+    rig.fake.statuses = {**rig.fake.statuses, "replaced": connectivity.REPLACED}
+    placed_rig(rig)
+    rig.fake.fill("1", "4", "230")
+    run(rig.poll())
+    if another_process:
+        # So does a replace the venue took and no process told the book of.
+        held = rig.orders[0].placements[0]
+        held.venue_order_id, held.status.state = "1", ops.PLACEMENT_STATE_WORKING
+        restarted(rig)
+    old = rig.fake.held["1"]
+    rig.fake.held["1"] = replace(old, status="replaced", replaced_by="2")
+    rig.fake.held["2"] = VenueOrder("2", "", "open", symbol="AAPL", side="buy",
+                                    replaces="1", quantity=left)  # fmt: skip
+    run(rig.poll(2))
+    (said,) = [
+        each for each in rig.recorder.on("ReportPlacement")
+        if each.event == ops.PLACEMENT_EVENT_RESTATED
+    ]  # fmt: skip
+    stated = as_decimal(said.quantity) if said.HasField("quantity") else None
+    assert (said.venue_order_id, stated) == ("2", whole)
+
+
 def test_a_standing_status_is_said_once_until_it_changes() -> None:
     rig = slow()
     rig.recorder.answer("ReportPlacement", _raising(refused(*OVERLOADED)))
