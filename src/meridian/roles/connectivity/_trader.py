@@ -1159,6 +1159,7 @@ class Trader(Role):
         start, all. After it, one that fails holds back no other: the next
         read asks for the same again."""
         cursor, failed = "", False
+        reached: dict[str, ops.PartitionSequence] | None = None
 
         async def resumed(placement: ops.Placement, order: ops.Order | None) -> None:
             nonlocal failed
@@ -1180,9 +1181,20 @@ class Trader(Role):
                     await resumed(placement, order)
             for placement in listed.placements:
                 await resumed(placement, orders.get(placement.order_id))
+            # Each page is stamped at its own read, and a change made between
+            # two may be on neither: the next read is from the lowest mark a
+            # partition had, or from its start where a page named none.
+            at = {p.partition: p for p in listed.watermark.partitions}
+            if reached is not None:
+                at = {
+                    p: min(held, at[p], key=lambda each: each.sequence)
+                    for p, held in reached.items()
+                    if p in at
+                }
+            reached = at
             if not listed.next_cursor:
                 if listed.HasField("watermark") and not failed:
-                    self.watermark = listed.watermark
+                    self.watermark = ops.Watermark(partitions=reached.values())
                 return
             cursor = listed.next_cursor
 

@@ -210,3 +210,50 @@ def test_a_replace_asked_for_after_one_refused_is_sent_and_the_older_is_not() ->
     run(steps())
     assert [q for _, q in desk.sent] == [5, 6] and desk.most() == 6
     assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error
+
+
+# ── Asked for while the Trader starts ─────────────────────────────────────
+
+
+def test_a_change_asked_for_between_two_pages_of_a_starts_read_is_acted_on() -> None:
+    """Each page's watermark is where the book stood at that page's read."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        book, whole = desk.book, desk.book.recorder._answers["ListOrders"]
+        book.restarted()
+        book.trader.started.clear()
+        seen: list[int] = []
+
+        def paged(asked: Any) -> Any:
+            """The orders, then a page of nothing; the book moves between."""
+            if asked.cursor:
+                _asks(desk, CANCEL, "CRQ-1")
+                listed = ops.ListOrdersResult()
+                at = [("book", 8), ("other", 3)]
+            else:
+                listed = whole(asked)
+                listed.next_cursor = "2"
+                at = [("book", 7)]
+            del listed.watermark.partitions[:]
+            for partition, sequence in at:
+                listed.watermark.partitions.add(partition=partition, sequence=sequence)
+            return listed
+
+        def since(asked: Any) -> Any:
+            """What changed since; nothing where read from past the change."""
+            at = {p.partition: p.sequence for p in asked.since.partitions}
+            seen.append(at.get("book", 0))
+            return whole(asked) if at.get("book", 0) < 8 else ops.ListOrdersResult()
+
+        book.recorder.answer("ListOrders", paged)
+        await book.trader.start()
+        book.trader.started.set()
+        assert {p.partition for p in book.trader.watermark.partitions} == {"book"}
+        book.recorder.answer("ListOrders", since)
+        await desk.poll()
+        assert seen[0] == 7
+
+    run(steps())
+    assert ("cancel", "1") in desk.venue.asked
