@@ -926,6 +926,7 @@ def test_an_rfq_accepted_after_a_restart_asks_under_the_symbol_sent(tmp_path: Pa
     quoting(again, ticker_record("AAPL", NASDAQ, valid_until_ns=NOW_NS + SECOND))
     restarted.holds(picked(restarted), order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(restarted.trader.start())
+    run(restarted.trader.poll())
     assert rig.fake.asked == [("rfq", "AAPL"), ("accept", "AAPL")]
 
 
@@ -938,6 +939,7 @@ def test_an_rfq_accept_with_no_symbol_is_never_sent(tmp_path: Path) -> None:
     quoting(recorder, record)
     rig.holds(picked(rig), order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(rig.trader.start())
+    run(rig.trader.poll())
     assert rig.fake.asked == [], "no symbol known: the accept is refused"
     assert "accept:PLC-01JAE00000000000000000001:PQT-Q-A" not in sent
 

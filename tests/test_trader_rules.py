@@ -994,6 +994,7 @@ def test_a_stop_heard_during_the_start_holds_what_the_start_finds() -> None:
         stop = ops.TradingInstructionChangedEvent(instruction=instruction())
         await rig.trader.on_trading_instruction_changed(heard(stop))
         await rig.trader.start()
+        await rig.trader.poll()
 
     run(starting())
     assert not rig.fake.asked and PLC in rig.trader.held
@@ -1116,6 +1117,7 @@ def test_a_delivery_not_taken_up_is_found_again_from_the_book() -> None:
         await rig.trader.on_stop()
         assert not rig.fake.asked
         await rig.trader.start()
+        await rig.trader.poll()
 
     run(stopping())
     assert rig.fake.asked == [("place", PLC)]

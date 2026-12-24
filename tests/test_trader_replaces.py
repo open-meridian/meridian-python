@@ -17,15 +17,19 @@ import pytest
 from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles.connectivity import testing
+from meridian.roles.connectivity._telling import REFUSED_MOST
 from meridian.suites import Recorder
 from test_connectivity_trader import Rig
-from test_trader_sequences import REPLACE, Book, Exchange
+from trader_book import REPLACE, Book
+from trader_exchange import Exchange
 
 PLC = "PLC-01JAE00000000000000000001"
 REJECTED = ops.PLACEMENT_EVENT_REJECTED
 REPLACED = ops.PLACEMENT_EVENT_REPLACED
 RESTATED = ops.PLACEMENT_EVENT_RESTATED
 UNSUPPORTED = ops.REJECTION_REASON_UNSUPPORTED
+DAY = ops.TIME_IN_FORCE_DAY
+GTC = ops.TIME_IN_FORCE_GOOD_TILL_CANCELLED
 
 
 class Desk:
@@ -72,6 +76,10 @@ class Desk:
         if quantity:
             change["quantity"] = testing.decimal(quantity)
         await self.book.hear(self.asks(**change))
+
+    async def retimes(self, tif: Any) -> None:
+        """A replace of the time in force alone."""
+        await self.book.hear(self.asks(time_in_force=tif))
 
     async def restarts(self) -> None:
         """Another process: it reads the book, then runs."""
@@ -189,6 +197,7 @@ def test_a_replace_heard_with_no_listing_waits_for_the_order_to_be_read() -> Non
         desk.asks(limit_price=testing.money("231"))
         desk.venue.unread = 1
         await desk.restarts()
+        await desk.poll()
         assert not desk.sent
         await desk.poll()
         assert PLC not in desk.book.trader.shown.error
@@ -354,7 +363,9 @@ def test_a_quantity_taken_before_a_restart_is_not_changed_twice(
 ) -> None:
     """10 to 12, taken by the venue and never told the book. The new process
     hears the request again. What the venue's listing shows is told and not
-    asked for; a price it does not show is asked for, the quantity as it is."""
+    asked for; a price it does not show is asked for, the quantity as it is. So
+    is all of it where the order was replaced before: what a listing shows may
+    then be that change's."""
     desk = Desk("total", new_orders=new_orders)
 
     async def steps() -> None:
@@ -370,7 +381,7 @@ def test_a_quantity_taken_before_a_restart_is_not_changed_twice(
     run(steps())
     first, *again = desk.sent
     assert first == (("2", Decimal(8)) if successor else ("1", Decimal(12)))
-    if another_price:
+    if another_price or successor or new_orders:
         now = str(1 + successor + new_orders)
         own = Decimal(12 if not successor else 6 if new_orders else 8)
         assert again == [(now, own)]
@@ -416,7 +427,7 @@ def test_a_replace_waiting_when_a_cancel_is_asked_for_and_refused_is_named() -> 
 
     run(steps())
     assert len(desk.sent) == 1 and len(desk.told(REJECTED)) == 1
-    assert "CRQ-2 will not be sent: a cancel" in desk.book.trader.shown.error
+    assert "CRQ-2 stays open in the book" in desk.book.trader.shown.error
 
 
 def test_a_stop_set_while_the_orders_are_read_for_a_replace_lets_none_go() -> None:
@@ -516,3 +527,313 @@ def test_a_replace_waiting_is_dropped_with_its_order() -> None:
     run(steps())
     assert len(desk.sent) == 1 and not desk.book.trader.shown.error
     assert desk.book.ends[PLC] == 1
+
+
+def test_a_change_refused_after_a_replace_is_no_end_the_replace_gives_way_to() -> None:
+    """The book refuses the replace's report by its code for long, and the
+    venue refuses a cancel meanwhile: the order works on, at the new quantity."""
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.book.failing["ReportPlacement"] = ["claimed"] * (REFUSED_MOST + 2)
+        await desk.replaces(quantity="12")
+        desk.venue.fails["cancel"] = ["refused"]
+        held = desk.book.of(PLC)
+        held.CopyFrom(testing.asking(held, ops.PLACEMENT_CHANGE_KIND_CANCEL, "CRQ-2"))
+        await desk.book.hear(held)
+        await desk.poll(REFUSED_MOST + 3)
+
+    run(steps())
+    assert desk.quantities() and as_decimal(desk.book.of(PLC).quantity) == 12
+    assert not desk.book.trader.shown.error
+
+
+# ── What shows a change taken ─────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+@pytest.mark.parametrize("limit", ["", "231"], ids=["alone", "then a price"])
+def test_the_time_in_force_sent_is_the_one_last_replaced_with(
+    limit: str, restarts: bool
+) -> None:
+    """The book keeps the placement's first one, and no listing states one."""
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.retimes(GTC)
+        if restarts:
+            await desk.restarts()
+        await (desk.replaces(limit) if limit else desk.retimes(DAY))
+
+    run(steps())
+    assert len(desk.sent) == 2 and desk.venue.tifs["1"] == (GTC if limit else DAY)
+    assert not desk.told(REJECTED) and not desk.book.pending_changes(PLC)
+
+
+def test_a_change_no_listing_can_show_is_not_told_taken() -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["unanswered"]
+        await desk.retimes(GTC)
+        await desk.poll(3)
+        assert "CRQ-1" in desk.book.trader.shown.error
+        desk.venue.state("1", status="canceled")
+        await desk.poll()
+
+    run(steps())
+    assert not desk.told(REPLACED) and desk.book.ends[PLC] == 1
+    assert not desk.book.trader.shown.error
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+def test_a_change_back_is_asked_for_after_one_a_poll_showed_taken(restarts: bool) -> None:
+    """The venue states no time an order changed, and its listing is late."""
+    desk = Desk("total", new_orders=False)
+
+    def untimed() -> None:
+        desk.venue.held["1"] = replace(desk.venue.held["1"], updated_at=None)
+
+    async def steps() -> None:
+        await desk.places()
+        untimed()
+        before = desk.venue.held["1"]
+        desk.venue.fails["replace"] = ["taken, unanswered"]
+        await desk.replaces("231")
+        untimed()
+        await desk.poll()
+        assert len(desk.told(REPLACED)) == 1
+        if restarts:
+            await desk.restarts()
+        desk.venue.held["1"], now = before, desk.venue.held["1"]
+        listed = desk.venue._listed
+
+        def late() -> Any:
+            answer = listed()
+            desk.venue.held["1"] = now
+            return answer
+
+        desk.venue._listed = late  # type: ignore[method-assign]
+        await desk.replaces("230")
+
+    run(steps())
+    assert len(desk.sent) == 2 and desk.venue.held["1"].limit == Decimal(230)
+
+
+async def _asks_on_a_late_listing(desk: Desk, reply: str, **change: Any) -> None:
+    """At 231 since a replace told the book; the next listing before a change
+    shows it as before that, with its time. The change's reply is lost."""
+    await desk.places()
+    before = desk.venue.held["1"]
+    await desk.replaces("231")
+    await desk.poll()
+    assert len(desk.told(REPLACED)) == 1
+    now, listed = desk.venue.held["1"], desk.venue._listed
+
+    def late() -> Any:
+        desk.venue.held["1"] = before
+        try:
+            return listed()
+        finally:
+            desk.venue.held["1"], desk.venue._listed = now, listed  # type: ignore[method-assign]
+
+    desk.venue._listed = late  # type: ignore[method-assign]
+    desk.venue.fails["replace"] = [reply]
+    await desk.book.hear(desk.asks(**change))
+    await desk.poll(3)
+
+
+def test_a_limit_a_late_listing_did_not_show_yet_shows_no_change_taken() -> None:
+    """Asked for good till cancelled at the 231 it is at, and not taken: that
+    the listing went from 230 to 231 says nothing of it."""
+    desk = Desk("total", new_orders=False)
+    run(_asks_on_a_late_listing(desk, "unanswered", limit_price=testing.money("231"),
+                                time_in_force=GTC))  # fmt: skip
+    assert desk.venue.tifs["1"] == DAY
+    assert len(desk.told(REPLACED)) == 1 and "CRQ-2" in desk.book.trader.shown.error
+
+
+def test_a_change_back_taken_is_told_though_a_listing_before_it_was_late() -> None:
+    desk = Desk("total", new_orders=False)
+    run(_asks_on_a_late_listing(desk, "taken, unanswered", limit_price=testing.money("230")))
+    assert desk.venue.held["1"].limit == Decimal(230)
+    assert len(desk.told(REPLACED)) == 2 and not desk.book.trader.shown.error
+
+
+def test_a_replace_refused_of_an_order_that_is_not_as_the_book_has_it_is_named() -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.held["1"] = desk.venue.priced("1", "229")
+        desk.venue.fails["replace"] = ["refused"]
+        await desk.replaces("232")
+
+    run(steps())
+    assert len(desk.told(REJECTED)) == 1
+    assert "229" in desk.book.trader.shown.error and "230" in desk.book.trader.shown.error
+
+
+# ── A listing behind what is known ────────────────────────────────────────
+
+
+@pytest.mark.parametrize("timed", [True, False])
+@pytest.mark.parametrize("declared", ["leaves", ""])
+def test_a_listing_behind_a_fill_booked_sends_no_quantity(declared: str, timed: bool) -> None:
+    """A fill of 3 the venue streamed is booked, and the next listing shows
+    none: 10 asked for as what is left would be 13 in all."""
+    desk = Desk(declared, counts="leaves", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        before = desk.venue.held["1"]
+        await desk.fills("1", 3, read=False)
+        now = desk.venue.held["1"]
+        await desk.book.trader.on_update("fill", now, None, "")
+        assert desk.book.stands(placement=PLC)[0] == 3
+        listed = desk.venue._listed
+
+        def late() -> Any:
+            desk.venue.held["1"] = before if timed else replace(before, updated_at=None)
+            try:
+                return listed()
+            finally:
+                desk.venue.held["1"] = now
+
+        desk.venue._listed = late  # type: ignore[method-assign]
+        await desk.replaces()
+        assert not desk.sent
+        desk.venue._listed = listed  # type: ignore[method-assign]
+        await desk.poll()
+
+    run(steps())
+    assert not desk.sent and len(desk.told(REJECTED)) == 1 and desk.most() == 10
+
+
+def test_a_replace_waits_for_a_fill_the_book_has_not_answered() -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.book.away[PLC] = "claimed"
+        await desk.fills("1", 3)
+        await desk.replaces()
+        assert not desk.sent and "CRQ-1" in desk.book.trader.shown.error
+        desk.book.away.clear()
+        await desk.poll(2)
+
+    run(steps())
+    assert desk.sent == [("1", Decimal(10))] and not desk.book.trader.shown.error
+
+
+# ── The venue and the book agree first ────────────────────────────────────
+
+
+@pytest.mark.parametrize(("declared", "left_out"), [("total", True), ("none", False)])
+def test_no_price_is_changed_of_an_order_for_more_than_the_book_has(
+    declared: str, left_out: bool
+) -> None:
+    desk = Desk(declared, left_out=left_out, new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.held["1"] = replace(desk.venue.held["1"], quantity=Decimal(12))
+        await desk.replaces()
+
+    run(steps())
+    assert not desk.sent and "12" in desk.why() and "10" in desk.why()
+    assert PLC in desk.book.trader.shown.error
+
+
+def test_a_replace_taken_and_untold_is_not_closed_by_the_price_after_it() -> None:
+    """10 to 12 is taken and never told; a new process hears the price that
+    waited behind it."""
+    desk = Desk("total", left_out=True, new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["taken, unanswered"]
+        await desk.replaces(quantity="12")
+        await desk.replaces("232")
+        await desk.restarts()
+        await desk.poll()
+
+    run(steps())
+    assert len(desk.sent) == 1 and not desk.told(REPLACED)
+    assert "12" in desk.book.trader.shown.error
+
+
+# ── Filled before a replace was told ──────────────────────────────────────
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+def test_a_reduction_taken_and_filled_whole_is_told_or_named(restarts: bool) -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["taken, unanswered"]
+        await desk.replaces("", quantity="6")
+        await desk.fills("1", 6, read=False)
+        if restarts:
+            await desk.restarts()
+        await desk.poll(2)
+
+    run(steps())
+    assert desk.venue.held["1"].status == "filled"
+    error = desk.book.trader.shown.error
+    if restarts:
+        # Which request it was, no process knows: a person looks.
+        assert not desk.told(REPLACED) and PLC in error and "for 10" in error
+    else:
+        assert desk.quantities() == [Decimal(6)] and not error
+        assert not desk.book.placement_open(PLC)
+
+
+def test_a_venues_own_replacement_is_restated_by_what_the_venue_lists_filled() -> None:
+    """Of 4 filled one is taken back as the venue replaces the order: the new
+    one's 7 and the 3 left are 10, whatever the book still holds."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.fills("1", 4)
+        desk.venue.true["1"].prints[-1] = (Decimal(3), Decimal(230))
+        desk.venue.state("1")
+        desk.venue.replaced("1")
+        desk.book.failing["ReportExecution"] = ["timed out"]
+        await desk.poll(3)
+
+    run(steps())
+    assert desk.quantities(RESTATED) == [Decimal(10)] and desk.most() == 10
+
+
+@pytest.mark.parametrize("asked", ["before the fill", "once filled"])
+def test_a_replace_that_waited_when_its_order_filled_is_sent_once_the_fill_is_taken_back(
+    asked: str,
+) -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        if asked == "before the fill":
+            desk.venue.unread = 1
+            await desk.replaces("231")
+            assert "CRQ-1" in desk.book.trader.shown.error
+        desk.venue.true["1"].prints.append((Decimal(10), Decimal(230)))
+        desk.venue.state("1")
+        await desk.book.trader.on_update("fill", desk.venue.held["1"], None, "")
+        await desk.poll()
+        if asked == "once filled":
+            await desk.replaces("231")
+        assert not desk.sent and desk.book.pending_changes(PLC)
+        desk.venue.true["1"].prints[-1] = (Decimal(4), Decimal(230))
+        desk.venue.state("1")
+        await desk.poll(3)
+
+    run(steps())
+    assert len(desk.sent) == 1 and desk.venue.held["1"].limit == Decimal(231)
+    assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error
