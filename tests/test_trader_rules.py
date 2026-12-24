@@ -216,14 +216,20 @@ def _raising(failed: Exception) -> Any:
 
 
 class Slow(FakeVenue):
-    """A broker whose reply to a cancel, or a replace, is held."""
+    """A broker whose reply to a cancel, or a replace, is held. A replace
+    makes a new order, the old one `replaced`, as Alpaca's does
+    (https://docs.alpaca.markets/reference/patchorderbyorderid-1)."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.reply = asyncio.Event()
         self.hold = ""
         self.new_orders = False
-        self.statuses = {**FakeVenue.statuses, "suspended": connectivity.SUSPENDED}
+        self.statuses = {
+            **FakeVenue.statuses,
+            "suspended": connectivity.SUSPENDED,
+            "replaced": connectivity.REPLACED,
+        }
 
     async def cancel(self, code: str, order_id: str) -> str:  # type: ignore[override]
         key = super().cancel(code, order_id)
@@ -237,7 +243,8 @@ class Slow(FakeVenue):
         self.asked.append(("replace", order_id))
         now = replace(self.held[order_id], order_id="2", replaces=order_id)
         self.held["2"] = now
-        self.held[order_id] = replace(self.held[order_id], status="filled")
+        old = replace(self.held[order_id], status="replaced", replaced_by="2")
+        self.held[order_id] = old
         if self.hold == "replace":
             await self.reply.wait()
         return now, ""

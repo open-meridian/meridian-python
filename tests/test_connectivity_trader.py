@@ -46,7 +46,13 @@ LOST, REFUSED, ODD = "LOST", "REFUSE", "ODD"
 
 
 class FakeVenue:
-    """A broker held in memory, read into the Trader's values."""
+    """A broker held in memory, read into the Trader's values. It changes an
+    order in place and never its quantity, as Tradier's change of an order
+    takes a type, duration, price and stop alone
+    (https://docs.tradier.com/reference/brokerage-api-trading-change-order);
+    that the order keeps its ID is not said there."""
+
+    replace_quantity = "none"
 
     statuses = {
         "open": connectivity.WORKING,
@@ -109,7 +115,7 @@ class FakeVenue:
         self, code: str, order: VenueOrder | None, order_id: str, change: Change
     ) -> tuple[VenueOrder | None, str]:
         self.asked.append(("replace", order_id))
-        held = replace(self.held[order_id], limit=change.limit, quantity=change.quantity)
+        held = replace(self.held[order_id], limit=change.limit)
         self.held[order_id] = held
         return held, self.keep("replaced", {})
 
