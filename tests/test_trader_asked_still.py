@@ -13,7 +13,7 @@ import pytest
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles.connectivity import testing
 from test_trader_replaces import PLC, REJECTED, UNSUPPORTED, Desk, run
-from test_trader_sequences import REPLACE
+from trader_book import REPLACE
 
 CANCEL = ops.PLACEMENT_CHANGE_KIND_CANCEL
 CANCELLED = ops.PLACEMENT_EVENT_CANCELLED
@@ -313,6 +313,48 @@ def test_a_cancel_closed_by_a_replaces_refusal_is_sent_once_asked_for_again() ->
     run(steps())
     assert len(_cancels(desk)) == 1 and len(desk.told(CANCELLED)) == 1
     assert not desk.book.trader.shown.error
+
+
+async def _loses_a_cancel(desk: Desk) -> None:
+    """The venue refuses a replace, and a cancel is asked for before the book
+    has that: the refusal closes the last change open, the cancel."""
+    await desk.places()
+    asks = desk.venue.replace
+
+    async def meanwhile(*args: Any) -> Any:
+        desk.venue.replace = asks  # type: ignore[method-assign]
+        _asks(desk, CANCEL, "CRQ-2")
+        return await asks(*args)
+
+    desk.venue.replace = meanwhile  # type: ignore[method-assign]
+    desk.venue.fails["replace"] = ["refused"]
+    await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("5")))
+    outcomes = [r.outcome for r in desk.book.of(PLC).change_requests]
+    assert outcomes == [ops.CHANGE_REQUEST_OUTCOME_PENDING, ops.CHANGE_REQUEST_OUTCOME_REJECTED]
+    assert not _cancels(desk)
+
+
+def test_a_cancel_refused_so_is_sent_no_more_once_a_change_is_heard_in_a_poll() -> None:
+    """The change is heard while the venue's orders are read, after what was
+    heard before was taken up."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        desk.venue.fails["cancel"] = ["unanswered"] * 9
+        await desk.poll()
+        before, orders = len(_cancels(desk)), desk.venue.orders
+
+        async def meanwhile(code: str) -> Any:
+            desk.venue.orders = orders  # type: ignore[method-assign]
+            await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", limit_price=testing.money("7")))
+            return await orders(code)
+
+        desk.venue.orders = meanwhile  # type: ignore[method-assign]
+        await desk.poll()
+        assert len(_cancels(desk)) == before
+
+    run(steps())
 
 
 # ── Asked for while the Trader starts ─────────────────────────────────────

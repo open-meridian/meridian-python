@@ -20,7 +20,7 @@ from meridian.roles.connectivity import testing
 from meridian.roles.connectivity._telling import REFUSED_MOST
 from meridian.suites import Recorder
 from test_connectivity_trader import Rig
-from test_trader_sequences import REPLACE, Book
+from trader_book import REPLACE, Book
 from trader_exchange import Exchange
 
 PLC = "PLC-01JAE00000000000000000001"
