@@ -165,6 +165,26 @@ def test_a_cancel_of_a_placement_unsent_waits_for_its_raw_record(raises: bool) -
     assert not desk.book.trader.shown.error
 
 
+def test_a_held_placement_not_read_is_named_no_more_once_held_again() -> None:
+    desk = Desk()
+
+    async def steps() -> None:
+        await desk.book.trader.start()
+        await _instructed(desk, STOP)
+        await desk.places()
+        await desk.poll(2)
+        await _instructed(desk, None)
+        desk.book.failing["ListOrders"] = ["timed out"] * 9
+        await desk.poll()
+        assert PLC in desk.book.trader.shown.error
+        await _instructed(desk, STOP)
+        desk.book.failing.clear()
+        await desk.poll()
+
+    run(steps())
+    assert PLC in desk.book.trader.held and not desk.book.trader.shown.error
+
+
 # ── A replace a later request took the place of ───────────────────────────
 
 

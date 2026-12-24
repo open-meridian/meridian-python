@@ -1694,6 +1694,8 @@ class Trader(Role):
         the book as it stands and taken up; one not read stays held."""
         for pid, placement in list(self.held.items()):
             if self._unsafe or self.in_force(placement.account_id) is not None:
+                # Not read once, when nothing held it: held for that no more.
+                self._settled("placement", pid)
                 continue
             try:
                 order = await self._order_of(placement)
