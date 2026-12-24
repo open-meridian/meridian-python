@@ -407,6 +407,92 @@ def test_a_fill_the_book_will_never_record_stays_named_and_its_end_is_told() -> 
     assert said == ["CANCELLED"] and PLC in rig.trader.shown.error
 
 
+@pytest.mark.xfail(strict=True, reason="REJECTED names no change: a design question")
+def test_an_order_rejected_with_a_change_open_is_rejected_in_the_book() -> None:
+    """The book takes the first rejection of a working placement for the
+    venue's refusal of the change last asked for (seed 1741)."""
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    held = testing.asking(held, REPLACE, limit_price=testing.money("231"))
+    rig.holds(held)
+    left = [ops.PLACEMENT_STATE_REJECTED, ops.PLACEMENT_STATE_WORKING]
+
+    def answered(_: Any) -> Any:
+        now = ops.Placement()
+        now.CopyFrom(held)
+        now.status.state = left.pop()  # type: ignore[assignment]
+        return ops.ReportPlacementResult(placement=now)
+
+    def lost(*_: Any) -> Any:
+        raise VenueUnanswered("timed out", "")
+
+    rig.fake.replace = lost  # type: ignore[method-assign]
+    run(rig.hear(held))
+    rig.recorder.answer("ReportPlacement", answered)
+    states(rig.fake, "1", "0", "230", status="rejected")
+    polled(rig, 3)
+    sent = [e for e in rig.recorder.on("ReportPlacement") if e.rejection_reason]
+    assert left == [] and len({e.idempotency_key for e in sent}) == 2
+
+
+def test_a_replacement_rejected_leaves_the_replaced_orders_fills_to_book() -> None:
+    """Seed 2813: the new order filled nothing, the one it replaced did."""
+    rig = slow()
+    rig.fake.statuses["replaced"] = connectivity.REPLACED
+    said = told(rig)
+    works = rig.fake.held["1"]
+    rig.fake.held["2"] = replace(works, order_id="2", replaces="1", client_order_id="")
+    rig.fake.held["1"] = replace(works, status="replaced", replaced_by="2")
+    run(rig.poll())
+    rig.away[PLC] = refused(OUTAGE)
+    states(rig.fake, "1", "6", "230")
+    states(rig.fake, "2", "0", "230", status="rejected")
+    polled(rig, 2)
+    rig.away.clear()
+    polled(rig, 2)
+    assert stood(rig) == [("6", "230")] and said[-1] == "REJECTED"
+
+
+def test_an_order_filled_then_taken_back_and_rejected_has_its_end_told() -> None:
+    """Seed 3117; and seed 7656, the fill taken back whole: its bust first."""
+    for left in ("5", "0"):
+        rig = Keyed(Recorder("broker"))
+        placed_rig(rig)
+        said = told(rig)
+        states(rig.fake, "1", "10", "230", status="filled")
+        run(rig.poll())
+        states(rig.fake, "1", left, "230", status="rejected")
+        polled(rig, 2)
+        assert stood(rig) == ([(left, "230")] if left != "0" else []), left
+        assert said == ["REJECTED"], left
+
+
+@pytest.mark.xfail(strict=True, reason="REJECTED names no change: a design question")
+def test_a_change_refused_is_not_said_once_the_book_holds_none_open() -> None:
+    """Seed 14603: a replace taken and never answered, a second refused. The
+    first's report closes both in the book, so the second's refusal is the
+    placement's own rejection there while the order works."""
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    first = testing.asking(held, REPLACE, limit_price=testing.money("231"))
+    both = testing.asking(first, REPLACE, "CRQ-2", limit_price=testing.money("232"))
+    rig.holds(both)
+    failed = [VenueRefused("422", "refused", ""), VenueUnanswered("timed out", "")]
+
+    def fails(code: str, order: Any, order_id: str, change: Any) -> Any:
+        rig.fake.held["1"] = replace(rig.fake.held["1"], limit=Decimal(231))
+        raise failed.pop()
+
+    rig.fake.replace = fails  # type: ignore[method-assign]
+    said = told(rig)
+    run(rig.hear(first))
+    run(rig.poll())
+    run(rig.hear(both))
+    assert said == ["REPLACED"]
+
+
 def test_an_end_the_book_keeps_unplaced_is_sent_again() -> None:
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)

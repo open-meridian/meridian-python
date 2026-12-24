@@ -42,7 +42,9 @@ again: before every send the placement is noted in storage (`Sent`), so a
 placement the book still holds queued after a restart is asked about, never
 sent twice. An unknown outcome is said once per placement, and said
 resolved (`outcome resolved`) once the venue's orders show what became of
-it.
+it. An adapter raising anything else out of a send, a quote request, an
+accept, a replace or a cancel is taken as one that did not answer: nothing
+is raised on, and the page names it until the venue shows what became of it.
 
 **Fills.** The account's orders are read on a poll, and, where the venue
 streams its trade updates, each update handed on (`on_update`). Where the
@@ -71,16 +73,22 @@ and the fill, still named, is sent on after it, by the next process too.
 **The firm's controls.** It reads the trading instructions in force on start
 and hears each change. Under a pause or a stop it sends nothing new: a queued
 placement is held, and sent once the instruction is lifted if the book still
-holds it queued. A stop cancels at the venue at once every placement it is
-working that the stop covers, each reported as a fact naming the stop's
-entry.
+holds it queued. A stop is a standing state: while one is in force, each
+order known to work under it has a cancel the venue took, or one is asked for
+again at each poll, reported as a fact naming the stop's entry, and the page
+names it until then. No replace is sent and no quote accepted meanwhile. An
+order whose account is not known, nor can be read, is under any stop.
 
 **A change the `ems` asks for**, read from the placement's change requests: a
 cancel sent at the venue; a replace sent where the venue changes the order
 (`Venue.replace`), reported replaced with the quantity and limit now, a new
 order the venue answers followed from there with the old one's fills carried.
 A change the venue refused, or one not offered, is the placement rejected
-while it works: the request ends refused and the placement works on. A
+while it works: the request ends refused and the placement works on. The event
+names no change, so the book takes it for the change last asked for, or for
+the placement's own rejection where it holds none open: an order the venue
+rejects with a change open is taken for a change refused, and a change
+refused that the book no longer holds open ends the placement there. A
 replace never answered is not sent again. An adapter streaming updates names
 a refused change by the events `order_replace_rejected` and
 `order_cancel_rejected`.
@@ -2955,10 +2963,10 @@ class Trader(Role):
                 raw_record=self._raw(key),
             )
             worked.said_unknown = False
-        if category == REJECTED and not (worked.ended or record.filled or worked.pending):
-            await self._rejected(venue, worked, record, key)
-            return
-        if not worked.acknowledged or worked.unknown:
+        # A rejection is an end as any other, told after the fills; one of an
+        # order that filled nothing says no acknowledgement before it.
+        never = category == REJECTED and not record.filled
+        if not never and (not worked.acknowledged or worked.unknown):
             worked.acknowledged = True
             worked.unknown = ""
             if worked.venue_order_id:
@@ -3018,7 +3026,7 @@ class Trader(Role):
             if not worked.short:
                 self._note(f"short:{worked.placement_id}")
             worked.short = True
-        if category == REJECTED and not worked.ended:
+        if category == REJECTED and worked.ended in ("", "filled"):
             await self._rejected(venue, worked, record, key)
         elif category in (CANCELLED, EXPIRED) and worked.ended in ("", "filled"):
             worked.ended = ENDING[category]
