@@ -24,7 +24,7 @@ before 0.37.2 are in the README's upgrade table.
 ### Fixed
 
 - The connectivity `Trader` no longer asks a venue for more than was ordered when it replaces an order that itself replaced a partly filled one. Releases 0.30.0 to 0.40.0 did, where the adapter states a quantity and the venue works each new order by its own fills: look at placements replaced more than once after a partial fill.
-- The connectivity `Trader` tells the book of a replace the venue took in place on an order that had replaced another, and, after a restart, of one the venue's order already shows, without asking for it again.
+- The connectivity `Trader` tells the book of a replace the venue took in place on an order that had replaced another, and, after a restart, of one the venue's order already shows, without asking for it again where that order was never replaced before.
 - The connectivity `Trader`, while it runs, keeps a fill or bust it sent until the book records it or says it never will, and sends it again as it was at each poll, so a fill whose first reply was lost is no longer booked twice, nor one on an order since cancelled missed; meanwhile that order alone waits, named in the Connections page's error, and its end is reported after its fills; an act refused for load past its time raises `CommandRefused` with its reason. ([#85](https://github.com/open-meridian/meridian-python/pull/85))
 - The connectivity `Trader` prices a fill after a restart, or after one was taken back, from the fills the book holds, and books each fill once and whole across an accept, a replacement, a partial reversal or a failed read.
 - The connectivity `Trader` reports a placement's event until the book answers it, however long the book fails without a reason; one it refuses by its reason ten times before an order's end is dropped and named. A fill or bust never is: however often the book refuses it, its order's end waits and the Connections page names the order with the book's code, so a fill the book refuses for good leaves the placement working in the book.
@@ -38,6 +38,14 @@ before 0.37.2 are in the README's upgrade table.
 - The connectivity `Trader` asks again at each poll for a cancel the venue did not answer, and names it; an order that three answered polls show still working after the venue took its cancel is named, with the time waited, and not asked for again.
 - The connectivity `Trader` keeps a placement, and names it, while the venue's accounts cannot be read; it rejected it as unsupported.
 - The connectivity `Trader` never sends a queued placement whose venue order the book names, as an accept's is once a fill of it is taken back.
+- The connectivity `Trader` no longer sends a placement whose cancel was asked for before it was sent, as while trading was paused or stopped: it reports it cancelled; one whose replace alone was asked for is rejected `unsupported`, to be placed again.
+- The connectivity `Trader` never sends a replace once a change asked for after it was refused, a restart between included; the Connections page names it while the book shows it open.
+- The connectivity `Trader` acts on a change asked for while it starts and reads the book in pages; it waited until the placement next changed.
+- The connectivity `Trader` sends the time in force a placement was last replaced with, not its first, and reports a replace taken only where the venue's order shows a quantity or limit it changed; one of the time in force alone, unanswered, is named.
+- The connectivity `Trader` sends no replace on a listing older than what it holds, while the book has not answered a fill of the order, or, for a price change too, where the venue's orders do not come to the book's total.
+- The connectivity `Trader` reports a replace whose reply was lost where the order has filled since, and names an order filled for less than its placement.
+- The connectivity `Trader` names an order whose replace the venue refused where its quantity or limit is not what the book holds.
+- The connectivity `Trader` keeps a replacement's report the book refuses waiting when a later change is refused, and takes up an accepted fill the book lists on its order's record alone.
 
 ## 0.40.0 - 2026-12-13
 

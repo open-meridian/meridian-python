@@ -24,7 +24,7 @@ besides, and this does not:
   allowed. The sequences' `ems` places under a stop all the same.
 - `request_placement_change` (2783) takes a stop's cancel on a placement
   already ended; the sequences call that wrong. An `ems` may ask for a change
-  of any live placement; theirs asks for one of a working one.
+  of any live placement; theirs asks for one of a working or queued one.
 - `report_placement` (2943) notes a restatement past the order's intent, and
   `report_execution` (3872) a fill after its end. Neither refuses it.
 - A venue's execution ID the book holds is answered with the one held, under
