@@ -197,6 +197,7 @@ def test_a_replace_heard_with_no_listing_waits_for_the_order_to_be_read() -> Non
         desk.asks(limit_price=testing.money("231"))
         desk.venue.unread = 1
         await desk.restarts()
+        await desk.poll()
         assert not desk.sent
         await desk.poll()
         assert PLC not in desk.book.trader.shown.error
@@ -426,7 +427,7 @@ def test_a_replace_waiting_when_a_cancel_is_asked_for_and_refused_is_named() -> 
 
     run(steps())
     assert len(desk.sent) == 1 and len(desk.told(REJECTED)) == 1
-    assert "CRQ-2 will not be sent: a cancel" in desk.book.trader.shown.error
+    assert "CRQ-2 stays open in the book" in desk.book.trader.shown.error
 
 
 def test_a_stop_set_while_the_orders_are_read_for_a_replace_lets_none_go() -> None:

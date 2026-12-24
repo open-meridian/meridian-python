@@ -224,3 +224,37 @@ def test_a_cancel_heard_as_the_order_is_read_for_an_acceptance_keeps_the_quote_u
         assert first.venue.accepted == [] and "CRQ-1" in rig.trader.shown.error
 
     asyncio.run(go())
+
+
+def test_a_cancel_heard_while_another_placement_is_worked_keeps_the_quote_unaccepted(
+    tmp_path: Path,
+) -> None:
+    """The copy taken up is the one heard last, not the one the pass began
+    with."""
+
+    async def go() -> None:
+        rig = _rfq_rig(tmp_path / "sent.json")
+        Quotes(rig)
+        held = rig.placement(placement_type=ops.PLACEMENT_TYPE_RFQ)
+        rig.holds(held, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
+        await rig.hear(held)
+        picked = _picked(held)
+        cancel = ops.PLACEMENT_CHANGE_KIND_CANCEL
+        works = rig.trader._resume
+
+        async def meanwhile(placement: Any, order: Any) -> None:
+            if placement.placement_id == "PLC-first":
+                await rig.hear(testing.asking(picked, cancel, "CRQ-1"))
+                return
+            await works(placement, order)
+
+        rig.trader._resume = meanwhile
+        rig.trader._heard = {
+            "PLC-first": ops.Placement(placement_id="PLC-first"),
+            held.placement_id: picked,
+        }
+        await rig.poll()
+        assert rig.venue.accepted == []
+        assert "CRQ-1" in rig.trader.shown.error
+
+    asyncio.run(go())

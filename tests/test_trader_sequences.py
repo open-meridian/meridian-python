@@ -563,6 +563,16 @@ class Sequence:
         if [each for each in applied if each][-1:] == [tif]:
             return True
         still = self._still(held)
+        if any(
+            c.outcome == PENDING
+            and c not in still
+            and c.change_request_id in self.exchange.sent
+            and c.placement_change.time_in_force
+            for c in held.change_requests
+        ):
+            # One the venue may have taken, a later change refused before the
+            # book had it: its time in force is set back, as stated.
+            return True
         named = [c for c in still if c.placement_change.time_in_force == tif]
         return any(self._asks_for(c, limit, tif) for c in named)
 
@@ -1204,6 +1214,12 @@ class Sequence:
             for each in re.findall(r"((?:CRQ-\d+(?:, )?)+) was not sent", error)
             for crq in each.split(", ")
         }
+        #: And those one before this may have sent.
+        before = {
+            crq
+            for each in re.findall(r"((?:CRQ-\d+(?:, )?)+) was asked for before", error)
+            for crq in each.split(", ")
+        }
         for p in [p for o in book.orders for p in o.placements]:
             # A replace the book closed with the one before it, never sent.
             asked = [c for c in p.change_requests if c.placement_change.kind == REPLACE]
@@ -1212,14 +1228,6 @@ class Sequence:
             }:
                 # One a later change was refused after, open for good.
                 allowed.add(p.placement_id)
-            gone = {e.supersedes for e in book.executions if e.supersedes}
-            if asked and gone & book.taken_back.get(asked[-1].change_request_id, set()):
-                # The last one, refused while the book held a fill the venue
-                # had taken back, and so named until the next change.
-                words = book.trader._unseen.get(("change", p.placement_id), "")
-                if words.endswith("look at both"):
-                    error = error.replace(words, "").strip("; ")
-                    named = set(re.findall(r"PLC-\w+", error))
             live = any(exchange.live(o) for o in exchange.on(p.placement_id)[-1:])
             still = self._still(p) if live else []
             for c in still:
@@ -1247,7 +1255,7 @@ class Sequence:
                 untold = untold and "restart" not in self.uses
                 if taken and shows and untold:
                     yield f"{c.change_request_id}: taken, its order filled, and not told"
-                if c.change_request_id in unsent and self.dropped(c, asked):
+                if c.change_request_id in unsent | before and self.dropped(c, asked):
                     # Never sent, though what it asked for may be the order's
                     # already, and so read as sent here.
                     allowed.add(p.placement_id)
