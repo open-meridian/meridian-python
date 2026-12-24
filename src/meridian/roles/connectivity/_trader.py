@@ -1785,6 +1785,13 @@ class Trader(Role):
                 for request in placement.change_requests
             ),
         )
+        if any(
+            _by_a_stop(request) and request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
+            for request in placement.change_requests
+        ):
+            # A process before this one told the book of it: a refusal of the
+            # cancel is still to end it.
+            worked.stopped = Fact(placement.placement_id)
         worked._before = {
             each: None for each in placement.venue_order_ids if each != placement.venue_order_id
         }
@@ -2053,6 +2060,7 @@ class Trader(Role):
             if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
             and request.HasField("placement_change")
             and request.change_request_id not in worked.changes
+            and not _by_a_stop(request)
         ]
         if not pending or worked.ended:
             return
@@ -3706,6 +3714,13 @@ def _current(order: ops.Order | None, placement: ops.Placement) -> ops.Placement
     """A placement as its order's record holds it, else as it was heard."""
     held = order.placements if order is not None else ()
     return next((p for p in held if p.placement_id == placement.placement_id), placement)
+
+
+def _by_a_stop(request: ops.ChangeRequest) -> bool:
+    """Whether a change is a cancel this plugin made under a stop, and told
+    the book of: the book records it as the venue's, and any other as asked by
+    a person or a plugin. Nothing asks the `Trader` for it."""
+    return request.entry.actor.HasField("venue")
 
 
 def _followed(worked: Worked) -> bool:

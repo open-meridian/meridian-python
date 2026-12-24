@@ -302,6 +302,30 @@ def test_each_refusal_of_a_stops_cancel_ends_a_request_the_book_holds() -> None:
     assert said[:6] == ["request", "REJECTED"] * 3
 
 
+@pytest.mark.parametrize("another_process", [False, True])
+def test_a_stops_own_request_read_back_is_not_a_cancel_the_ems_asked_for(
+    another_process: bool,
+) -> None:
+    """One refusal, told once: a second is the placement's own rejection to
+    the book, which shows its quantity free while the order works."""
+    rig = slow()
+    said = told(rig)
+    run(rig.instruct(STOP))
+    held = testing.asking(rig.orders[0].placements[0], CANCEL)
+    held.change_requests[0].entry.actor.venue.instance_id = rig.instance
+    held.venue_order_id, held.status.state = "1", ops.PLACEMENT_STATE_WORKING
+    rig.orders[0].placements[0].CopyFrom(held)
+    rig.fake.held["1"] = works = replace(rig.fake.held["1"], status="open")
+    run(rig.instruct(ACTIVE))
+    sent = cancels(rig)
+    if another_process:
+        restarted(rig)
+    run(rig.hear(held))
+    run(rig.trader.on_update("order_cancel_rejected", works, None, ""))
+    run(rig.poll(2))
+    assert said == ["request", "REJECTED"] and cancels(rig) == sent == ["1"]
+
+
 def test_a_standing_status_is_said_once_until_it_changes() -> None:
     rig = slow()
     rig.recorder.answer("ReportPlacement", _raising(refused(*OVERLOADED)))

@@ -349,9 +349,8 @@ class Book(Ledger, Rig):
         super().__init__(recorder, broker=exchange, sent=Sent(None))
         self.exchange = exchange
         self.held_state = {}
-        #: The stops' requests recorded, and those a read has shown.
+        #: The stops' requests recorded.
         self.asked = 0
-        self.asked_shown: set[str] = set()
         self.failing: dict[str, list[str]] = {}
         self.away: dict[str, str] = {}
         self.keys: dict[str, tuple[bytes, Any]] = {}
@@ -454,11 +453,6 @@ class Book(Ledger, Rig):
         try:
             listed = self._listed(asked)
             listed.watermark.partitions[0].sequence = len(self.executions)
-            self.asked_shown |= {
-                c.change_request_id
-                for o in listed.orders for p in o.placements for c in p.change_requests
-                if c.change_request_id.startswith("CRQ-stop")
-            }  # fmt: skip
             return listed
         finally:
             self.executions = whole
@@ -513,6 +507,10 @@ class Book(Ledger, Rig):
                 change_request_id=f"CRQ-stop-{self.asked}",
                 outcome=PENDING,
                 placement_change=asked.change,
+                # As core records who asked: `venue_actor`, for the plugin.
+                entry=ops.EntryMeta(
+                    actor=ops.Actor(venue=ops.VenueActor(instance_id=self.instance))
+                ),
             )
             return ops.RequestPlacementChangeResult()
 
@@ -614,8 +612,6 @@ KNOWN = {
                ("restart", "take back"), 153, "booked 10, should be 4"),
     "8": Known("a cancel taken under a stop and never carried out",
                ("stop",), 1, "works at the venue under a stop"),
-    "own": Known("a stop's request read back as the `ems`'s: one refusal, told twice",
-                 ("stop", "slow cancels"), 37, "working at the venue of 10 ordered"),
     "behind": Known("a new process whose read lacks a fill, the order changed since",
                     ("behind", "restart", "cancel"), 172, "booked 6, the venue's highest 3"),
     "unknown": Known("a rejection where the book refused the outcome's resolving",
@@ -627,6 +623,12 @@ KNOWN = {
     "14603": Known("a replace refused while an unanswered one is open",
                    ("replaces fail", "replace", "overlap"), 2050,
                    "working at the venue of 10 ordered"),
+}  # fmt: skip
+
+#: Those fixed since, each with the seed that showed it and what was said.
+FIXED = {
+    "own": Known("a stop's request read back as the `ems`'s: one refusal, told twice",
+                 ("stop", "slow cancels"), 37, "working at the venue of 10 ordered"),
 }  # fmt: skip
 
 
@@ -641,7 +643,7 @@ class Sequence:
         self.exchange = Exchange(Rig.code)
         self.book = Book(Recorder("broker"), self.exchange)
         self.uses = {u for u in STEPS_OF if self.draw.random() < 0.2}
-        self.uses |= {w for name in lifted for w in KNOWN[name].uses}
+        self.uses |= {w for name in lifted for w in (KNOWN | FIXED)[name].uses}
         self.uses |= {NEEDS[u] for u in self.uses if u in NEEDS}
         self.steps = ["fill", "fill", "poll", "poll"]
         self.steps += [s for u in STEPS_OF if u in self.uses for s in STEPS_OF[u]]
@@ -974,11 +976,7 @@ class Sequence:
             return True
         # A placement the book never had acknowledged ends by a refusal.
         queued = book.of(pid).status.state == ops.PLACEMENT_STATE_QUEUED
-        away = book.outage or book.unmapped or any(
-            book.failing.get(row) for row in ("ReportPlacement", "RequestPlacementChange")
-        )  # fmt: skip
-        read = any(c.change_request_id in book.asked_shown for c in book.pending_changes(pid))
-        return (self.lifts("14603") or not queued) and (self.lifts("own") or not (away or read))
+        return self.lifts("14603") or not queued
 
     async def standing(self) -> Any:
         """An order suspended, done for the day, in a status not mapped, or
@@ -1385,3 +1383,10 @@ def test_a_known_fault_shows_once_a_sequence_may_meet_it(name: str) -> None:
         # Another fault than the one named: no expected failure.
         pytest.fail(f"{wrong}\n" + "\n".join(sequence.trace))
     assert not wrong, f"{known.what}: {wrong}"
+
+
+@pytest.mark.usefixtures("quiet")
+@pytest.mark.parametrize("name", FIXED)
+def test_a_fault_fixed_shows_no_more_at_its_seed(name: str) -> None:
+    wrong, sequence = held_to(FIXED[name].seed, name)
+    assert not wrong, f"{FIXED[name].what}: {wrong}\n" + "\n".join(sequence.trace)
