@@ -103,7 +103,7 @@ def test_every_release_since_the_first_recorded_has_its_step() -> None:
         ("0.6.0", "0.6.1"),
         ("0.6.1", "0.7.0"),
     ]
-    assert (steps[-1].source, steps[-1].target) == ("0.39.0", "0.40.0")
+    assert (steps[-1].source, steps[-1].target) == ("0.40.0", "0.40.1")
     # A release that moves the version records its step, if only the pins.
     assert steps[-1].target == SDK
 
@@ -4045,3 +4045,59 @@ def test_0400s_by_hand_names_are_the_sdks() -> None:
     assert at is not None and getattr(at, "nanos", 0) == 789
     assert callable(connectivity.execution_id) and connectivity.Trader
     assert CallFailed("t", "timeout", "").idempotency_key == ""
+
+
+# ── 0.40.0 to 0.40.1: what a quantity on a venue's replace counts ─────────
+
+
+def test_0401_names_each_adapter_that_does_not_say_what_its_replace_counts() -> None:
+    """Nothing is rewritten: what a venue counts is its own. An adapter that
+    declares it, in its body, as a property or on `self`, and a class with
+    only one of the two methods are not named; a test's stand-in is."""
+    methods = (
+        "    def replace(self, code, order, order_id, change):\n"
+        "        return self.client.replace(order_id, change.quantity)\n\n"
+        "    def not_replaceable(self, change):\n"
+        '        return ""\n'
+    )
+    venue = "\n\n".join(
+        [
+            f"class Undeclared:\n{methods}",
+            f'class Declared:\n    replace_quantity = "total"\n\n{methods}',
+            f'class Typed:\n    replace_quantity: str = "leaves"\n\n{methods}',
+            "class ByAccount:\n    @property\n    def replace_quantity(self):\n"
+            f'        return "none"\n\n{methods}',
+            "class OnSelf:\n    def __init__(self):\n"
+            f'        self.replace_quantity = "none"\n\n{methods}',
+            "class Text:\n    def replace(self, old, new):\n        return Text()\n",
+        ]
+    )
+    files = {"src/p/venue.py": venue, "tests/fake.py": "\n" + venue}
+    result = migrate(files, "0.40.0", "0.40.1")
+    assert result.files == {}, "nothing rewritten: only the pins move"
+    assert left_by_hand(result) == [
+        ("replace-quantity", "src/p/venue.py", 2),
+        ("replace-quantity", "tests/fake.py", 3),
+    ]
+    (step,) = result.steps
+    assert step.migration.breaking
+
+
+def test_0401s_by_hand_names_are_the_sdks() -> None:
+    """What the step's rule tells a person to write is what the `Trader`
+    reads."""
+    import inspect
+
+    from meridian.roles import connectivity
+
+    said = inspect.getdoc(connectivity.Venue) or ""
+    for word in ("replace_quantity", "quantity_left_out", "`total`", "`leaves`", "`none`"):
+        assert word in said
+    assert callable(connectivity.Venue.replace) and callable(connectivity.Venue.not_replaceable)
+    assert "None" in str(connectivity.Change.__dataclass_fields__["quantity"].type)
+
+
+def test_0401s_step_leaves_the_connectivity_template_nothing_by_hand() -> None:
+    root = ROOT / "templates" / "connectivity"
+    files = {path.relative_to(root).as_posix(): path.read_text() for path in root.rglob("*.py")}
+    assert left_by_hand(migrate(files, "0.40.0", "0.40.1")) == []

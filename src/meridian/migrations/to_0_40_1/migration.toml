@@ -1,0 +1,37 @@
+# open-meridian 0.40.0 to 0.40.1: breaking for a connectivity adapter that
+# replaces orders, with no contract change. Nothing is rewritten: what a
+# quantity on a venue's replace counts is the venue's, and the adapter's
+# author states it. Each adapter that does not is named, left by hand.
+from = "0.40.0"
+to = "0.40.1"
+summary = """
+Fixes to the connectivity `Trader`, with no contract change; breaking for an
+adapter that replaces orders. The `Trader` asks a venue to replace an order in
+that order's own quantity (`Change.quantity`, which may be None), no longer
+the placement's total. A replace that would send a quantity, of an order that
+has filled, is rejected `unsupported` and not sent where the adapter does not
+declare what that quantity counts (`replace_quantity`). `Trader.start` sends nothing to
+the venue: the first poll does, so a plugin or a test that calls `start` and
+then `poll` itself expects the sends in `poll`. An act refused for load past
+its time raises `CommandRefused` with its reason. `meridian plugin migrate`
+moves the pins and changes no code: it names each adapter that declares no
+`replace_quantity`, left by hand.
+"""
+breaking = true
+rewrite = "rewrite.py"
+
+[[by_hand]]
+rule = "replace-quantity"
+what = """a connectivity adapter, a class with the `Trader`'s `replace` and \
+`not_replaceable`, that declares no `replace_quantity`: not told what a \
+quantity on the venue's replace counts, the `Trader` rejects `unsupported` a \
+replace that would send one for an order that has filled"""
+instead = """declare on the class what the venue counts: `replace_quantity = "total"` \
+(the order's own total, its fills in it and those of the orders it replaced not), \
+`"leaves"` (what is left to fill: a replace that would send a quantity for an \
+order that has filled is still rejected) or `"none"` (the venue takes no quantity on a \
+replace); and `quantity_left_out = True` where the adapter sends no quantity on a \
+replace that changes none and the venue then works only what the order had left. A \
+wrong declaration can order more or less than was asked: check it at the venue \
+first. A venue that counts the fills of every order in the chain has no word yet: \
+leave `replace_quantity` out. Where `replace` reads `change.quantity`, allow None"""
