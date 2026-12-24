@@ -1010,6 +1010,20 @@ class Trader(Role):
                 self.latency.rtt(self.session, self._clock_ns() - started)
                 self.latency.alive(self.session)
 
+    async def _ask_once(self, pid: str, work: Callable[..., Any], *args: Any) -> Any:
+        """A venue's call that sends, replaces or accepts for a placement.
+        Whatever an adapter raises beside its refusals, the venue may have
+        taken it: its outcome is not known, as where it did not answer, and
+        the failure named until the venue shows what became of it."""
+        try:
+            return await self._call(work, *args)
+        except (VenueRefused, VenueUnanswered):
+            raise
+        except Exception as failed:
+            what = getattr(work, "__name__", "act")
+            self._name("asked", pid, f"the venue's {what} failed: {said(failed)}")
+            raise VenueUnanswered(said(failed), "") from failed
+
     def _clock_ns(self) -> int:
         return _ns(self._now())
 
@@ -1094,6 +1108,7 @@ class Trader(Role):
         if placement.status.state in _OVER:
             # What it was refused no longer matters: the book has its end.
             self._telling.dropped.pop(placement.placement_id, None)
+            self._settled("asked", placement.placement_id)
         if await self._adopt(placement):
             return
         self.venue_orders.update(placement.venue_order_ids)
@@ -1650,7 +1665,7 @@ class Trader(Role):
             self._sent,
             pid,
             # Noted beside its send: worked again, it is named as it was sent.
-            _noting(self, pid, symbol, lambda: self._call(venue.place, code, asked)),
+            _noting(self, pid, symbol, lambda: self._ask_once(pid, venue.place, code, asked)),
             source=venue.source,
         )
         if placed.state == "placed" and self.latency is not None:
@@ -1829,7 +1844,12 @@ class Trader(Role):
                 self,
                 worked.placement_id,
                 keep,
-                lambda: self._call(venue.request_quotes, worked.code, asked),  # type: ignore[attr-defined]
+                lambda: self._ask_once(
+                    worked.placement_id,
+                    venue.request_quotes,  # type: ignore[attr-defined]
+                    worked.code,
+                    asked,
+                ),
             ),
             source=venue.source,
         )
@@ -1999,8 +2019,8 @@ class Trader(Role):
             quantity=as_decimal(quote.quantity) if quote.HasField("quantity") else None,
         )
         try:
-            record, key = await self._call(
-                accept, worked.code, worked.rfq_request, taking, asked
+            record, key = await self._ask_once(
+                worked.placement_id, accept, worked.code, worked.rfq_request, taking, asked
             )
         except VenueRefused as refused:
             fact = self._telling.place(worked.placement_id)
@@ -2199,8 +2219,13 @@ class Trader(Role):
             )
             return
         try:
-            record, key = await self._call(
-                venue.replace, worked.code, None, worked.venue_order_id, asked
+            record, key = await self._ask_once(
+                worked.placement_id,
+                venue.replace,
+                worked.code,
+                None,
+                worked.venue_order_id,
+                asked,
             )
         except VenueRefused as refused:
             await self._change_refused(
@@ -2228,6 +2253,7 @@ class Trader(Role):
         a new order, where the venue gave one, followed from here, the old
         one's fills carried."""
         worked.replacing = None
+        self._settled("asked", worked.placement_id)
         now_id = (record.order_id if record is not None else "") or worked.venue_order_id
         if now_id != worked.venue_order_id:
             self.venue_orders.update((worked.venue_order_id, now_id))
@@ -2491,6 +2517,7 @@ class Trader(Role):
         worked.venue_order_id = record.order_id
         worked.unanswered = False
         worked.unreported = False
+        self._settled("asked", worked.placement_id)
 
     async def _originated(self, venue: Venue, code: str, record: VenueOrder, key: str) -> str:
         """A venue order no placement names (contract v23): each fill after
@@ -2857,6 +2884,7 @@ class Trader(Role):
             if event == "order_replace_rejected":
                 if worked.replacing is not None:
                     worked.replacing = None
+                    self._settled("asked", worked.placement_id)
                     await self._change_refused(*said_so)
                 return
             if event == "order_cancel_rejected":
@@ -3017,6 +3045,8 @@ class Trader(Role):
             )
         elif category == FILLED:
             worked.ended = "filled"
+        if worked.ended:
+            self._settled("asked", worked.placement_id)
 
     async def _rejected(
         self, venue: Venue, worked: Worked, record: VenueOrder, key: str

@@ -513,6 +513,98 @@ def test_a_stop_cancels_an_order_whose_asked_for_cancel_failed(how: str) -> None
     assert cancels(rig) == ["1", "1"]
 
 
+def test_a_replace_that_raises_is_not_known_named_and_leaves_the_stop_in_force() -> None:
+    rig = slow()
+
+    def raising(*_: Any) -> Any:
+        rig.fake.asked.append(("replace", "1"))
+        raise RuntimeError("the adapter")
+
+    rig.fake.replace = raising
+    run(replacing(rig))
+    assert PLC in rig.trader.shown.error and "the adapter" in rig.trader.shown.error
+    run(rig.poll(2))
+    assert rig.fake.asked.count(("replace", "1")) == 1, "never sent again"
+    run(rig.instruct(STOP))
+    assert cancels(rig) == ["1"]
+    run(rig.poll())
+    assert ended(rig) == 1 and not rig.trader.shown.error
+
+
+def test_a_replace_that_raised_and_was_taken_is_followed() -> None:
+    rig = slow()
+
+    def raising(code: str, order: Any, order_id: str, change: Any) -> Any:
+        works = rig.fake.held[order_id]
+        rig.fake.held["2"] = replace(works, order_id="2", replaces="1", client_order_id="")
+        rig.fake.held["1"] = replace(works, status="replaced", replaced_by="2")
+        raise RuntimeError("the adapter")
+
+    takes = rig.fake.cancel
+
+    async def cancel(code: str, order_id: str) -> str:
+        if rig.fake.held[order_id].status == "replaced":
+            rig.fake.asked.append(("cancel", order_id))
+            raise VenueRefused("422", "it was replaced", "")
+        return str(await takes(code, order_id))
+
+    rig.fake.replace, rig.fake.cancel = raising, cancel
+    rig.fake.statuses["replaced"] = connectivity.REPLACED
+    said = told(rig)
+    run(replacing(rig))
+    run(rig.instruct(STOP))
+    run(rig.poll(2))
+    assert "2" in cancels(rig) and "REPLACED" in said
+    assert not rig.trader.shown.error
+
+
+def test_an_accept_that_raises_is_not_known_named_and_leaves_the_stop_in_force(
+    tmp_path: Path,
+) -> None:
+    async def go() -> None:
+        rig = _rfq_rig(tmp_path / "sent.json")
+        venue: Any = rig.venue
+        accepts, asked = venue.accept_quote, list[str]()
+        made = VenueOrder("V-RFQ-1", PLC, "open", placed_at=testing.NOW)
+
+        def raising(*args: Any) -> Any:
+            accepts(*args)
+            raise RuntimeError("the adapter")
+
+        venue.accept_quote = raising
+        venue.cancel = lambda code, order_id: asked.append(order_id) or ""
+        held = rig.placement(placement_type=ops.PLACEMENT_TYPE_RFQ)
+        rig.holds(held, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
+        await rig.hear(held)
+        await rig.hear(_picked(held))
+        await rig.poll()
+        assert PLC in rig.trader.shown.error and "the adapter" in rig.trader.shown.error
+        venue.orders = lambda code: ([made], "rfq/orders")
+        await rig.instruct(STOP)
+        await rig.poll(2)
+        assert asked == ["V-RFQ-1"] and venue.accepted == ["Q-B"]
+        assert not rig.trader.shown.error
+
+    run(go())
+
+
+def test_a_send_that_raises_is_looked_for_and_held_to_the_stop() -> None:
+    rig = Keyed(Recorder("broker"))
+    sends = rig.fake.place
+
+    def raising(code: str, asked: Any) -> Any:
+        sends(code, asked)
+        raise RuntimeError("the adapter")
+
+    rig.fake.place = raising  # type: ignore[method-assign]
+    placed_rig(rig)
+    assert PLC in rig.trader.shown.error and rig.trader.working[PLC].unanswered
+    run(rig.instruct(STOP))
+    run(rig.poll(2))
+    assert rig.fake.asked == [("place", PLC), ("cancel", "1")]
+    assert not rig.trader.shown.error
+
+
 def test_a_second_cancel_is_sent_after_the_venue_refused_the_first() -> None:
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)

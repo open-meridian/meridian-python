@@ -775,10 +775,10 @@ def test_an_rfq_acceptance_noted_with_nothing_behind_it_is_said_unknown_once(
         venue = first.venue
 
         def lost(*_: Any) -> Any:
-            raise RuntimeError("the process ended before the venue was asked")
+            raise SystemExit("the process ended before the venue was asked")
 
         venue.accept_quote = lost
-        with pytest.raises(RuntimeError):
+        with pytest.raises(SystemExit):
             await first.hear(_picked(held))
         del venue.accept_quote
         again = _rfq_rig(file, venue)
