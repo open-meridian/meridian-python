@@ -294,12 +294,9 @@ def test_sent(tmp_path):
 
 def _unknowns(recorder: Recorder) -> list[str]:
     """Each act saying a placement's outcome unknown, one sent again once."""
-    said = {
-        p.idempotency_key or str(n): p.placement_id
-        for n, p in enumerate(recorder.on("ReportPlacement"))
-        if p.event == ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN
-    }
-    return list(said.values())
+    every = enumerate(recorder.on("ReportPlacement"))
+    unknown = [(n, p) for n, p in every if p.event == ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN]
+    return list({p.idempotency_key or str(n): p.placement_id for n, p in unknown}.values())
 
 
 def test_a_marker_with_no_order_at_the_venue_is_said_unknown_once(tmp_path: Path) -> None:
