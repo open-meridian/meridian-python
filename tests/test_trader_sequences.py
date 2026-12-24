@@ -27,6 +27,12 @@ two pages, a cancel asked for between them. Each request is held to its own
 end: one closed or left open, never sent, and whose terms no later one names,
 is named itself.
 
+The page is empty at the end, but for what is true for good. One such: a
+replace the venue took by a new order, sent by a process that ended before the
+book had it, the order since filled in part. The process after it cannot ask
+again, so the book has the replace refused, and the page names the two prices
+(`but_taken_before`).
+
 And after every step: what the venue has filled and working is never more than
 was ordered, and the book has no more filled than the venue ever said.
 
@@ -272,6 +278,8 @@ class Sequence:
         #: has read them; and those closed when the last process started.
         self.unread: set[str] = set()
         self.closed_before: set[str] = set()
+        #: The replaces sent by a process before this one.
+        self.sent_before: set[str] = set()
         self.stopped = False
         self.requests = self.accepted = self.placed = 0
         #: The placements filled when a process before this one ended.
@@ -983,6 +991,7 @@ class Sequence:
             # Placed while no process runs, so queued when one starts.
             for _ in range(self.starts.choice([0, 1, 2])):
                 await self.opened(None, Decimal(10), heard=False)
+        self.sent_before = set(self.exchange.sent)
         self.closed_before = {
             c.change_request_id
             for o in self.book.orders for p in o.placements for c in p.change_requests
@@ -1207,7 +1216,6 @@ class Sequence:
         # A replace taken is told once its order works again.
         stands = {t.placement for o, t in exchange.true.items()
                   if exchange.works(o) and not exchange.live(o)}  # fmt: skip
-        named = set(re.findall(r"PLC-\w+", error))
         allowed = exchange.lost | stands | book.named
         unsent = {
             crq
@@ -1287,8 +1295,45 @@ class Sequence:
             for p in o.placements
             if exchange.forgotten & {p.venue_order_id, *p.venue_order_ids}
         }
+        error = self.but_taken_before(error)
+        named = set(re.findall(r"PLC-\w+", error))
         if error and not (named and named <= allowed):
             yield f"the page still says {error!r}"
+
+    def but_taken_before(self, error: str) -> str:
+        """What the page says, less one thing true of an order for good. The
+        venue took a replace by a new order; the process that sent it ended
+        before the book had that; the order has filled, so the process after
+        it could not ask again, and the book has the replace refused. The page
+        then names the order at the price it works at and the one the book
+        has. Excused only where that replace is the last the venue was asked
+        for, the quantities agree, and the venue's price is what it asked."""
+        book, exchange = self.book, self.exchange
+        said = (
+            r"(PLC-\w+): the venue's order comes to (\S+) at (\S+), and the book's placement"
+            r" is for (\S+) at (\S+): look at both(?:; )?"
+        )
+
+        def excused(each: re.Match[str]) -> str:
+            pid, total, limit, quantity, _ = each.groups()
+            shown = exchange.held[exchange.on(pid)[-1]]
+            asked = [
+                c for c in book.of(pid).change_requests
+                if c.change_request_id in exchange.sent
+            ]  # fmt: skip
+            taken = (
+                exchange.new_orders
+                and asked
+                and asked[-1].change_request_id in self.sent_before & book.unsupported
+                and asked[-1].placement_change.HasField("limit_price")
+                and self._asks_for(asked[-1], shown.limit, exchange.tifs[shown.order_id])
+                and Decimal(limit) == shown.limit
+                and Decimal(total) == Decimal(quantity)
+                and book.stated(pid)[0] > 0
+            )
+            return "" if taken else each.group()
+
+        return re.sub(said, excused, error).removesuffix("; ")
 
     def _rounding(self, oid: str) -> Decimal:
         """The most an order's fills, as the book has them paid, may be out by
