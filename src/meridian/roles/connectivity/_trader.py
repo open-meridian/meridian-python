@@ -568,9 +568,11 @@ class Worked:
     #: The quotes open when one was picked, each recorded not picked once
     #: the acceptance's order is known.
     others: tuple[str, ...] = ()
-    #: The picked quote recorded accepted and the others not picked: tried
-    #: again at each poll until they are.
+    #: The picked quote's acceptance and the others not picked are among what
+    #: the book is told of the placement.
     quotes_said: bool = False
+    #: Each quote's report not answered, by its key: sent again as it was.
+    quotes_asked: dict[str, dict[str, Any]] = field(default_factory=dict)
     asked: Asked | None = None
     #: An accept refused for want of the symbol its request was sent under,
     #: logged once.
@@ -1916,48 +1918,66 @@ class Trader(Role):
                 continue
             raw = self._raw(quote.raw_key or key)
             if quote_id:
-                await self.report_placement_quote(
-                    placement_id=worked.placement_id,
-                    quote_id=quote_id,
-                    outcome=outcome,
-                    raw_record=raw,
-                    idempotency_key=f"quote:{quote_id}:{outcome}",
+                passed_over = (
+                    await self._quote_told(
+                        worked,
+                        f"quote:{quote_id}:{outcome}",
+                        quote_id=quote_id,
+                        outcome=outcome,
+                        raw_record=raw,
+                    )
+                    or passed_over
                 )
-                worked.outcomes[quote_id] = outcome
                 continue
             dealer_id = await self._dealer(venue, quote.dealer)
             side = venue.sides_said.get(quote.side, 0)
             if not dealer_id or not side:
                 passed_over = f"a quote's dealer {quote.dealer!r} or side is not known"
                 continue
-            done = await self.report_placement_quote(
-                placement_id=worked.placement_id,
-                dealer_id=dealer_id,
-                dealer_quote_id=quote.dealer_quote_id,
-                side=cast(Any, side),
-                price=Money(quote.price, worked.currency),
-                quantity=quote.quantity,
-                received_at_ns=_ns(quote.received_at or self._now()),
-                valid_until_ns=_ns(quote.valid_until) if quote.valid_until else 0,
-                outcome=outcome,
-                raw_record=raw,
-                idempotency_key=f"quote:{worked.placement_id}:{quote.dealer_quote_id}",
+            passed_over = (
+                await self._quote_told(
+                    worked,
+                    f"quote:{worked.placement_id}:{quote.dealer_quote_id}",
+                    dealer_id=dealer_id,
+                    dealer_quote_id=quote.dealer_quote_id,
+                    side=cast(Any, side),
+                    price=Money(quote.price, worked.currency),
+                    quantity=quote.quantity,
+                    received_at_ns=_ns(quote.received_at or self._now()),
+                    valid_until_ns=_ns(quote.valid_until) if quote.valid_until else 0,
+                    outcome=outcome,
+                    raw_record=raw,
+                )
+                or passed_over
             )
-            minted = next(
-                (
-                    q.quote_id
-                    for q in done.placement.quotes
-                    if q.dealer_quote_id == quote.dealer_quote_id
-                ),
-                "",
-            )
-            if minted:
-                worked.quotes[quote.dealer_quote_id] = minted
-                worked.outcomes[minted] = outcome
         if passed_over:
             self._name("quotes", worked.placement_id, passed_over)
         else:
             self._settled("quotes", worked.placement_id)
+
+    async def _quote_told(self, worked: Worked, key: str, **asked: Any) -> str:
+        """A quote, or a later outcome of one, reported: as first asked until
+        the book answers, since it holds what it recorded under that key. Why
+        it was not, else ""; it holds up no other."""
+        asked = worked.quotes_asked.setdefault(key, asked)
+        try:
+            done = await self.report_placement_quote(
+                placement_id=worked.placement_id, **asked, idempotency_key=key
+            )
+        except MeridianError as failed:
+            return f"a quote was not recorded: {said(failed)}"
+        del worked.quotes_asked[key]
+        quote_id = asked.get("quote_id", "")
+        if not quote_id:
+            dealers = asked["dealer_quote_id"]
+            quote_id = next(
+                (q.quote_id for q in done.placement.quotes if q.dealer_quote_id == dealers), ""
+            )
+            if not quote_id:
+                return ""
+            worked.quotes[dealers] = quote_id
+        worked.outcomes[quote_id] = asked["outcome"]
+        return ""
 
     async def _picked(self, placement: ops.Placement, worked: Worked) -> None:
         """The quote its `ems` picked (W11.41): the acceptance sent once, the
@@ -2020,46 +2040,41 @@ class Trader(Role):
                 worked.placement_id, accept, worked.code, worked.rfq_request, taking, asked
             )
         except VenueRefused as refused:
-            fact = self._telling.place(worked.placement_id)
-            fact.act = "report_placement_quote"
-            fact.asked = dict(
-                placement_id=worked.placement_id,
-                quote_id=picked,
-                outcome=ops.PLACEMENT_QUOTE_OUTCOME_EXPIRED,
-                raw_record=self._raw(refused.raw_key),
-                idempotency_key=f"quote:{picked}:refused",
-            )
-            await self._telling.tell(worked.placement_id)
+            expired = ops.PLACEMENT_QUOTE_OUTCOME_EXPIRED
+            await self._say_quote(worked, picked, expired, "refused", refused.raw_key)
             return
         except VenueUnanswered:
             self._unanswered(worked, placement)
             return
-        # Its order known first: outcomes whose report fails are recorded
-        # at the next poll that reads it (`quotes_said`).
         worked.venue_order_id = record.order_id
         await self._quote_outcomes(worked, key)
         await self._report_status(venue, worked, record, key)
 
     async def _quote_outcomes(self, worked: Worked, key: str) -> None:
         """The picked quote recorded accepted and every other open one not
-        picked, each under its own key, so a second recording is the
-        first: once its acceptance answered, or once its order is found."""
-        await self.report_placement_quote(
-            placement_id=worked.placement_id,
-            quote_id=worked.accepted,
-            outcome=ops.PLACEMENT_QUOTE_OUTCOME_ACCEPTED,
-            raw_record=self._raw(key),
-            idempotency_key=f"quote:{worked.accepted}:accepted",
-        )
-        for other in worked.others:
-            await self.report_placement_quote(
-                placement_id=worked.placement_id,
-                quote_id=other,
-                outcome=ops.PLACEMENT_QUOTE_OUTCOME_NOT_PICKED,
-                raw_record=self._raw(key),
-                idempotency_key=f"quote:{other}:not-picked",
-            )
+        picked, once its acceptance answered, or once its order is found: in
+        their turn among what the book is told of the placement."""
         worked.quotes_said = True
+        accepted = ops.PLACEMENT_QUOTE_OUTCOME_ACCEPTED
+        await self._say_quote(worked, worked.accepted, accepted, "accepted", key)
+        for other in worked.others:
+            not_picked = ops.PLACEMENT_QUOTE_OUTCOME_NOT_PICKED
+            await self._say_quote(worked, other, not_picked, "not-picked", key)
+
+    async def _say_quote(
+        self, worked: Worked, quote_id: str, outcome: int, word: str, key: str
+    ) -> None:
+        """What became of a quote, told the book as an event is (`_say`)."""
+        fact = self._telling.place(worked.placement_id)
+        fact.act = "report_placement_quote"
+        fact.asked = dict(
+            placement_id=worked.placement_id,
+            quote_id=quote_id,
+            outcome=outcome,
+            raw_record=self._raw(key),
+            idempotency_key=f"quote:{quote_id}:{word}",
+        )
+        await self._telling.tell(worked.placement_id)
 
     # ── Changing: a cancel or a replace ─────────────────────────────────
 
