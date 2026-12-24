@@ -912,6 +912,7 @@ async def follow(
     seed: bool | Collection[str],
     subjects: Sequence[str] | Callable[[], Sequence[str]] = (),
     reopen: asyncio.Event | None = None,
+    _opened: Callable[[], None] | None = None,
 ) -> None:
     """Hear the rows given a handler until cancelled: the one stream every
     role class registered on the plugin hears through (SDK 0.35).
@@ -999,6 +1000,8 @@ async def follow(
                             pass
                         break
                     await asyncio.sleep(REFUSAL_WAIT_SECONDS / REFUSAL_WAIT_TICKS)
+                if _opened is not None:
+                    _opened()
                 again = started
                 async with follower.lock:
                     if not started:

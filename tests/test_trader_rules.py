@@ -5,6 +5,7 @@ as a standing state, and nothing failing unseen."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
@@ -13,25 +14,33 @@ from types import SimpleNamespace
 from typing import Any
 
 import grpc
+import pytest
 
+from meridian._run import _Hearing
+from meridian.errors import MeridianError
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles import connectivity
 from meridian.roles.connectivity import (
     Sent,
     VenueOrder,
+    VenueRefused,
     VenueUnanswered,
+    testing,
 )
 from meridian.suites import Recorder
 from test_connectivity_trader import FakeVenue
 from test_fills_read_from_the_book import (
     OVERLOADED,
     PLC,
+    TWO,
     Keyed,
     placed_rig,
     polled,
     refused,
 )
+from test_step_3d_once import _picked, _rfq_rig
 from test_trader_after_failures import (
+    AFTER_ACCEPT,
     ended,
     outside_rig,
     restarted,
@@ -321,3 +330,242 @@ def test_an_end_the_book_keeps_unplaced_is_sent_again() -> None:
     assert PLC in rig.trader.shown.error
     run(rig.poll(3))
     assert ended(rig) == 3 and not rig.trader.shown.error
+
+
+# ── A trading stop, a standing state ──────────────────────────────────────
+
+
+def replacing(rig: Any) -> Any:
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    held = testing.asking(held, REPLACE, limit_price=testing.money("231"))
+    rig.holds(held)
+    return rig.hear(held)
+
+
+def test_a_stop_heard_while_an_order_is_replaced_cancels_the_new_one() -> None:
+    rig = slow("replace")
+
+    async def held() -> None:
+        change = asyncio.ensure_future(replacing(rig))
+        await until(lambda: ("replace", "1") in rig.fake.asked)
+        await rig.instruct(STOP)
+        rig.fake.reply.set()
+        await change
+
+    run(held())
+    assert cancels(rig) == ["1", "2"]
+
+
+def test_a_replace_asked_for_under_a_stop_waits_for_its_end() -> None:
+    rig = slow()
+
+    def refusing(code: str, order_id: str) -> str:
+        raise VenueRefused("422", "too late", "")
+
+    rig.fake.cancel = refusing
+    run(rig.instruct(STOP))
+    run(replacing(rig))
+    run(rig.poll())
+    assert ("replace", "1") not in rig.fake.asked
+    run(rig.instruct(ACTIVE))
+    run(rig.poll())
+    assert ("replace", "1") in rig.fake.asked
+
+
+def test_no_delivery_waits_for_a_poll() -> None:
+    """Through the one stream, a delivery at a time: a fill's, then a stop, a
+    second and its lift, while a poll holds the Trader."""
+    rig = outside_rig("2")
+    placed_rig(rig)
+    oid = next(o for o in rig.fake.held if o != "90")
+    hearing = _Hearing(rig.trader.plugin, [rig.trader])
+    fill = ops.Execution(venue_order_id="90", state=ops.EXECUTION_STATE_MATCHED,
+                         placement_id=AFTER_ACCEPT)  # fmt: skip
+    deliveries: list[tuple[str, Any]] = [
+        ("ExecutionRecorded", ops.ExecutionRecordedEvent(execution=fill)),
+        ("PlacementChanged", ops.PlacementChangedEvent(placement=rig.placement(TWO))),
+        *(
+            ("TradingInstructionChanged", ops.TradingInstructionChangedEvent(instruction=i))
+            for i in (instruction(), instruction(account="ACC-other"), instruction(ACTIVE))
+        ),
+    ]
+
+    async def held() -> None:
+        async with rig.trader._lock:
+            for row, message in deliveries:
+                await asyncio.wait_for(hearing.handler(row)(heard(message)), 2)
+            assert cancels(rig) == [oid]
+
+    run(held())
+
+
+@pytest.mark.parametrize("how", ["refused", "unanswered", "raising"])
+def test_a_stop_cancels_an_order_whose_asked_for_cancel_failed(how: str) -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    failed = {
+        "refused": VenueRefused("422", "too soon", ""),
+        "unanswered": VenueUnanswered("timed out", ""),
+        "raising": RuntimeError("the adapter"),
+    }
+    taken, left = rig.fake.cancel, [failed[how]]
+
+    def cancel(code: str, order_id: str) -> str:
+        if left:
+            rig.fake.asked.append(("cancel", order_id))
+            raise left.pop()
+        return taken(code, order_id)
+
+    rig.fake.cancel = cancel  # type: ignore[method-assign]
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    rig.holds(held)
+    run(rig.hear(testing.asking(held, CANCEL)))
+    run(rig.instruct(STOP))
+    assert cancels(rig) == ["1", "1"]
+
+
+def test_a_second_cancel_is_sent_after_the_venue_refused_the_first() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+
+    def refusing(code: str, order_id: str) -> str:
+        raise VenueRefused("422", "too soon", "")
+
+    rig.fake.cancel = refusing  # type: ignore[method-assign]
+    held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+    rig.holds(held)
+    run(rig.hear(testing.asking(held, CANCEL, "CRQ-1")))
+    del rig.fake.cancel
+    run(rig.hear(testing.asking(held, CANCEL, "CRQ-2")))
+    assert cancels(rig) == ["1"]
+
+
+def test_a_stop_heard_during_the_start_holds_what_the_start_finds() -> None:
+    rig = Keyed(Recorder("broker"))
+    rig.holds(rig.placement())
+    rig.trader.started.clear()
+
+    async def starting() -> None:
+        stop = ops.TradingInstructionChangedEvent(instruction=instruction())
+        await rig.trader.on_trading_instruction_changed(heard(stop))
+        await rig.trader.start()
+
+    run(starting())
+    assert not rig.fake.asked and PLC in rig.trader.held
+
+
+def test_a_stop_set_before_the_stream_opened_is_read_once_it_is() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    hearing = _Hearing(rig.trader.plugin, [rig.trader])
+    listed = [
+        ops.ListTradingInstructionsResult(next_cursor="more"),
+        ops.ListTradingInstructionsResult(instructions=[instruction(at=5)]),
+    ]
+    rig.recorder.answer("ListTradingInstructions", lambda a: listed[bool(a.cursor)])
+    hearing.opened()
+    run(rig.poll())
+    assert cancels(rig) == ["1"]
+
+
+def test_an_older_read_does_not_undo_an_instruction_heard() -> None:
+    rig = Keyed(Recorder("broker"))
+    rig.trader._hold(instruction(at=7))
+    rig.trader._hold(instruction(ACTIVE, at=9))
+    rig.trader._hold(instruction(at=7))
+    assert rig.trader.in_force(testing.ACCOUNT) is None
+
+
+def test_an_order_the_venue_does_not_list_is_asked_about_again() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+
+    def lost(code: str, order_id: str) -> str:
+        rig.fake.asked.append(("cancel", order_id))
+        raise VenueUnanswered("timed out", "")
+
+    rig.fake.cancel = lost  # type: ignore[method-assign]
+    run(rig.instruct(STOP))
+    rig.fake.orders = lambda code: ([], "")  # type: ignore[method-assign]
+    run(rig.poll(2))
+    assert len(cancels(rig)) >= 3
+
+
+def test_no_quote_is_accepted_under_a_stop(tmp_path: Path) -> None:
+    async def go() -> None:
+        rig = _rfq_rig(tmp_path / "sent.json")
+        held = rig.placement(placement_type=ops.PLACEMENT_TYPE_RFQ)
+        rig.holds(held, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
+        await rig.hear(held)
+        await rig.instruct(STOP)
+        picked = _picked(held)
+        rig.holds(picked, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
+        await rig.hear(picked)
+        await rig.poll()
+        assert rig.venue.accepted == []
+        await rig.instruct(ACTIVE)
+        await rig.poll()
+        assert rig.venue.accepted == ["Q-B"]
+
+    run(go())
+
+
+def test_a_placement_held_is_sent_though_the_read_at_the_lift_failed() -> None:
+    rig = Keyed(Recorder("broker"))
+    run(rig.instruct(STOP))
+    placed_rig(rig)
+    rig.recorder.answer("ListOrders", _raising(refused(*OVERLOADED)))
+    with contextlib.suppress(MeridianError):
+        run(rig.instruct(ACTIVE))
+    rig.recorder.answer("ListOrders", rig._listed)
+    run(rig.poll(2))
+    assert ("place", PLC) in rig.fake.asked
+
+
+def test_an_accept_heard_as_its_fill_is_under_an_accounts_stop() -> None:
+    rig = outside_rig()
+    states(rig.fake, "90", "5", "230")
+    run(rig.poll())
+    for each in rig.executions:
+        each.placement_id, each.account_id = AFTER_ACCEPT, testing.ACCOUNT
+        each.state = ops.EXECUTION_STATE_MATCHED
+    stop = instruction(account=testing.ACCOUNT)
+    run(rig.trader.on_trading_instruction_changed(
+        heard(ops.TradingInstructionChangedEvent(instruction=stop))
+    ))  # fmt: skip
+    fill = ops.ExecutionRecordedEvent(execution=rig.executions[0])
+    run(rig.trader.on_execution_recorded(heard(fill)))
+    run(rig.poll())
+    assert cancels(rig) == ["90"]
+
+
+def test_a_delivery_not_taken_up_is_found_again_from_the_book() -> None:
+    rig = Keyed(Recorder("broker"))
+    held = rig.placement()
+    rig.holds(held)
+
+    async def stopping() -> None:
+        async with rig.trader._lock:
+            await asyncio.wait_for(rig.hear(held), 2)
+        await rig.trader.on_stop()
+        assert not rig.fake.asked
+        await rig.trader.start()
+
+    run(stopping())
+    assert rig.fake.asked == [("place", PLC)]
+
+
+def test_a_running_trader_takes_up_a_delivery_without_waiting_for_a_poll() -> None:
+    rig = Keyed(Recorder("broker"))
+    rig.trader.poll_seconds = 60.0
+    held = rig.placement()
+
+    async def running() -> None:
+        work = asyncio.ensure_future(rig.trader.run())
+        await until(lambda: rig.trader.shown.last_poll is not None)
+        rig.holds(held)
+        await rig.hear(held)
+        await until(lambda: rig.fake.asked == [("place", PLC)])
+        work.cancel()
+
+    run(running())

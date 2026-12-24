@@ -1398,8 +1398,7 @@ def test_an_rfq_acceptances_quote_outcomes_failing_are_recorded_at_the_next_poll
             return await record(**kw)
 
         rig.trader.report_placement_quote = once_failing
-        with pytest.raises(MeridianError):
-            await rig.hear(_picked(held))
+        await rig.hear(_picked(held))
         assert rig.venue.accepted == ["Q-B"]
         rig.venue.orders = lambda code: (
             [VenueOrder("V-RFQ-1", held.placement_id, "open", placed_at=testing.NOW)],

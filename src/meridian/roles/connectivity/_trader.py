@@ -890,6 +890,18 @@ class Trader(Role):
         self._sent = sent if sent is not None else Sent(None)
         self.enabled = enabled if enabled is not None else Sent(None)
         self.instructions: dict[tuple[Any, ...], ops.TradingInstruction] = {}
+        #: Each target's last instruction's place in the journal, one lifted
+        #: too: a read older than what was heard changes nothing.
+        self._instructed: dict[tuple[Any, ...], ops.JournalRef] = {}
+        #: The instructions are to be read again: the stream opened, and one
+        #: set before it did was not heard.
+        self._reread = False
+        #: Placements, and accepts by their fills, heard and not taken up. A
+        #: process that stops first loses them: the next finds each in the
+        #: book it reads on start.
+        self._heard: dict[str, ops.Placement] = {}
+        self._awake = asyncio.Event()
+        self._running = False
         self.working: dict[str, Worked] = {}
         self.held: dict[str, ops.Placement] = {}
         self.decided: set[str] = set()
@@ -1001,10 +1013,9 @@ class Trader(Role):
     async def start(self) -> None:
         """On start: the instructions in force, its placements' orders, to
         work again what it was working; then its catalogue."""
-        listed = await self.list_trading_instructions()
-        for instruction in listed.instructions:
-            self._hold(instruction)
+        await self._read_instructions()
         await self.catch_up(since=None)
+        await self._settle()
         await self.publish(fresh=True)
 
     async def catch_up(self, since: ops.Watermark | None) -> None:
@@ -1284,65 +1295,96 @@ class Trader(Role):
 
     # ── Hearing ─────────────────────────────────────────────────────────
 
+    # The deliveries come one at a time, so a handler that waited would keep a
+    # stop behind it unheard: each is noted, and taken up by the running
+    # Trader once it is free, or here where it is free and not running.
+
     async def on_placement_changed(self, heard: Any) -> None:
         placement: ops.Placement = heard.message.placement
         if placement.connectivity_instance_id != self.me or not self.started.is_set():
             return
-        async with self._lock:
-            try:
-                await self._resume(placement, None)
-            except MeridianError as failed:
-                if self.watermark is None:
-                    raise
-                log.warning("%s: read at the next poll: %s", placement.placement_id, failed)
+        self._heard[placement.placement_id] = placement
+        await self._take_up_now()
 
     async def on_execution_recorded(self, heard: Any) -> None:
         """An execution this plugin reported, as the book recorded it
         (contract v23): an accept's placement adopted where the placement's
         delivery has not come yet; a DK said, the venue told nothing."""
         execution: ops.Execution = heard.message.execution
-        if not self.started.is_set():
+        held = self.watched.orders.get(execution.venue_order_id)
+        if held is None or not self.started.is_set():
             return
-        async with self._lock:
-            held = self.watched.orders.get(execution.venue_order_id)
-            if held is None:
-                return
-            if execution.state == ops.EXECUTION_STATE_DONT_KNOW:
-                log.info(
-                    "%s: %s answered DK (%s): the venue takes no acknowledgement, so it is "
-                    "told nothing; a later fill is reported on no placement again",
-                    held.venue_order_id,
-                    execution.execution_id,
-                    ops.DkReason.Name(execution.dk_reason),
-                )
-            elif (
-                execution.state == ops.EXECUTION_STATE_MATCHED
-                and execution.placement_id
-                and not held.adopted
-            ):
-                await self._adopt(
-                    ops.Placement(
-                        placement_id=execution.placement_id,
-                        order_id=execution.order_id,
-                        connectivity_instance_id=self.me,
-                        venue_order_id=execution.venue_order_id,
-                        venue_account_code=held.code,
-                    )
-                )
+        if execution.state == ops.EXECUTION_STATE_DONT_KNOW:
+            log.info(
+                "%s: %s answered DK (%s): the venue takes no acknowledgement, so it is "
+                "told nothing; a later fill is reported on no placement again",
+                held.venue_order_id,
+                execution.execution_id,
+                ops.DkReason.Name(execution.dk_reason),
+            )
+        elif (
+            execution.state == ops.EXECUTION_STATE_MATCHED
+            and execution.placement_id
+            and not held.adopted
+        ):
+            self._heard.setdefault(
+                execution.placement_id,
+                ops.Placement(
+                    placement_id=execution.placement_id,
+                    order_id=execution.order_id,
+                    account_id=execution.account_id,
+                    connectivity_instance_id=self.me,
+                    venue_order_id=execution.venue_order_id,
+                    venue_account_code=held.code,
+                    status=ops.PlacementStatus(state=ops.PLACEMENT_STATE_FILLED),
+                ),
+            )
+            await self._take_up_now()
 
     async def on_trading_instruction_changed(self, heard: Any) -> None:
-        instruction: ops.TradingInstruction = heard.message.instruction
+        # In force at once, before the start is over too, and a stop's cancels
+        # sent, whatever the Trader waits on meanwhile.
+        self._hold(heard.message.instruction)
         if not self.started.is_set():
-            # Read on start, with every instruction in force.
             return
-        # In force at once, and a stop's cancels sent, whatever a poll waits
-        # on meanwhile.
-        self._hold(instruction)
-        if instruction.value == ops.TRADING_INSTRUCTION_VALUE_STOP:
-            await self._stop(instruction)
-        elif instruction.value == ops.TRADING_INSTRUCTION_VALUE_ACTIVE:
-            async with self._lock:
-                await self._release_held()
+        await self._under_stops()
+        await self._take_up_now()
+
+    def _stream_opened(self) -> None:
+        self._reread = True
+        self._awake.set()
+
+    async def _take_up_now(self) -> None:
+        if self._running or self._lock.locked():
+            self._awake.set()
+            return
+        async with self._lock:
+            await self._take_up()
+            await self._settle()
+
+    async def _take_up(self) -> None:
+        """What was heard, worked on; what fails is kept for the next poll."""
+        if self._reread:
+            try:
+                await self._read_instructions()
+            except MeridianError as failed:
+                log.warning("the trading instructions were not read: %s", failed)
+        await self._release_held()
+        for pid, placement in list(self._heard.items()):
+            del self._heard[pid]
+            try:
+                await self._resume(placement, None)
+            except BaseException as failed:
+                self._heard.setdefault(pid, placement)
+                if not isinstance(failed, MeridianError):
+                    raise
+                log.warning("%s: read at the next poll: %s", pid, failed)
+
+    async def _settle(self) -> None:
+        """What every act and read ends with: each order held to the stops,
+        and the book told of the cancels they made."""
+        await self._under_stops()
+        await self._telling.tell_new()
 
     @staticmethod
     def _key(instruction: ops.TradingInstruction) -> tuple[Any, ...]:
@@ -1356,8 +1398,33 @@ class Trader(Role):
             instruction.setter_level,
         )
 
+    async def _read_instructions(self) -> None:
+        """Every instruction in force, to the last page; one held that the
+        read has passed and does not list was lifted."""
+        listed: set[tuple[Any, ...]] = set()
+        cursor, reached = "", dict[str, int]()
+        while True:
+            read = await self.list_trading_instructions(cursor=cursor)
+            for instruction in read.instructions:
+                listed.add(self._key(instruction))
+                self._hold(instruction)
+            reached = {p.partition: p.sequence for p in read.watermark.partitions}
+            if not read.next_cursor or read.next_cursor == cursor:
+                break
+            cursor = read.next_cursor
+        for key in self.instructions.keys() - listed:
+            at = self._instructed.get(key)
+            if at is not None and 0 < at.sequence <= reached.get(at.partition, 0):
+                del self.instructions[key]
+        self._reread = False
+
     def _hold(self, instruction: ops.TradingInstruction) -> None:
-        key = self._key(instruction)
+        key, at = self._key(instruction), instruction.last_change
+        before = self._instructed.get(key)
+        same = before is not None and before.partition == at.partition
+        if before is not None and same and 0 < at.sequence < before.sequence:
+            return
+        self._instructed[key] = at
         if instruction.value in HOLDING:
             self.instructions[key] = instruction
         else:
@@ -1381,56 +1448,62 @@ class Trader(Role):
         binding.sort(key=lambda i: i.value != ops.TRADING_INSTRUCTION_VALUE_STOP)
         return binding[0] if binding else None
 
-    async def _stop(self, instruction: ops.TradingInstruction) -> None:
-        """A stop's cancels, at the venue at once, each reported as a fact
-        naming the stop's entry once all are sent, never waiting for the
-        book."""
-        accounts: dict[str, str] | None = None
+    def _stopped(self, account_id: str) -> bool:
+        binding = self.in_force(account_id)
+        return binding is not None and binding.value == ops.TRADING_INSTRUCTION_VALUE_STOP
+
+    async def _stop_on(self, worked: Worked) -> ops.TradingInstruction | None:
+        """The stop that binds a placement's account. Where its account is not
+        known, nor can be read, any stop does."""
+        stops = [
+            i
+            for i in self.instructions.values()
+            if i.value == ops.TRADING_INSTRUCTION_VALUE_STOP
+        ]
+        if stops and not worked.account_id:
+            with contextlib.suppress(MeridianError):
+                order = await self._order_of(ops.Placement(order_id=worked.order_id))
+                worked.account_id = str(order.account_id) if order is not None else ""
+        account = worked.account_id
+        return next((i for i in stops if self._covers(i, account or i.target.account_id)), None)
+
+    async def _under_stops(self) -> None:
+        """A stop is a standing state: while one binds an account, each order
+        known to work there has a cancel the venue has taken, or one is asked
+        for now, the first time or again."""
         for worked in list(self.working.values()):
-            if worked.ended or worked.cancel_sent:
-                continue
-            account = worked.account_id
-            if not account:
-                if accounts is None:
-                    accounts = {}
-                    with contextlib.suppress(MeridianError):
-                        async for listed in self._book():
-                            accounts |= {o.order_id: str(o.account_id) for o in listed.orders}
-                account = accounts.get(worked.order_id, "")
-            if account and not self._covers(instruction, account):
-                continue
-            await self._cancel(worked, cause=instruction.entry, reason="a stop is in force")
-        async with self._lock:
-            await self._telling.tell_new()
+            await self._under_stop(worked)
 
     async def _under_stop(self, worked: Worked) -> None:
-        """A placement worked, its venue order known, while a stop binds its
-        account -- one sent before this pod heard it, say: cancelled at the
-        venue as the stop's own cancels are."""
-        if worked.ended or worked.cancel_sent or not worked.venue_order_id:
-            return
-        binding = self.in_force(worked.account_id)
-        if binding is None or binding.value != ops.TRADING_INSTRUCTION_VALUE_STOP:
-            return
-        await self._cancel(worked, cause=binding.entry, reason="a stop is in force")
-        await self._telling.tell(worked.placement_id)
+        """One order held to the stops. The book is told by whoever holds the
+        Trader (`_settle`), never here: a stop does not wait for it."""
+        stop = await self._stop_on(worked)
+        while stop is not None and worked.venue_order_id:
+            order = worked.venue_order_id
+            if (
+                worked.ended
+                or worked.ending
+                or worked.cancel_sent
+                or worked.cancelling == order
+            ):
+                return
+            await self._cancel(worked, cause=stop.entry, reason="a stop is in force")
+            if worked.venue_order_id == order:
+                return
 
     async def _release_held(self) -> None:
-        for placement_id, placement in list(self.held.items()):
-            if self.in_force(placement.account_id) is not None:
+        """Each placement held back that no instruction binds now, read from
+        the book as it stands and taken up; one not read stays held."""
+        for pid, placement in list(self.held.items()):
+            if self._unsafe or self.in_force(placement.account_id) is not None:
                 continue
-            self.held.pop(placement_id, None)
-            order = await self._order_of(placement)
-            current = next(
-                (
-                    p
-                    for p in (order.placements if order else ())
-                    if p.placement_id == placement_id
-                ),
-                placement,
-            )
-            if current.status.state == ops.PLACEMENT_STATE_QUEUED:
-                await self.on_queued(current, order)
+            try:
+                order = await self._order_of(placement)
+            except MeridianError as failed:
+                log.warning("%s: held until it is read: %s", pid, failed)
+                continue
+            self.held.pop(pid, None)
+            self._heard.setdefault(pid, _current(order, placement))
 
     # ── Sending ─────────────────────────────────────────────────────────
 
@@ -1451,7 +1524,11 @@ class Trader(Role):
             self.held[pid] = placement
             log.info("holding %s back: trading is paused or stopped", pid)
             return
-        order = order if order is not None else await self._order_of(placement)
+        if order is None:
+            order = await self._order_of(placement)
+            if _current(order, placement).status.state != ops.PLACEMENT_STATE_QUEUED:
+                # Moved on in the book since it was heard.
+                return
         venue = self._venue()
         if order is None or venue is None:
             return
@@ -1803,6 +1880,10 @@ class Trader(Role):
             for other in placement.quotes
             if other.quote_id != picked and other.outcome == ops.PLACEMENT_QUOTE_OUTCOME_OPEN
         )
+        if self.in_force(placement.account_id) is not None:
+            self.held[worked.placement_id] = placement
+            log.info("%s: not accepted yet: trading is held", worked.placement_id)
+            return
         noted = f"accept:{worked.placement_id}:{picked}"
         if worked.asked is None and not worked.symbol and noted not in self._sent:
             # Never accepted under no symbol: the symbol its request was sent
@@ -1811,22 +1892,23 @@ class Trader(Role):
                 log.warning("%s: not accepted, its symbol not known", worked.placement_id)
             worked.no_symbol = True
             return
+        asked = worked.asked
+        if asked is None and noted not in self._sent:
+            order = await self._order_of(placement)
+            if order is None or self.in_force(placement.account_id) is not None:
+                self.held[worked.placement_id] = placement
+                return
+            asked = _asked(placement, order, worked.symbol)
         # The acceptance makes the venue's order, so it is noted as a send is
         # (0.37.0): never sent again after a restart, nor by a second pod in
         # a takeover's lapse; its order is then found by the placement's ID,
         # and said outcome unknown once while it is not. Accepted once noted:
         # a note that fails leaves the pick to be heard again.
-        if noted in self._sent or not self._sent.note(noted):
+        if asked is None or noted in self._sent or not self._sent.note(noted):
             worked.accepted = picked
             self._unanswered(worked, placement)
             return
         worked.accepted = picked
-        asked = worked.asked
-        if asked is None:
-            order = await self._order_of(placement)
-            if order is None:
-                return
-            asked = _asked(placement, order, worked.symbol)
         said = VenueQuote(
             dealer=quote.dealer_id,
             dealer_quote_id=dealer_quote_id,
@@ -1901,6 +1983,10 @@ class Trader(Role):
             # Read before the change is taken as heard: a read that fails has
             # it heard again.
             order = await self._order_of(placement)
+        if ops.PLACEMENT_CHANGE_KIND_CANCEL not in kinds and self._stopped(worked.account_id):
+            self.held[worked.placement_id] = placement
+            log.info("%s: not replaced: a stop is in force", worked.placement_id)
+            return
         worked.changes.update(request.change_request_id for request in pending)
         if ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds:
             worked.cancel_asked = True
@@ -1945,7 +2031,8 @@ class Trader(Role):
         except Exception as failed:
             log.warning("%s: the cancel failed: %s", pid, said(failed))
         finally:
-            worked.cancelling = ""
+            if worked.cancelling == order:
+                worked.cancelling = ""
             if fact is not None and not taken:
                 self._telling.give_up(fact)
         if taken and worked.venue_order_id == order:
@@ -2069,6 +2156,7 @@ class Trader(Role):
             ),
             raw_record=self._raw(key),
         )
+        await self._under_stop(worked)
 
     async def _change_refused(
         self,
@@ -2100,59 +2188,65 @@ class Trader(Role):
     async def poll(self) -> None:
         """One poll: each fill and bust the book has not answered, sent
         again; the book's placements changed since the last (a backstop for
-        a delivery lost); then each account's orders at the venue."""
+        a delivery lost); then each account's orders at the venue; and each
+        order held to the stops, whatever could not be read."""
         async with self._lock:
-            await self._send_kept()
-            self._patience = _BOOK_SECONDS
-            await self._telling.tell_again()
-            venue = self._venue()
-            if venue is None:
-                return
-            unread = ""
-            if self.watermark is not None:
-                try:
-                    await self.catch_up(since=self.watermark)
-                except MeridianError as failed:
-                    # Read again at the next poll: the venue is read, and a
-                    # stop's cancels sent, all the same.
-                    unread = said(failed)
-                    log.warning("the book's changes were not read: %s", failed)
-            for accepted in list(self._accepted.values()):
-                await self._adopt(accepted)
-            watched = {w.code for w in self.working.values() if _followed(w)}
-            codes = sorted(watched | (self.mapped() & set(await self._reached(venue))))
-            for code in codes:
-                began = self._now()
-                if code in self.mapped() and code not in self.watched.since:
-                    self._first_read.add(code)
-                try:
-                    orders, key = await self._call(venue.orders, code)
-                except (VenueRefused, VenueUnanswered) as failed:
-                    unread = unread or str(failed)
-                    log.warning("%s: the orders were not read: %s", code, failed)
-                    continue
-                await self._read_orders(venue, code, orders, key)
-                if code in self._first_read:
-                    # First watched once read to its end: a read that failed
-                    # leaves what its orders had filled their history.
-                    self.watched.first(code, began)
-                    self._first_read.discard(code)
-            for worked in list(self.working.values()):
-                if worked.rfq_request and not worked.accepted:
-                    with self._apart(worked.placement_id):
-                        await self._quotes(venue, worked)
-            await self._charges(venue)
-            self.shown = Shown(
-                working=sum(1 for w in self.working.values() if not w.ended),
-                held=len(self.held),
-                unknown=sum(1 for w in self.working.values() if w.unknown or w.unanswered),
-                last_poll=self._now(),
-                error="; ".join(
-                    filter(
-                        None, (self._unsafe or unread, self._said_unbooked(), self._said_owed())
-                    )
-                ),
-            )
+            try:
+                await self._polled()
+            finally:
+                await self._settle()
+
+    async def _polled(self) -> None:
+        await self._send_kept()
+        self._patience = _BOOK_SECONDS
+        await self._telling.tell_again()
+        await self._take_up()
+        venue = self._venue()
+        if venue is None:
+            return
+        unread = ""
+        if self.watermark is not None:
+            try:
+                await self.catch_up(since=self.watermark)
+            except MeridianError as failed:
+                # Read again at the next poll: the venue is read, and a
+                # stop's cancels sent, all the same.
+                unread = said(failed)
+                log.warning("the book's changes were not read: %s", failed)
+        for accepted in list(self._accepted.values()):
+            await self._adopt(accepted)
+        watched = {w.code for w in self.working.values() if _followed(w)}
+        codes = sorted(watched | (self.mapped() & set(await self._reached(venue))))
+        for code in codes:
+            began = self._now()
+            if code in self.mapped() and code not in self.watched.since:
+                self._first_read.add(code)
+            try:
+                orders, key = await self._call(venue.orders, code)
+            except (VenueRefused, VenueUnanswered) as failed:
+                unread = unread or str(failed)
+                log.warning("%s: the orders were not read: %s", code, failed)
+                continue
+            await self._read_orders(venue, code, orders, key)
+            if code in self._first_read:
+                # First watched once read to its end: a read that failed
+                # leaves what its orders had filled their history.
+                self.watched.first(code, began)
+                self._first_read.discard(code)
+        for worked in list(self.working.values()):
+            if worked.rfq_request and not worked.accepted:
+                with self._apart(worked.placement_id):
+                    await self._quotes(venue, worked)
+        await self._charges(venue)
+        self.shown = Shown(
+            working=sum(1 for w in self.working.values() if not w.ended),
+            held=len(self.held),
+            unknown=sum(1 for w in self.working.values() if w.unknown or w.unanswered),
+            last_poll=self._now(),
+            error="; ".join(
+                filter(None, (self._unsafe or unread, self._said_unbooked(), self._said_owed()))
+            ),
+        )
 
     @contextlib.contextmanager
     def _apart(self, pid: str) -> Iterator[None]:
@@ -2251,7 +2345,6 @@ class Trader(Role):
         if ended and listed and whole:
             # Looked at for a bust: read, and the book held to it.
             worked.ended_polls += 1
-        await self._under_stop(worked)
 
     async def _say_unknown(self, worked: Worked, key: str) -> None:
         """A placement noted as sent, by another pod or an earlier process,
@@ -2668,6 +2761,7 @@ class Trader(Role):
                 )
                 await self._replaced(worked, record, quantity, limit, key)
             await self._report_status(venue, worked, record, key, None, fill)
+            await self._settle()
 
     async def _report_status(
         self,
@@ -3395,6 +3489,8 @@ class Trader(Role):
         self.decided.clear()
         self.venue_orders.clear()
         self.instructions.clear()
+        self._instructed.clear()
+        self._heard.clear()
         self.published.clear()
         self.watermark = None
         self._first_read = set()
@@ -3442,20 +3538,49 @@ class Trader(Role):
         cancelled. Placements and instructions are heard meanwhile
         (`on_placement_changed`, `on_trading_instruction_changed`,
         `on_execution_recorded`)."""
-        if not self.started.is_set():
-            while self._venue() is None:
-                await asyncio.sleep(1)
-            await self.start()
-            self.started.set()
-        while True:
-            try:
-                await self.poll()
-                await self.publish()
-            except MeridianError as failed:
-                self.shown.error = str(failed)
-                log.warning("this poll stopped: %s", failed)
-            every = self.poll_seconds
-            await asyncio.sleep(every() if callable(every) else every)
+        self._running = True
+        try:
+            if not self.started.is_set():
+                while self._venue() is None:
+                    await asyncio.sleep(1)
+                await self.start()
+                self.started.set()
+            while True:
+                try:
+                    await self.poll()
+                    await self.publish()
+                except MeridianError as failed:
+                    self.shown.error = str(failed)
+                    log.warning("this poll stopped: %s", failed)
+                every = self.poll_seconds
+                await self._until_due(every() if callable(every) else every)
+        finally:
+            self._running = False
+
+    async def _until_due(self, seconds: float) -> None:
+        """Until the next poll, what is heard taken up as it comes."""
+        due = asyncio.ensure_future(asyncio.sleep(seconds))
+        try:
+            while not due.done():
+                woken = asyncio.ensure_future(self._awake.wait())
+                try:
+                    await asyncio.wait({due, woken}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    woken.cancel()
+                if self._awake.is_set():
+                    self._awake.clear()
+                    async with self._lock:
+                        await self._take_up()
+                        await self._settle()
+            await due
+        finally:
+            due.cancel()
+
+
+def _current(order: ops.Order | None, placement: ops.Placement) -> ops.Placement:
+    """A placement as its order's record holds it, else as it was heard."""
+    held = order.placements if order is not None else ()
+    return next((p for p in held if p.placement_id == placement.placement_id), placement)
 
 
 def _followed(worked: Worked) -> bool:

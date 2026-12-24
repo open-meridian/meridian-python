@@ -112,6 +112,10 @@ class RoleBase(ABC):  # noqa: B024 - abstract through each role's required event
         self._role_plugin = plugin
         self._role_hear_again = hear_again
 
+    def _stream_opened(self) -> None:
+        """The one stream opened: a class that is not seeded reads again what
+        may have changed since it started."""
+
     async def _operate(
         self, method: Callable[[Any], Awaitable[_Answer]], params: Any
     ) -> _Answer:

@@ -340,7 +340,13 @@ class _Hearing:
             seed=self.seeded,
             subjects=self.subjects,
             reopen=self.reopen,
+            _opened=self.opened,
         )
+
+    def opened(self) -> None:
+        """The stream is open, or open again: what changes now is heard."""
+        for role in self.roles:
+            role._stream_opened()
 
 
 class _Running:
