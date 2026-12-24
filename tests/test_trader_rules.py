@@ -650,17 +650,17 @@ def test_an_order_filled_then_taken_back_and_rejected_has_its_end_told() -> None
         assert said == ["REJECTED"], left
 
 
-@pytest.mark.xfail(strict=True, reason="REJECTED names no change: a design question")
 def test_a_change_refused_is_not_said_once_the_book_holds_none_open() -> None:
-    """Seed 14603: a replace taken and never answered, a second refused. The
-    first's report closes both in the book, so the second's refusal is the
-    placement's own rejection there while the order works."""
+    """Seed 14603: a replace taken and never answered, and a second the venue
+    would refuse. The first's report closes both in the book, where the
+    second's refusal would be the placement's own rejection while the order
+    works: it is not sent."""
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)
     held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
     first = testing.asking(held, REPLACE, limit_price=testing.money("231"))
     both = testing.asking(first, REPLACE, "CRQ-2", limit_price=testing.money("232"))
-    rig.holds(both)
+    rig.holds(first)
     failed = [VenueRefused("422", "refused", ""), VenueUnanswered("timed out", "")]
 
     def fails(code: str, order: Any, order_id: str, change: Any) -> Any:
@@ -670,9 +670,16 @@ def test_a_change_refused_is_not_said_once_the_book_holds_none_open() -> None:
     rig.fake.replace = fails  # type: ignore[method-assign]
     said = told(rig)
     run(rig.hear(first))
-    run(rig.poll())
+    rig.holds(both)
     run(rig.hear(both))
-    assert said == ["REPLACED"]
+    assert not said and "CRQ-2 is not sent yet" in rig.trader.shown.error
+    run(rig.poll())
+    for request in both.change_requests:
+        request.outcome = ops.CHANGE_REQUEST_OUTCOME_APPLIED
+    rig.holds(both)
+    run(rig.poll())
+    assert said == ["REPLACED"] and len(failed) == 1
+    assert "CRQ-2 was not sent" in rig.trader.shown.error
 
 
 def test_an_end_the_book_keeps_unplaced_is_sent_again() -> None:

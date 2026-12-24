@@ -40,8 +40,9 @@ book as it reads it:
   time alone, and the Trader's clock stands still here;
 - a person entering by hand a fill the book kept unplaced.
 
-Not modelled: requests for quotes, a replace that changes the quantity, a pause,
-sells, a second account, charges, and orders good only at once.
+Not modelled: requests for quotes, a replace that changes the quantity (see
+`test_trader_replaces.py`), a pause, sells, a second account, charges, and
+orders good only at once.
 """
 
 from __future__ import annotations
@@ -80,7 +81,7 @@ from meridian.roles.connectivity._telling import REFUSED_MOST
 from meridian.roles.connectivity._trader import ENDED_POLLS
 from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2
-from orders_as_core import ENDS, NONE, PENDING, UNKNOWN, Ledger, placement_state_live
+from orders_as_core import APPLIED, ENDS, NONE, PENDING, UNKNOWN, Ledger, placement_state_live
 from test_connectivity_trader import FakeVenue, Rig
 from trader_failures import FAILURES, NO_ANSWER, STATUS, VENUE_FAILS, raised
 
@@ -122,7 +123,13 @@ class Printed:
 
 
 class Exchange(FakeVenue):
-    """The venue: `held` is what it lists, `true` what happened."""
+    """The venue: `held` is what it lists, `true` what happened.
+
+    A replace makes a new order naming the one it replaced, as Alpaca documents
+    (docs.alpaca.markets/reference/patchorderbyorderid-1), or changes the
+    order in place. That a new order lists the rest, none of it filled, and
+    that a quantity no more than has filled is refused, no broker's
+    documentation read says."""
 
     statuses = {
         **FakeVenue.statuses,
@@ -132,6 +139,10 @@ class Exchange(FakeVenue):
         "done": connectivity.DONE_FOR_DAY,
     }
 
+    #: What the adapter declares: nothing, until a test or a sequence does.
+    replace_quantity = ""
+    quantity_left_out = False
+
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.true: dict[str, Printed] = {}
@@ -139,6 +150,8 @@ class Exchange(FakeVenue):
         self.tick = 0
         self.unread = 0
         self.read = False
+        #: Whether a read now is a poll's, not one before a replace.
+        self.polled = True
         self.seen: set[str] = set()
         self.new_orders = False
         self.places = 8
@@ -161,9 +174,13 @@ class Exchange(FakeVenue):
         #: Whether a cancel taken may never be carried out, and those not.
         self.forgets = False
         self.forgotten: set[str] = set()
-        #: Whether an order replaced has the quantity asked for, or keeps its
-        #: own.
-        self.exact = False
+        #: What a quantity stated on a replace truly is, whatever the adapter
+        #: declares: the order's `total`, or what it `leaves` to work.
+        self.counts = "total"
+        #: What each replace was asked with: the order, the figure stated (None
+        #: where none was), and the listing the Trader gave.
+        self.stated: list[tuple[str, Decimal | None, VenueOrder | None]] = []
+        self.limits: set[Decimal | None] = set()
         self.past: dict[str, list[VenueOrder]] = {}
         #: The placements a cancel was asked for by the `ems` that the venue
         #: has not answered since, having been asked: taken, or refused.
@@ -212,6 +229,9 @@ class Exchange(FakeVenue):
         return await self._reply("orders", self._listed)
 
     def _listed(self) -> tuple[list[VenueOrder], str]:
+        listed = [o for i, o in self.held.items() if i not in self.dropped]
+        if not self.polled:
+            return listed, self.keep("orders", {})
         if not self.read:
             self.read = True
             for order in self.true.values():
@@ -220,7 +240,6 @@ class Exchange(FakeVenue):
         for oid, order in self.true.items():
             order.filled_polls += oid in self.held and self.held[oid].status == "filled"
         self.seen = {o.order_id for o in self.held.values() if not self.works(o.order_id)}
-        listed = [o for i, o in self.held.items() if i not in self.dropped]
         return listed, self.keep("orders", {})
 
     def state(self, oid: str, *, last: bool = False, status: str = "") -> None:
@@ -267,14 +286,16 @@ class Exchange(FakeVenue):
         self.unanswered.discard(pid)
         return done
 
-    def replaced(self, oid: str) -> str:
-        """The order replaced by a new one for what is left of it."""
+    def replaced(self, oid: str, left: Decimal | None = None, limit: Any = None) -> str:
+        """The order replaced by a new one: for `left`, else what is left of
+        it, nothing of it filled."""
         now = str(len(self.held) + 1)
         held, at = self.held[oid], self.at()
-        left = (held.quantity or Decimal(0)) - held.filled
+        left = (held.quantity or Decimal(0)) - held.filled if left is None else left
         self.true[now] = Printed(self.true[oid].placement)
         self.held[now] = VenueOrder(now, "", "open", symbol="AAPL", side="buy", replaces=oid,
-                                    quantity=left, placed_at=at, updated_at=at)  # fmt: skip
+                                    quantity=left, limit=limit or held.limit, placed_at=at,
+                                    updated_at=at)  # fmt: skip
         self.held[oid] = replace(held, status="replaced", replaced_by=now, updated_at=at)
         return now
 
@@ -282,17 +303,34 @@ class Exchange(FakeVenue):
         self._sends(f"a replace of {order_id}")
         if not self.live(order_id):
             raise VenueRefused("422", "Order is not open", "")
+        held = self.held[order_id]
+        left_out = self.quantity_left_out and not change.quantity_changed
+        stated = None if self.replace_quantity == "none" or left_out else change.quantity
+        self.stated.append((order_id, stated, order))
+        self.limits.add(change.limit)
 
         def changed() -> Any:
-            if self.exact:
-                self.held[order_id] = replace(self.held[order_id], quantity=change.quantity)
+            if stated is None:
+                left = (held.quantity or NONE) - held.filled
+            else:
+                left = stated - held.filled if self.counts == "total" else stated
+            if left <= 0:
+                raise VenueRefused("422", "no more than has filled", "")
             if self.new_orders:
-                return self.held[self.replaced(order_id)], ""
-            now = replace(self.held[order_id], limit=change.limit, updated_at=self.at())
+                return self.held[self.replaced(order_id, left, change.limit)], ""
+            now = replace(held, quantity=held.filled + left, limit=change.limit,
+                          updated_at=self.at())  # fmt: skip
             self.held[order_id] = now
             return now, ""
 
         return await self._reply("replace", changed, self.true[order_id].placement)
+
+    def not_replaceable(self, change: Any) -> str:
+        return ""
+
+    def priced(self, oid: str, limit: str) -> VenueOrder:
+        """The order as listed, at another limit."""
+        return replace(self.held[oid], limit=Decimal(limit), updated_at=self.at())
 
     def live(self, oid: str) -> bool:
         return self.held[oid].status in WORKS[:2] and oid not in self.dropped
@@ -360,6 +398,20 @@ class Book(Ledger, Rig):
             recorder.answer(
                 row, lambda asked, row=row, works=works: self._call(row, works, asked)
             )
+
+    def make(self) -> Any:
+        trader = super().make()
+        listed = trader._listed
+
+        async def before_a_replace(*asked: Any) -> Any:
+            self.fake.polled = False
+            try:
+                return await listed(*asked)
+            finally:
+                self.fake.polled = True
+
+        trader._listed = before_a_replace  # type: ignore[method-assign]
+        return trader
 
     def _call(self, row: str, works: Any, asked: Any) -> Any:
         named = getattr(asked, "placement_id", "") or getattr(asked, "venue_order_id", "")
@@ -533,6 +585,17 @@ class Book(Ledger, Rig):
         self.trader.started.clear()
 
 
+#: What the venue's replace counts, one a sequence by its seed: as declared
+#: ("" for not), as it truly is, and whether an unchanged quantity is left out.
+COUNTED = (
+    ("", "total", True),
+    ("total", "total", True),
+    ("", "leaves", False),
+    ("none", "total", False),
+    ("leaves", "leaves", False),
+    ("total", "total", False),
+    ("", "total", False),
+)
 #: What a sequence may use, each drawn or not as a whole.
 STEPS_OF = {
     "outside": ("outside",),
@@ -596,15 +659,15 @@ KNOWN = {
                      ("standing", "refused"), 832, "10 open in the book, 0 works"),
     "1741": Known("an order rejected with a change open",
                   ("standing", "replace"), 34, "10 open in the book, 0 works"),
-    "part": Known("a replace of an order that is part of its placement asks for the whole",
-                  ("replace",), 21, "working at the venue of 10 ordered"),
-    "14603": Known("a replace refused while an unanswered one is open",
-                   ("replaces fail", "replace", "overlap"), 2050,
-                   "working at the venue of 10 ordered"),
 }  # fmt: skip
 
 #: Those fixed since, each with the seed that showed it and what was said.
 FIXED = {
+    "14603": Known("a replace refused while an unanswered one is open",
+                   ("replaces fail", "replace", "overlap"), 2050,
+                   "working at the venue of 10 ordered"),
+    "successor": Known("a replace of a replacement asked for the placement's whole",
+                       ("replace",), 21, "working at the venue of 10 ordered"),
     "own": Known("a stop's request read back as the `ems`'s: one refusal, told twice",
                  ("stop", "slow cancels"), 37, "working at the venue of 10 ordered"),
     "done": Known("an order done for the day, then a restart",
@@ -647,7 +710,9 @@ class Sequence:
         self.on_account = self.draw.random() < 0.5
         self.exchange.slow = "slow cancels" in self.uses
         self.exchange.forgets = self.lifts("8")
-        self.exchange.exact = self.lifts("part")
+        counted = COUNTED[seed // 4 % len(COUNTED)]
+        self.exchange.replace_quantity, self.exchange.counts = counted[:2]
+        self.exchange.quantity_left_out = counted[2]
         self.book.narrows = bool(seed % 4)
         self.stopped = False
         self.requests = self.accepted = self.placed = 0
@@ -818,14 +883,6 @@ class Sequence:
             and p.placement_id.startswith("PLC-01")
             and p.venue_order_id in self.exchange.held
             and self.exchange.live(p.venue_order_id)
-            and not (
-                kind == REPLACE and not self.exchange.new_orders and not self.exchange.exact
-                and self.exchange.held[p.venue_order_id].quantity != as_decimal(p.quantity)
-            )
-            and not (kind == REPLACE and not self.lifts("14603") and any(
-                c.placement_change.kind == REPLACE
-                for c in self.book.pending_changes(p.placement_id)
-            ))
         ]  # fmt: skip
         if not ready:
             return False
@@ -842,26 +899,18 @@ class Sequence:
         return await self._ask(ops.PLACEMENT_CHANGE_KIND_CANCEL)
 
     async def replace(self) -> Any:
-        limit = testing.money("231")
+        limit = testing.money(str(231 + self.requests))
         return await self._ask(ops.PLACEMENT_CHANGE_KIND_REPLACE, limit_price=limit)
 
     async def venue_replaces(self) -> Any:
         ready = [
             o for o in self.orders()
             if self.exchange.true[o].placement.startswith("PLC-01")
-            and not self._matched_by_quantity(self.exchange.true[o].placement)
         ]  # fmt: skip
         if not ready:
             return False
         oid = self.draw.choice(ready)
         return f"{oid} by {self.exchange.replaced(oid)}"
-
-    def _matched_by_quantity(self, pid: str) -> bool:
-        """Whether a replace is open that the Trader would know, unanswered, by
-        the placement's quantity, on an order about to be part of it (`part`)."""
-        return not self.exchange.new_orders and bool(
-            self.book.stated(pid)[0] and self.book.pending_changes(pid)
-        )
 
     async def accept(self) -> Any:
         """A person accepts every fill of an outside order still on no
@@ -1336,6 +1385,17 @@ class Sequence:
                   if exchange.works(o) and not exchange.live(o)}  # fmt: skip
         named = set(re.findall(r"PLC-\w+", error))
         allowed = exchange.lost | stands | book.named
+        for p in [p for o in book.orders for p in o.placements]:
+            # A replace the book closed with the one before it, never sent.
+            asked = [c for c in p.change_requests if c.placement_change.kind == REPLACE]
+            for c in asked if exchange.on(p.placement_id) else ():
+                limit = as_decimal(c.placement_change.limit_price.amount)
+                if c.outcome == APPLIED and limit not in exchange.limits:
+                    allowed.add(p.placement_id)
+                    works = placement_state_live(book.placement_state(p.placement_id))
+                    works = works and c is asked[-1] and "restart" not in self.uses
+                    if works and c.change_request_id not in error:
+                        yield f"{c.change_request_id}: closed, never sent, and not named"
         # Its cancel taken and never carried out.
         allowed |= {
             p.placement_id
