@@ -29,6 +29,7 @@ from meridian.roles.connectivity import (
     VenueUnanswered,
     testing,
 )
+from meridian.roles.connectivity._trader import CANCEL_POLLS
 from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2
 from test_connectivity_trader import FakeVenue
@@ -449,6 +450,11 @@ def test_an_outcomes_resolving_refused_for_good_is_named_past_the_orders_rejecti
     run(rig.hear(held))
     run(rig.poll(2))
     assert PLC in rig.trader.shown.error and "ORDER_STATE" in rig.trader.shown.error
+    # And by a process started since, which saw none of it refused.
+    rig.trader = rig.make()
+    run(rig.trader.start())
+    run(rig.poll(2))
+    assert PLC in rig.trader.shown.error and "unknown" in rig.trader.shown.error
     del held.status.conditions[:]
     run(rig.hear(held))
     run(rig.poll())
@@ -766,6 +772,33 @@ def test_a_stop_cancels_an_order_whose_asked_for_cancel_failed(how: str) -> None
     run(rig.hear(testing.asking(held, CANCEL)))
     run(rig.instruct(STOP))
     assert cancels(rig) == ["1", "1"]
+
+
+@pytest.mark.parametrize("by", ["a stop", "the ems"])
+def test_an_order_that_works_on_after_its_cancel_was_taken_is_named(by: str) -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    cancel = rig.fake.cancel
+
+    def taken(code: str, order_id: str) -> str:
+        rig.fake.asked.append(("cancel", order_id))
+        return ""
+
+    rig.fake.cancel = taken  # type: ignore[method-assign]
+    if by == "a stop":
+        run(rig.instruct(STOP))
+    else:
+        held = rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1")
+        rig.holds(held)
+        run(rig.hear(testing.asking(held, CANCEL)))
+    run(rig.poll(CANCEL_POLLS - 1))
+    assert not rig.trader.shown.error, "given time to carry it out"
+    run(rig.poll(2))
+    assert PLC in rig.trader.shown.error and "still works" in rig.trader.shown.error
+    assert cancels(rig) == ["1"]
+    cancel("", "1")
+    run(rig.poll())
+    assert not rig.trader.shown.error
 
 
 @pytest.mark.parametrize("how", [VenueUnanswered("timed out", ""), RuntimeError("the adapter")])

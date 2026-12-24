@@ -627,8 +627,6 @@ class Known:
 KNOWN = {
     "6": Known("a fill taken back from an order filled before a restart",
                ("restart", "take back"), 153, "booked 10, should be 4"),
-    "8": Known("a cancel taken under a stop and never carried out",
-               ("stop",), 1, "works at the venue under a stop"),
     "behind": Known("a new process whose read lacks a fill, the order changed since",
                     ("behind", "restart", "cancel"), 172, "booked 6, the venue's highest 3"),
     "unknown": Known("a rejection where the book refused the outcome's resolving",
@@ -654,6 +652,8 @@ FIXED = {
                ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
     "5": Known("a cancel the `ems` asked for and the venue did not answer",
                ("cancels fail",), 47, "a cancel asked for has no answer"),
+    "8": Known("a cancel taken under a stop and never carried out, not named",
+               ("stop",), 1, "works at the venue under a stop"),
     "7": Known("a placement heard while the venue's accounts could not be read",
                ("accounts fail",), 7, "rejected as one the venue does not take"),
 }  # fmt: skip
@@ -1331,7 +1331,7 @@ class Sequence:
                 ended and not book.ends[pid] and lost & {"CANCELLED", "EXPIRED", "REJECTED"}
             )
             works = sum((exchange.left(o) for o in mine), NONE)
-            if works and pid in exchange.unanswered:
+            if works and pid in exchange.unanswered and not exchange.forgotten & {*mine}:
                 yield f"{pid}: a cancel asked for has no answer, and is asked no more"
             stuck = unknown and ended and book.ends[pid] and "OUTCOME_RESOLVED" in lost
             if stuck and pid not in error:
@@ -1366,6 +1366,13 @@ class Sequence:
                   if exchange.works(o) and not exchange.live(o)}  # fmt: skip
         named = set(re.findall(r"PLC-\w+", error))
         allowed = exchange.lost | stands | book.named
+        # Its cancel taken and never carried out.
+        allowed |= {
+            p.placement_id
+            for o in book.orders
+            for p in o.placements
+            if exchange.forgotten & {p.venue_order_id, *p.venue_order_ids}
+        }
         if error and not (named and named <= allowed):
             yield f"the page still says {error!r}"
 

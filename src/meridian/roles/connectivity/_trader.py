@@ -228,6 +228,9 @@ PRICE_PLACES = 8
 #: How many polls that read a placement's order after it filled look for a
 #: bust; then it is let go.
 ENDED_POLLS = 10
+#: How many polls find an order working after the venue took its cancel
+#: before the page names it.
+CANCEL_POLLS = 3
 #: The seconds the book is given to answer each call an order's fills make,
 #: every time it is asked again within it: longer than the sidecar waits for
 #: the book, and far under what a refusal for load is otherwise waited out
@@ -530,8 +533,10 @@ class Worked:
     said_unknown: bool = False
     acknowledged: bool = False
     ended: str = ""
-    #: The venue took a cancel of the order it holds now.
+    #: The venue took a cancel of the order it holds now; and how many polls
+    #: have found the order working since.
     cancel_sent: bool = False
+    cancel_polls: int = 0
     #: The `ems` asked for a cancel the venue has not refused.
     cancel_asked: bool = False
     #: A stop's cancel the venue took and has not refused since, as told the
@@ -1115,14 +1120,17 @@ class Trader(Role):
             # ems cancelled it, say), so it is held no longer.
             self.held.pop(placement.placement_id, None)
         if placement.status.state in _OVER:
-            if placement.status.state == ops.PLACEMENT_STATE_FILLED or not _unknown_in_book(
-                placement
-            ):
+            pid = placement.placement_id
+            filled = placement.status.state == ops.PLACEMENT_STATE_FILLED
+            if filled or not _unknown_in_book(placement):
                 # What it was refused no longer matters: the book has its end.
-                # One rejected with its outcome still unknown there keeps its
-                # quantity committed, and stays named.
-                self._telling.dropped.pop(placement.placement_id, None)
-            self._settled("asked", placement.placement_id)
+                self._telling.dropped.pop(pid, None)
+                self._settled("unknown", pid)
+            elif pid not in self._telling.dropped:
+                # Its quantity stays committed there: named by a process that
+                # did not see the report resolving it refused, too.
+                self._name("unknown", pid, "rejected, its outcome still unknown in the book")
+            self._settled("asked", pid)
         if await self._adopt(placement):
             return
         self.venue_orders.update(placement.venue_order_ids)
@@ -1567,7 +1575,8 @@ class Trader(Role):
             stop = None
         if stop is None or worked.ended or worked.ending:
             self._settled("stop", pid)
-        if not _to_cancel(worked):
+        asked = worked.cancel_asked or worked.cancel_sent
+        if worked.ended or worked.ending or not asked:
             self._settled("cancel", pid)
         while stop is not None and worked.venue_order_id:
             order = worked.venue_order_id
@@ -2172,8 +2181,9 @@ class Trader(Role):
             if fact is not None and not taken:
                 self._telling.give_up(fact)
         if taken and worked.venue_order_id == order:
-            worked.cancel_sent = True
+            worked.cancel_sent, worked.cancel_polls = True, 0
             self._settled("stop", pid)
+            self._settled("cancel", pid)
         elif cause is not None and not taken:
             why = why or "the venue refused its cancel"
             self._name("stop", pid, f"works under a stop: {why}; asked again")
@@ -2535,6 +2545,11 @@ class Trader(Role):
         if worked.rfq_request and worked.accepted and not worked.quotes_said:
             await self._quote_outcomes(worked, key)
         await self._report_status(venue, worked, record, read, by_id)
+        if listed and worked.cancel_sent and not (worked.ended or worked.ending):
+            worked.cancel_polls += 1
+            if worked.cancel_polls >= CANCEL_POLLS:
+                why = "the venue took its cancel, and its order still works; not asked again"
+                self._name("cancel", worked.placement_id, why)
         whole = not worked.pending and worked.placement_id not in self._unbooked
         if ended and listed and whole:
             # Looked at for a bust: read, and the book held to it.
