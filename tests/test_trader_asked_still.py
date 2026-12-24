@@ -232,6 +232,118 @@ def test_a_replace_asked_for_after_one_refused_is_sent_and_the_older_is_not() ->
     assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error
 
 
+# ── A cancel refused in the place of the replace before it ────────────────
+
+
+async def _loses_a_cancel(desk: Desk) -> None:
+    """The venue refuses a replace, and a cancel is asked for before the book
+    has that: the refusal closes the last change open, the cancel."""
+    await desk.places()
+    asks = desk.venue.replace
+
+    async def meanwhile(*args: Any) -> Any:
+        desk.venue.replace = asks  # type: ignore[method-assign]
+        _asks(desk, CANCEL, "CRQ-2")
+        return await asks(*args)
+
+    desk.venue.replace = meanwhile  # type: ignore[method-assign]
+    desk.venue.fails["replace"] = ["refused"]
+    await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("5")))
+    outcomes = [r.outcome for r in desk.book.of(PLC).change_requests]
+    assert outcomes == [ops.CHANGE_REQUEST_OUTCOME_PENDING, ops.CHANGE_REQUEST_OUTCOME_REJECTED]
+    assert not _cancels(desk)
+
+
+def _cancels(desk: Desk) -> list[Any]:
+    return [asked for asked in desk.venue.asked if asked[0] == "cancel"]
+
+
+def test_a_cancel_refused_in_the_place_of_a_replace_is_sent() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        await desk.poll(3)
+
+    run(steps())
+    assert len(_cancels(desk)) == 1 and len(desk.told(CANCELLED)) == 1
+    assert not desk.book.trader.shown.error
+
+
+def test_a_cancel_refused_so_is_not_sent_once_another_change_is_asked_for() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        _asks(desk, REPLACE, "CRQ-3", quantity=testing.decimal("6"))
+        await desk.poll(3)
+
+    run(steps())
+    assert not _cancels(desk) and desk.most() == 6
+
+
+def test_a_cancel_refused_so_before_a_start_is_named_and_not_sent() -> None:
+    """The book shows the same where the venue refused the cancel itself."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        await desk.restarts()
+        await desk.poll(3)
+        assert "CRQ-2 reads refused" in desk.book.trader.shown.error
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-3"))
+        await desk.poll(2)
+
+    run(steps())
+    assert len(_cancels(desk)) == 1 and not desk.book.trader.shown.error
+
+
+def test_a_cancel_the_venue_refused_is_not_sent_again() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.unread = 1
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("5")))
+        desk.venue.fails["cancel"] = ["refused"]
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-2"))
+        await desk.poll(3)
+
+    run(steps())
+    assert len(_cancels(desk)) == 1 and "reads refused" not in desk.book.trader.shown.error
+
+
+def test_a_cancel_sent_so_is_asked_no_more_once_another_change_is_asked_for() -> None:
+    """Its reply lost, it is asked again at each poll, until a replace asked
+    for after it is heard, though that waits. And the venue's late refusal of
+    it closes nothing in the book: its request is closed there already."""
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await _loses_a_cancel(desk)
+        desk.venue.fails["cancel"] = ["unanswered"] * 9
+        await desk.poll()
+        asked = len(_cancels(desk))
+        assert asked
+        desk.venue.unread = 5
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", quantity=testing.decimal("6")))
+        assert not desk.told(ops.PLACEMENT_EVENT_REPLACED)
+        await desk.poll()
+        assert not desk.told(ops.PLACEMENT_EVENT_REPLACED)
+        assert len(_cancels(desk)) == asked
+        await desk.poll(3)
+        assert len(_cancels(desk)) == asked
+        assert not desk.book.pending_changes(PLC)
+        await desk.book.trader.on_update(
+            "order_cancel_rejected", desk.venue.held["1"], None, "raw-1"
+        )
+        await desk.poll()
+
+    run(steps())
+    assert desk.book.of(PLC).status.state == ops.PLACEMENT_STATE_WORKING
+    assert desk.most() == 6
+
+
 # ── Asked for while the Trader starts ─────────────────────────────────────
 
 
