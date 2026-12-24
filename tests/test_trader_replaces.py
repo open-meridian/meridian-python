@@ -633,3 +633,55 @@ def test_a_replace_refused_of_an_order_that_is_not_as_the_book_has_it_is_named()
     run(steps())
     assert len(desk.told(REJECTED)) == 1
     assert "229" in desk.book.trader.shown.error and "230" in desk.book.trader.shown.error
+
+
+# ── A listing behind what is known ────────────────────────────────────────
+
+
+@pytest.mark.parametrize("timed", [True, False])
+@pytest.mark.parametrize("declared", ["leaves", ""])
+def test_a_listing_behind_a_fill_booked_sends_no_quantity(declared: str, timed: bool) -> None:
+    """A fill of 3 the venue streamed is booked, and the next listing shows
+    none: 10 asked for as what is left would be 13 in all."""
+    desk = Desk(declared, counts="leaves", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        before = desk.venue.held["1"]
+        await desk.fills("1", 3, read=False)
+        now = desk.venue.held["1"]
+        await desk.book.trader.on_update("fill", now, None, "")
+        assert desk.book.stands(placement=PLC)[0] == 3
+        listed = desk.venue._listed
+
+        def late() -> Any:
+            desk.venue.held["1"] = before if timed else replace(before, updated_at=None)
+            try:
+                return listed()
+            finally:
+                desk.venue.held["1"] = now
+
+        desk.venue._listed = late  # type: ignore[method-assign]
+        await desk.replaces()
+        assert not desk.sent
+        desk.venue._listed = listed  # type: ignore[method-assign]
+        await desk.poll()
+
+    run(steps())
+    assert not desk.sent and len(desk.told(REJECTED)) == 1 and desk.most() == 10
+
+
+def test_a_replace_waits_for_a_fill_the_book_has_not_answered() -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.book.away[PLC] = "claimed"
+        await desk.fills("1", 3)
+        await desk.replaces()
+        assert not desk.sent and "CRQ-1" in desk.book.trader.shown.error
+        desk.book.away.clear()
+        await desk.poll(2)
+
+    run(steps())
+    assert desk.sent == [("1", Decimal(10))] and not desk.book.trader.shown.error

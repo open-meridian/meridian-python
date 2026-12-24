@@ -2443,6 +2443,8 @@ class Trader(Role):
         owed = self._telling.waiting.get(worked.placement_id, ())
         if any((fact.asked or {}).get("event") in told for fact in owed):
             return "the book has not answered the last change"
+        if worked.pending:
+            return "the book has not answered a fill of its order"
         return ""
 
     async def _listed(self, venue: Venue, worked: Worked) -> tuple[_Listed | None, str]:
@@ -2458,6 +2460,8 @@ class Trader(Role):
             return None, "the venue does not list its order"
         if venue.statuses.get(record.status) in (*ENDING, REPLACED):
             return None, f"the venue lists its order {record.status}"
+        if None not in (record.updated_at, worked.seen) and record.updated_at < worked.seen:
+            return None, "the venue lists its order as it stood before it was last read"
         return _Listed(record, key, self._filled_before(worked, by_id)), ""
 
     @staticmethod
@@ -2705,12 +2709,13 @@ class Trader(Role):
         self, worked: Worked, by_id: Mapping[str, VenueOrder] | None = None
     ) -> Decimal:
         """What the orders a placement's order replaced had filled, each as
-        the venue lists it now (`by_id`) or last did, else as the book holds
-        it."""
+        the venue lists it now (`by_id`) or last did, and never less than the
+        book holds of it: a listing may be behind."""
         filled = Decimal(0)
         for order, seen in worked._before.items():
             listed = (by_id or {}).get(order) or (None if seen is None else seen[0])
-            filled += self._held_of(worked, order)[0] if listed is None else listed.filled
+            booked = self._held_of(worked, order)[0]
+            filled += booked if listed is None else max(booked, listed.filled)
         return filled
 
     async def _change_refused(
@@ -4226,7 +4231,8 @@ def _figure(
     `total`: the present order's own, and the change in the placement's
     total. And why nothing may be sent, else "": where what the venue would
     make of the figure is not known, none is sent."""
-    own, filled = listed.order.quantity, listed.order.filled
+    own, booked = listed.order.quantity, Trader._held_of(worked, worked.venue_order_id)[0]
+    filled = max(listed.order.filled, booked)
     meaning = getattr(venue, "replace_quantity", "")
     # What the venue's orders come to in all: the book's total, or the one
     # asked for where the venue took it and the book was not told.
