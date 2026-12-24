@@ -16,7 +16,9 @@ faults stop and enough polls have passed, whatever the sequence was:
 
 Nothing is sent that is not asked for still, by what the Trader was given: no
 placement with a change open, no replace but the last thing asked for, and no
-cancel once it is closed and something else is asked for. The `ems` asks for
+cancel the book closed first, or closed before something else was asked for. A
+cancel closed so by another request's refusal is the one excused of having no
+answer. The `ems` asks for
 changes of placements queued and held back too, of a time in force, a price, or
 both, and while a poll, a listing before a replace or the venue's accounts are
 read; that listing may be late, by what the book holds already; a venue may
@@ -831,7 +833,8 @@ class Sequence:
 
     def wanted(self, pid: str) -> bool:
         """Whether a cancel is asked for still: one open, or the last change
-        asked for that the Trader was given, closed or not."""
+        asked for that the Trader was given, and given before it was
+        closed."""
         if not pid.startswith("PLC-01"):
             return True
         asked = [
@@ -839,7 +842,11 @@ class Sequence:
             if c.change_request_id in self.book.given
         ]  # fmt: skip
         cancels = [c for c in asked if c.placement_change.kind != REPLACE]
-        return any(c.outcome == PENDING or c is asked[-1] for c in cancels)
+        return any(
+            c.outcome == PENDING
+            or (c is asked[-1] and c.change_request_id not in self.book.closed_first)
+            for c in cancels
+        )
 
     def retimed(self, pid: str, limit: Decimal | None, tif: int) -> bool:
         """Whether a replace still asked for names it, or the last the book has
@@ -1371,13 +1378,12 @@ class Sequence:
             changes = [c for c in held.change_requests if not c.entry.actor.HasField("venue")]
             for at, c in enumerate(changes):
                 crq = c.change_request_id
-                if c.outcome == REFUSED:
-                    # Refused in the place of a replace before it: not sent
-                    # where another change was asked for since, or where it is
-                    # named and the Trader was not given it first.
-                    unsaid = crq not in book.closed_first or f"{crq} reads refused" not in error
-                    if changes[at + 1 :] or not unsaid:
-                        exchange.unanswered.get(pid, set()).discard(crq)
+                if c.outcome == REFUSED and (crq in book.closed_first or changes[at + 1 :]):
+                    # Refused, and the venue never answered it: another
+                    # request's refusal closed it. Not sent where the Trader
+                    # was not given it first, or where another change was asked
+                    # for since.
+                    exchange.unanswered.get(pid, set()).discard(crq)
                 if (
                     works
                     and crq in exchange.unanswered.get(pid, ())

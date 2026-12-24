@@ -630,14 +630,6 @@ class Worked:
     replaced: bool = False
     #: Whether a replace heard waits to be sent, and is named so.
     waits: bool = False
-    #: The replaces this process told the book were refused.
-    refused: set[str] = field(default_factory=set)
-    #: A cancel the book had refused before this process, an older replace
-    #: open: whether it was the venue's refusal is not known.
-    unsure: str = ""
-    #: The cancel asked for, where it is one the book already has refused, in
-    #: the place of a replace: asked until another change is asked for.
-    instead: str = ""
     symbols: set[str] = field(default_factory=set)
     ended_polls: int = 0
     waiting: bool = False
@@ -2015,7 +2007,6 @@ class Trader(Role):
                 if request.outcome != ops.CHANGE_REQUEST_OUTCOME_PENDING
             },
         )
-        worked.unsure, _ = _refused_instead(placement)
         if any(
             _by_a_stop(request) and request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
             for request in placement.change_requests
@@ -2307,9 +2298,7 @@ class Trader(Role):
     async def _asked_to_change(
         self, placement: ops.Placement, order: ops.Order | None, worked: Worked
     ) -> None:
-        held = _current(order, placement)
-        self._superseded(held, worked)
-        instead = self._cancel_refused_instead(held, worked)
+        self._superseded(_current(order, placement), worked)
         pending = [
             request
             for request in placement.change_requests
@@ -2320,15 +2309,13 @@ class Trader(Role):
         ]
         if worked.ended:
             self._settled("change", worked.placement_id)
-        if not (pending or instead) or worked.ended:
+        if not pending or worked.ended:
             return
         if not worked.acknowledged or not worked.venue_order_id:
             # Answered once the venue has acknowledged the order: the book
             # delivers the placement again with its acknowledgement.
             return
         kinds = [request.placement_change.kind for request in pending]
-        if instead:
-            kinds.append(ops.PLACEMENT_CHANGE_KIND_CANCEL)
         if order is None and ops.PLACEMENT_CHANGE_KIND_CANCEL not in kinds:
             # Read before the change is taken as heard: a read that fails has
             # it heard again.
@@ -2337,7 +2324,7 @@ class Trader(Role):
             self.held[worked.placement_id] = placement
             log.info("%s: not replaced: a stop is in force", worked.placement_id)
             return
-        asked = {request.change_request_id for request in pending} | ({instead} - {""})
+        asked = {request.change_request_id for request in pending}
         if ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds:
             worked.changes |= asked
             worked.waits = False
@@ -2349,7 +2336,7 @@ class Trader(Role):
                         why = "will not be sent: a cancel was asked for after it"
                         named = request.change_request_id
                         self._name("change", worked.placement_id, f"{named} {why}")
-            worked.cancel_asked, worked.instead = True, instead
+            worked.cancel_asked = True
             if not worked.cancel_sent:
                 await self._cancel(worked, cause=None, reason="")
             return
@@ -2357,31 +2344,6 @@ class Trader(Role):
             await self._to_replace(placement, order, worked)
         else:
             worked.changes |= asked
-
-    def _cancel_refused_instead(self, held: ops.Placement, worked: Worked) -> str:
-        """A cancel this process never heard, which the book closed with the
-        refusal this process told it of the replace before: still asked for,
-        and sent. Not known to be that, it is named and not sent: the venue
-        may have refused it."""
-        asked = [r.change_request_id for r in held.change_requests if not _by_a_stop(r)]
-        if worked.instead in asked[:-1]:
-            # Another change was asked for since: it is wanted no more.
-            worked.instead, worked.cancel_asked = "", False
-        cancel, before = _refused_instead(held)
-        newer = self._heard.get(worked.placement_id)
-        if cancel and newer is not None and _refused_instead(newer)[0] != cancel:
-            # Something was asked for after it, or the copy is the older one:
-            # what was heard is taken up next.
-            return ""
-        heard = cancel in worked.changes
-        if cancel and not heard and before & worked.refused:
-            return cancel
-        if cancel and not worked.ended and (not heard or cancel == worked.unsure):
-            why = "reads refused while an older replace is open: it may not have been sent"
-            self._name("unsure", worked.placement_id, f"{cancel} {why}; ask again")
-        else:
-            self._settled("unsure", worked.placement_id)
-        return ""
 
     def _superseded(self, held: ops.Placement, worked: Worked) -> None:
         """Each replace open in the book that a change asked for later was
@@ -2457,7 +2419,7 @@ class Trader(Role):
         why = self._change_owed(worked)
         if not why and (why := self._not_offered(venue, worked, placement, order, request)):
             worked.changes.update(request.change_request_id for _, request in requests)
-            await self._not_replaced(venue, worked, request.change_request_id, why)
+            await self._not_replaced(venue, worked, why)
             return
         listed: _Listed | None = None
         if not why:
@@ -2645,7 +2607,7 @@ class Trader(Role):
             if record.quantity not in (None, worked.quantity - listed.before):
                 # The book is wrong of what works, whatever was asked for.
                 self._name("change", worked.placement_id, f"not replaced: {why}")
-            await self._not_replaced(venue, worked, request.change_request_id, why)
+            await self._not_replaced(venue, worked, why)
             return
         try:
             now, key = await self._ask_once(
@@ -2667,7 +2629,6 @@ class Trader(Role):
                     f"a replace was refused, and the venue's order is for {record.quantity} at"
                     f" {record.limit} where the book has {book[0]} at {held}: look at both",
                 )
-            worked.refused.add(request.change_request_id)
             await self._change_refused(
                 venue, worked, refused.code, refused.text, refused.raw_key
             )
@@ -2682,7 +2643,7 @@ class Trader(Role):
             return
         await self._replaced(worked, now, total, limit, key)
 
-    async def _not_replaced(self, venue: Venue, worked: Worked, request: str, why: str) -> None:
+    async def _not_replaced(self, venue: Venue, worked: Worked, why: str) -> None:
         """A replace rejected `unsupported`, nothing sent: its raw record says
         why, and names the venue account (0.32.0), as a placement's rejection
         does."""
@@ -2696,7 +2657,6 @@ class Trader(Role):
             },
         )
         log.info("%s: the replace was rejected unsupported: %s", worked.placement_id, why)
-        worked.refused.add(request)
         await self._say(
             placement_id=worked.placement_id,
             event=ops.PLACEMENT_EVENT_REJECTED,
@@ -3395,7 +3355,6 @@ class Trader(Role):
             said_so = (venue, worked, event, record.reason or event, key)
             if event == "order_replace_rejected":
                 if worked.replacing is not None:
-                    worked.refused.add(worked.replacing.request)
                     worked.replacing = None
                     self._settled("asked", worked.placement_id)
                     await self._change_refused(*said_so)
@@ -3562,7 +3521,7 @@ class Trader(Role):
             else:
                 self._settled("short", worked.placement_id)
         if worked.ended:
-            for settled in ("asked", "change", "superseded", "unsure"):
+            for settled in ("asked", "change", "superseded"):
                 self._settled(settled, worked.placement_id)
 
     async def _rejected(
@@ -4270,26 +4229,6 @@ def _current(order: ops.Order | None, placement: ops.Placement) -> ops.Placement
     """A placement as its order's record holds it, else as it was heard."""
     held = order.placements if order is not None else ()
     return next((p for p in held if p.placement_id == placement.placement_id), placement)
-
-
-def _refused_instead(held: ops.Placement) -> tuple[str, set[str]]:
-    """The last change asked for, where it is a cancel the book has refused
-    with replaces before it open, and those: a refusal closes the last change
-    open in the book, whichever the venue refused. Else "" and none."""
-    asked = [request for request in held.change_requests if not _by_a_stop(request)]
-    if (
-        not asked
-        or asked[-1].placement_change.kind != ops.PLACEMENT_CHANGE_KIND_CANCEL
-        or asked[-1].outcome != ops.CHANGE_REQUEST_OUTCOME_REJECTED
-    ):
-        return "", set()
-    before = {
-        request.change_request_id
-        for request in asked[:-1]
-        if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
-        and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
-    }
-    return (asked[-1].change_request_id if before else ""), before
 
 
 @dataclass(frozen=True)
