@@ -48,6 +48,7 @@ before 0.37.2 are in the README's upgrade table.
 - The connectivity `Trader` reports a replace whose reply was lost where the order has filled since, and names an order filled for less than its placement.
 - The connectivity `Trader` names an order whose replace the venue refused where its quantity or limit is not what the book holds, until the two agree, and keeps the order's limit on a replace of the quantity alone where the placement states none.
 - The connectivity `Trader` keeps a replacement's report the book refuses waiting when a later change is refused, and takes up an accepted fill the book lists on its order's record alone.
+- The connectivity `Trader` asks again for a cancel, the desk's or a stop's, of an order that filled whole and was then cut, whether or not the book had answered the fill; and no longer for one the book closed before the desk asked for something else.
 
 ## 0.40.0 - 2026-12-13
 
