@@ -114,6 +114,13 @@ class Book(Ledger, Rig):
                 self.fake.polled = True
 
         trader._listed = before_a_replace  # type: ignore[method-assign]
+        replaces = trader._replace
+
+        async def by_its_request(*asked: Any) -> None:
+            self.exchange.asking = asked[4].change_request_id
+            await replaces(*asked)
+
+        trader._replace = by_its_request  # type: ignore[method-assign]
         return trader
 
     def _call(self, row: str, works: Any, asked: Any) -> Any:

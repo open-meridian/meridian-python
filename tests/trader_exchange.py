@@ -106,6 +106,11 @@ class Exchange(FakeVenue):
         self.tifs: dict[str, int] = {}
         #: Each replace asked of it: the placement, the limit, the time in force.
         self.changes: list[tuple[str, Decimal | None, int]] = []
+        #: The request the Trader sends a replace for, and each sent so.
+        self.asking = ""
+        self.sent: set[str] = set()
+        #: What the desk does while a start asks the venue something.
+        self.at_start: Any = None
         #: Whether what is sent is still asked for, as the book has it: of a
         #: placement (no limit or time in force), or of a replace of it.
         self.asked_for: Any = lambda pid, *change: True
@@ -146,6 +151,8 @@ class Exchange(FakeVenue):
 
     async def _reply(self, call: str, works: Any, pid: str = "") -> Any:
         """The venue does what is asked, or not; its reply held, or lost."""
+        if self.at_start is not None and call in ("accounts", "orders", "place"):
+            self.at_start()
         failing = self.fails.get(call)
         taken, raises = VENUE_FAILS[failing.pop(0)] if failing else (True, None)
         done = works() if taken else None
@@ -299,6 +306,7 @@ class Exchange(FakeVenue):
         if tif != self.tifs[order_id] and not self.retimed(pid, change.limit, tif):
             self.wrong.append(f"{pid}: a time in force of {tif} sent that nobody asked for")
         self.changes.append((pid, change.limit, tif))
+        self.sent.add(self.asking)
         done, self.meanwhile = self.meanwhile, None
         if done is not None:
             done(pid)
