@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -813,6 +814,35 @@ def test_an_order_that_works_on_after_its_cancel_was_taken_is_named(by: str) -> 
     cancel("", "1")
     run(rig.poll())
     assert not rig.trader.shown.error
+
+
+def test_only_a_read_that_shows_the_order_working_counts_after_its_cancel() -> None:
+    """A read that fails, one behind what was read before, and a status not
+    mapped show nothing of the cancel."""
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.fake.cancel = lambda code, order_id: ""  # type: ignore[method-assign]
+    run(rig.instruct(STOP))
+    orders, works = rig.fake.orders, rig.fake.held["1"]
+
+    def unread(code: str) -> Any:
+        raise VenueUnanswered("timed out", "")
+
+    rig.fake.orders = unread  # type: ignore[method-assign]
+    run(rig.poll(CANCEL_POLLS))
+    rig.fake.orders = orders  # type: ignore[method-assign]
+    run(rig.poll())
+    behind = replace(works, updated_at=testing.NOW - timedelta(seconds=9))
+    for shown in (behind, replace(works, status="odd")):
+        rig.fake.held["1"] = shown
+        run(rig.poll(CANCEL_POLLS))
+    assert "still works" not in rig.trader.shown.error
+    rig.fake.held["1"] = works
+    run(rig.poll(CANCEL_POLLS - 1))
+    assert "still works 15 seconds after" in rig.trader.shown.error
+    rig.trader.poll_seconds = lambda: 60.0
+    run(rig.poll())
+    assert "still works 180 seconds after" in rig.trader.shown.error
 
 
 @pytest.mark.parametrize("how", [VenueUnanswered("timed out", ""), RuntimeError("the adapter")])

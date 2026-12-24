@@ -246,8 +246,8 @@ PRICE_PLACES = 8
 #: How many polls that read a placement's order after it filled look for a
 #: bust; then it is let go.
 ENDED_POLLS = 10
-#: How many polls find an order working after the venue took its cancel
-#: before the page names it.
+#: How many polls answered with an order shown working, after the venue took
+#: its cancel, before the page names it: one not answered shows nothing.
 CANCEL_POLLS = 3
 #: The seconds the book is given to answer each call an order's fills make,
 #: every time it is asked again within it: longer than the sidecar waits for
@@ -2749,11 +2749,16 @@ class Trader(Role):
         if worked.rfq_request and worked.accepted and not worked.quotes_said:
             await self._quote_outcomes(worked, key)
         await self._report_status(venue, worked, record, read, by_id)
-        if listed and worked.cancel_sent and not (worked.ended or worked.ending):
+        # Shown so by this answer: in a status that is mapped, and not one
+        # behind what was read before.
+        shown = venue.statuses.get(record.status) in (WORKING, SUSPENDED, DONE_FOR_DAY)
+        behind = record.updated_at and worked.seen and record.updated_at < worked.seen
+        if listed and worked.cancel_sent and not worked.ended and shown and not behind:
             worked.cancel_polls += 1
             if worked.cancel_polls >= CANCEL_POLLS:
-                why = "the venue took its cancel, and its order still works; not asked again"
-                self._name("cancel", worked.placement_id, why)
+                waited = f"{CANCEL_POLLS * self._every():g} seconds"
+                why = f"its order still works {waited} after the venue took its cancel"
+                self._name("cancel", worked.placement_id, f"{why}; not asked again")
         whole = not worked.pending and worked.placement_id not in self._unbooked
         if ended and listed and whole:
             # Looked at for a bust: read, and the book held to it.
@@ -3984,10 +3989,14 @@ class Trader(Role):
                     self._unread = said(failed)
                     self._show_error()
                     log.warning("this poll stopped: %s", failed)
-                every = self.poll_seconds
-                await self._until_due(every() if callable(every) else every)
+                await self._until_due(self._every())
         finally:
             self._running = False
+
+    def _every(self) -> float:
+        """The seconds between two polls, as set now."""
+        every = self.poll_seconds
+        return every() if callable(every) else every
 
     async def _until_due(self, seconds: float) -> None:
         """Until the next poll, what is heard taken up as it comes."""
