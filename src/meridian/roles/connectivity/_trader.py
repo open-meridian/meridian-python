@@ -2234,17 +2234,19 @@ class Trader(Role):
         limit: ops.Money | None,
         key: str,
         event: int = ops.PLACEMENT_EVENT_REPLACED,
+        before: tuple[VenueOrder, str] | None = None,
     ) -> None:
         """A replace the venue took, reported with the quantity and limit now;
         a new order, where the venue gave one, followed from here, the old
         one's fills carried. One the venue made on its own is restated: its
-        `quantity` is the new order's, None where the venue states none."""
+        `quantity` is the new order's, None where the venue states none. The
+        old one is read on from `before`, where the venue listed it."""
         worked.replacing = None
         self._settled("asked", worked.placement_id)
         now_id = (record.order_id if record is not None else "") or worked.venue_order_id
         if now_id != worked.venue_order_id:
             self.venue_orders.update((worked.venue_order_id, now_id))
-            worked._before[worked.venue_order_id] = None
+            worked._before[worked.venue_order_id] = before
             worked.seen = None
             worked.venue_order_id = now_id
             # A cancel was of the order replaced: a stop cancels this one.
@@ -2972,14 +2974,14 @@ class Trader(Role):
                 raw_record=self._raw(key),
             )
         if category == REPLACED and record.replaced_by and by_id is not None:
-            successor = by_id.get(record.replaced_by)
-            if (
-                await self._fills(venue, worked, record, key, None, by_id)
-                and successor is not None
-            ):
+            successor, old = by_id.get(record.replaced_by), (record, key)
+            await self._fills(venue, worked, record, key, None, by_id)
+            if successor is not None:
+                # Followed, and cancelled under a stop, whether or not the book
+                # holds the old one's fills: they are read on (`_before`).
                 if worked.replacing is not None:
                     _, quantity, limit = worked.replacing
-                    await self._replaced(worked, successor, quantity, limit, key)
+                    await self._replaced(worked, successor, quantity, limit, key, before=old)
                 else:
                     # The venue replaced it on its own (a corporate action,
                     # say): restated, and its new order followed.
@@ -2990,6 +2992,7 @@ class Trader(Role):
                         None,
                         key,
                         event=ops.PLACEMENT_EVENT_RESTATED,
+                        before=old,
                     )
                 await self._report_status(venue, worked, successor, key, by_id)
             return

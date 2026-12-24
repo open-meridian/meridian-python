@@ -609,8 +609,6 @@ class Known:
 
 #: The numbers are the findings' of the review of 2026-12-23.
 KNOWN = {
-    "4": Known("a stop cancels the order replaced, not the one that works",
-               ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
     "6": Known("a fill taken back from an order filled before a restart",
                ("restart", "take back"), 153, "booked 10, should be 4"),
     "8": Known("a cancel taken under a stop and never carried out",
@@ -636,6 +634,8 @@ FIXED = {
                  ("stop", "slow cancels"), 37, "working at the venue of 10 ordered"),
     "3": Known("a venue's own replacement carried only what it had left",
                ("replace",), 43, "working at the venue of 10 ordered"),
+    "4": Known("a stop cancelled the order replaced, not the one that worked",
+               ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
 }  # fmt: skip
 
 
@@ -1254,7 +1254,7 @@ class Sequence:
         for _ in range(QUIET if self.exchange.stopped else 0):
             await self.poll()
         self.hold("the venue's faults")
-        found = [f"{each}, the book's faults going on" for each in self.unstopped(False)]
+        found = [f"{each}, the book's faults going on" for each in self.unstopped()]
         self.trace.append("the book's faults stop")
         book.outage = False
         book.failing.clear()
@@ -1264,10 +1264,10 @@ class Sequence:
         for _ in range(QUIET):
             await self.poll()
         self.hold("the faults")
-        found += [*self.unstopped(True), *self.found()]
+        found += [*self.unstopped(), *self.found()]
         return [*self.broken, *found, *book.wrong, *self.exchange.wrong]
 
-    def unstopped(self, rest: bool) -> Iterator[str]:
+    def unstopped(self) -> Iterator[str]:
         """What works at the venue under a stop the Trader has heard, though
         the venue takes every cancel. Being named excuses only an order whose
         cancel the venue took and never carried out."""
@@ -1276,11 +1276,6 @@ class Sequence:
             return
         for oid, order in exchange.true.items():
             if not order.placement or not exchange.works(oid):
-                continue
-            pid, before = order.placement, exchange.on(order.placement)
-            filled = any(exchange.true[o].prints for o in before[: before.index(oid)])
-            untold = filled and self.book.of(pid).venue_order_id != oid
-            if not rest and untold and not self.lifts("4"):
                 continue
             if oid not in exchange.forgotten or order.placement not in error:
                 yield f"{order.placement}: order {oid} works at the venue under a stop"

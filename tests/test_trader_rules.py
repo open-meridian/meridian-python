@@ -356,6 +356,30 @@ def test_the_venues_own_replacement_carries_what_the_order_before_it_filled(
     assert (said.venue_order_id, stated) == ("2", whole)
 
 
+def test_a_stop_cancels_the_order_that_works_while_a_fill_of_the_one_before_is_owed() -> None:
+    rig = Keyed(Recorder("broker"))
+    rig.fake.statuses = {**rig.fake.statuses, "replaced": connectivity.REPLACED}
+    placed_rig(rig)
+    rig.away[PLC] = refused(*OVERLOADED)
+    rig.fake.fill("1", "4", "230")
+    run(rig.poll())
+    old = rig.fake.held["1"]
+    rig.fake.held["1"] = replace(old, status="replaced", replaced_by="2")
+    rig.fake.held["2"] = VenueOrder("2", "", "open", symbol="AAPL", side="buy",
+                                    replaces="1", quantity=Decimal(6))  # fmt: skip
+    run(rig.poll())
+    run(rig.instruct(STOP))
+    assert cancels(rig) == ["2"] and ended(rig) == 0
+    # The one replaced is listed no more: its fill is sent again all the same.
+    del rig.fake.held["1"]
+    run(rig.poll(2))
+    assert ended(rig) == 0
+    rig.away.clear()
+    run(rig.poll(2))
+    booked = [as_decimal(e.quantity) for e in rig.executions]
+    assert booked == [Decimal(4)] and ended(rig) == 1 and not rig.trader.shown.error
+
+
 def test_a_standing_status_is_said_once_until_it_changes() -> None:
     rig = slow()
     rig.recorder.answer("ReportPlacement", _raising(refused(*OVERLOADED)))
