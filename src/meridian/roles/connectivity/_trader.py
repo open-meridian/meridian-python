@@ -1852,6 +1852,7 @@ class Trader(Role):
         log.info("%s: %s", pid, why)
         if cancelled:
             await self._say(
+                ends=True,
                 placement_id=pid,
                 event=ops.PLACEMENT_EVENT_CANCELLED,
                 raw_record=self._raw(key),
@@ -1954,6 +1955,7 @@ class Trader(Role):
 
     async def _say_unsupported(self, pid: str, key: str) -> None:
         await self._say(
+            ends=True,
             placement_id=pid,
             event=ops.PLACEMENT_EVENT_REJECTED,
             rejection_reason=ops.REJECTION_REASON_UNSUPPORTED,
@@ -3422,6 +3424,7 @@ class Trader(Role):
         elif category in (CANCELLED, EXPIRED) and worked.ended in ("", "filled"):
             worked.ended = ENDING[category]
             await self._say(
+                ends=True,
                 placement_id=worked.placement_id,
                 event=(
                     ops.PLACEMENT_EVENT_CANCELLED
@@ -3454,6 +3457,7 @@ class Trader(Role):
         """An order the venue rejected after taking it, reported as it says."""
         worked.ended = "rejected"
         await self._say(
+            ends=True,
             placement_id=worked.placement_id,
             event=ops.PLACEMENT_EVENT_REJECTED,
             rejection_reason=ops.REJECTION_REASON_VENUE_REJECTED,
@@ -3477,13 +3481,16 @@ class Trader(Role):
         finally:
             READ_DEADLINE.reset(token)
 
-    async def _say(self, *, answers: Fact | None = None, **asked: Any) -> None:
-        """An event the venue made on a placement, told the book in its turn;
-        nothing is raised. An unknown outcome is noted said once the book has
-        answered it, so a new process says it where the book never did."""
+    async def _say(
+        self, *, answers: Fact | None = None, ends: bool = False, **asked: Any
+    ) -> None:
+        """An event the venue made on a placement, told the book in its turn,
+        and whether it ends the placement; nothing is raised. An unknown
+        outcome is noted said once the book has answered it, so a new process
+        says it where the book never did."""
         pid = str(asked["placement_id"])
         fact = self._telling.place(pid)
-        fact.act, fact.answers = "report_placement", answers
+        fact.act, fact.answers, fact.ends = "report_placement", answers, ends
         if asked.get("unknown_reason") == ops.UNKNOWN_REASON_REQUEST_UNANSWERED:
             fact.then = lambda: self._note_unknown(pid)
         fact.asked = {**asked, "idempotency_key": act_key()}

@@ -28,18 +28,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...errors import CallFailed, CommandRefused
-from ...plugin.v1 import operations_pb2 as ops
 from ...v1 import sidecar_pb2
 
 log = logging.getLogger("meridian.roles.connectivity")
 
 #: How many times the book refuses a fact while an order's end waits for it.
 REFUSED_MOST = 10
-_ENDS = (
-    ops.PLACEMENT_EVENT_CANCELLED,
-    ops.PLACEMENT_EVENT_EXPIRED,
-    ops.PLACEMENT_EVENT_REJECTED,
-)
 
 
 def said(failed: BaseException) -> str:
@@ -81,18 +75,12 @@ class Fact:
     then: Callable[[], None] | None = None
     #: The request this one answers: with that gone, there is nothing to say.
     answers: Fact | None = None
+    #: Whether it ends the placement, as who tells it knows: a rejection may
+    #: be of a change, the order working on.
+    ends: bool = False
     gone: bool = False
     refusals: int = 0
     tried: bool = False
-
-    @property
-    def ends(self) -> bool:
-        return (
-            self.act == "report_placement"
-            and self.asked is not None
-            and self.asked["event"] in _ENDS
-            and self.answers is None
-        )
 
 
 class Telling:

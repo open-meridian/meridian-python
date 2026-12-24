@@ -17,6 +17,7 @@ import pytest
 from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles.connectivity import testing
+from meridian.roles.connectivity._telling import REFUSED_MOST
 from meridian.suites import Recorder
 from test_connectivity_trader import Rig
 from test_trader_sequences import REPLACE, Book, Exchange
@@ -516,3 +517,23 @@ def test_a_replace_waiting_is_dropped_with_its_order() -> None:
     run(steps())
     assert len(desk.sent) == 1 and not desk.book.trader.shown.error
     assert desk.book.ends[PLC] == 1
+
+
+def test_a_change_refused_after_a_replace_is_no_end_the_replace_gives_way_to() -> None:
+    """The book refuses the replace's report by its code for long, and the
+    venue refuses a cancel meanwhile: the order works on, at the new quantity."""
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        desk.book.failing["ReportPlacement"] = ["claimed"] * (REFUSED_MOST + 2)
+        await desk.replaces(quantity="12")
+        desk.venue.fails["cancel"] = ["refused"]
+        held = desk.book.of(PLC)
+        held.CopyFrom(testing.asking(held, ops.PLACEMENT_CHANGE_KIND_CANCEL, "CRQ-2"))
+        await desk.book.hear(held)
+        await desk.poll(REFUSED_MOST + 3)
+
+    run(steps())
+    assert desk.quantities() and as_decimal(desk.book.of(PLC).quantity) == 12
+    assert not desk.book.trader.shown.error
