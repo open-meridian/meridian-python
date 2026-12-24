@@ -28,7 +28,11 @@ before 0.37.2 are in the README's upgrade table.
 - The connectivity `Trader` reports a rejected order's end after its fills and reversals, a replaced order's included.
 - The connectivity `Trader` restates an order the venue replaced itself with what was already filled and the new order's quantity, or with none where the venue states none, and follows the new order at once, under a trading stop too, whether or not the book holds the old one's fills.
 - The connectivity `Trader` takes up an order done for the day after a restart: its later fills are booked and a trading stop cancels it.
-- The connectivity `Trader` keeps an order named on the Connections page, with the book's code, while the book holds its outcome unknown because it refused the report that resolves it.
+- The connectivity `Trader` keeps an order named on the Connections page, with the book's code, while the book holds its outcome unknown because it refused the report that resolves it, a process started since included.
+- The connectivity `Trader` reports an RFQ quote and its outcome as first asked until the book answers, so a lost reply no longer stops its order's fills being reported.
+- The connectivity `Trader` asks again at each poll for a cancel the venue did not answer, and names it; an order still working three polls after the venue took its cancel is named, not asked for again.
+- The connectivity `Trader` keeps a placement, and names it, while the venue's accounts cannot be read; it rejected it as unsupported.
+- The connectivity `Trader` never sends a queued placement whose venue order the book names, as an accept's is once a fill of it is taken back.
 
 ## 0.40.0 - 2026-12-13
 

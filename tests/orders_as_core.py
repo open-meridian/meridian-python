@@ -1,9 +1,35 @@
 """An account's orders in memory, their state and quantities derived as core
-derives them: each function is named as core's in `crates/bor/src/orders.rs`
-(`Ledger`), read at core 1171ec9f, and does what it does for an order of one
-account, for a quantity, with no children, no trigger and venue fills alone.
-The SDK's bundle carries no vectors of these figures, so nothing else holds
-this copy to core: change it only with core's text beside it."""
+derives them. Each function is named as core's and says where that is, read at
+core 81ce1c90 (the same text at 55ee8d8b): `orders.rs` and `order_decide.rs` in
+`crates/bor/src`. The SDK's bundle carries no vectors of these figures, so
+nothing else holds this copy to core: change it only with core's text beside it.
+
+It is of an order for a quantity, released, in one account. What core does
+besides, and this does not:
+
+- Finality (`reported`, orders.rs 652): core counts an execution once matched.
+  Here each counts.
+- An order's own fills on no placement, its children's fills, a block's
+  allocations and sleeve crosses fill it, an internal cross does not (`filled`,
+  1689), and a live child commits quantity (`committed`, 1877).
+- An order for an amount counts quantity at price (`counted`, 1672).
+- An order proposed or ended has nothing free (`quantities`, 1922) and its
+  state first (`state`, 1900). An unfilled IOC or FOK placement's end can end
+  its order (order_decide.rs 3024), as can a cancel of the order.
+- `reported` (1460) also keeps the routing time, a rejection's reason, and
+  that a stop order awaits its trigger. A record also shows a change asked for
+  as a condition (`placement_conditions`, 2021).
+- `create_placement` (order_decide.rs 2219) is refused under a pause or a stop
+  (`kill_gate.rs`), past another's claim, or by an agent or a connection not
+  allowed. The sequences' `ems` places under a stop all the same.
+- `request_placement_change` (2783) takes a stop's cancel on a placement
+  already ended; the sequences call that wrong. An `ems` may ask for a change
+  of any live placement; theirs asks for one of a working one.
+- `report_placement` (2943) notes a restatement past the order's intent, and
+  `report_execution` (3872) a fill after its end. Neither refuses it.
+- A venue's execution ID the book holds is answered with the one held, under
+  any key (4029). Here only the key is looked at, so a second counts twice.
+"""
 
 from __future__ import annotations
 
@@ -27,7 +53,7 @@ ENDS = {
 
 
 def placement_state_live(state: int) -> bool:
-    """`placement_state_live`: the open states."""
+    """`placement_state_live` (orders.rs 640): the open states."""
     return state in (
         ops.PLACEMENT_STATE_QUEUED,
         ops.PLACEMENT_STATE_SENT,
@@ -49,9 +75,10 @@ class Ledger:
         return next(p for o in self.orders for p in o.placements if p.placement_id == pid)
 
     def placement_opened(self, order: ops.Order, placement: ops.Placement) -> ops.Placement:
-        """`Act::PlacementOpened`, after `order_decide.rs`, `create_placement`:
-        a positive quantity on an order released or working. Core compares it
-        with nothing the order has left."""
+        """`Act::PlacementOpened` (orders.rs 1023), after `create_placement`
+        (order_decide.rs 2307 to 2320): a positive quantity on an order
+        released or working. Core compares it with nothing the order has left,
+        and opens each placement queued, an accept's too."""
         assert self.state(order) in (ops.ORDER_STATE_RELEASED, ops.ORDER_STATE_WORKING)
         assert as_decimal(placement.quantity) > 0
         self.held_state[placement.placement_id] = placement.status.state
@@ -66,12 +93,12 @@ class Ledger:
         return (e for e in self.executions if e.execution_id not in gone)
 
     def placement_filled(self, pid: str) -> Decimal:
-        """`placement_filled`."""
+        """`placement_filled` (1793)."""
         mine = (as_decimal(e.quantity) for e in self._standing() if e.placement_id == pid)
         return sum(mine, NONE)
 
     def placement_state(self, pid: str) -> int:
-        """`placement_state`: as reported, filled once its fills reach its
+        """`placement_state` (1812): as reported, filled once its fills reach its
         quantity."""
         held, quantity = self.held_state[pid], as_decimal(self.of(pid).quantity)
         if placement_state_live(held) and quantity and self.placement_filled(pid) >= quantity:
@@ -79,28 +106,28 @@ class Ledger:
         return held
 
     def placement_live(self, pid: str) -> bool:
-        """`placement_live`: an open state, or its outcome unknown."""
+        """`placement_live` (1833): an open state, or its outcome unknown."""
         state = self.placement_state(pid)
         return placement_state_live(state) or (
             self.condition(pid, UNKNOWN) and state != ops.PLACEMENT_STATE_FILLED
         )
 
     def placement_open(self, pid: str) -> Decimal:
-        """`placement_open`: a live placement's quantity less its fills."""
+        """`placement_open` (1846): a live placement's quantity less its fills."""
         if not self.placement_live(pid):
             return NONE
         return max(NONE, as_decimal(self.of(pid).quantity) - self.placement_filled(pid))
 
     def filled(self, order: ops.Order) -> Decimal:
-        """`filled`, the reported sum."""
+        """`filled` (1689), the reported sum."""
         return sum((self.placement_filled(p.placement_id) for p in order.placements), NONE)
 
     def committed(self, order: ops.Order) -> Decimal:
-        """`committed`: open at live placements."""
+        """`committed` (1877): open at live placements."""
         return sum((self.placement_open(p.placement_id) for p in order.placements), NONE)
 
     def state(self, order: ops.Order) -> int:
-        """`state`, of an order released and not ended."""
+        """`state` (1900), of an order released and not ended."""
         if (filled := self.filled(order)) >= as_decimal(order.quantity):
             return ops.ORDER_STATE_FILLED
         if filled or self.committed(order):
@@ -108,12 +135,14 @@ class Ledger:
         return ops.ORDER_STATE_RELEASED
 
     def idle(self, order: ops.Order) -> Decimal:
-        """`quantities`, its `idle`: what is free to place."""
+        """`quantities` (1922), its `idle`: what is free to place."""
         return as_decimal(order.quantity) - self.filled(order) - self.committed(order)
 
-    # ── What the venue did (`Ledger::reported`) ──
+    # ── What the venue did (`Ledger::reported`, 1460) ──
 
     def pending_changes(self, pid: str) -> list[ops.ChangeRequest]:
+        """A placement's own: `pending` in `reported` (1461). Core's function of
+        this name (1947) is of an order, its placements' and its own."""
         return [c for c in self.of(pid).change_requests if c.outcome == PENDING]
 
     def condition(self, pid: str, kind: int) -> bool:
@@ -134,7 +163,7 @@ class Ledger:
         )
 
     def refuses_a_change(self, report: ops.ReportPlacementRequest) -> bool:
-        """The `Rejected` arm's question: whether a rejection is the venue
+        """The `Rejected` arm's question (1607): whether a rejection is the venue
         refusing the change last asked for, and not the placement."""
         return (
             report.event == ops.PLACEMENT_EVENT_REJECTED
@@ -144,7 +173,7 @@ class Ledger:
         )
 
     def reported(self, report: ops.ReportPlacementRequest) -> ops.Placement:
-        """`reported`: never refused, an ended placement left ended."""
+        """`reported` (1460): never refused, an ended placement left ended."""
         pid, event = report.placement_id, report.event
         held, state, pending = self.of(pid), self.held_state[pid], self.pending_changes(pid)
         live, now = placement_state_live(state), state
@@ -194,7 +223,7 @@ class Ledger:
         return self.shown(pid)
 
     def shown(self, pid: str) -> ops.Placement:
-        """`placement_record`: with the state its fills give it."""
+        """`placement_record` (2044): with the state its fills give it."""
         held = self.of(pid)
         held.status.state = self.placement_state(pid)  # type: ignore[assignment]
         return held
