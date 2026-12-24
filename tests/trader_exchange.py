@@ -108,6 +108,9 @@ class Exchange(FakeVenue):
         #: Whether what is sent is still asked for, as the book has it: of a
         #: placement (no limit or time in force), or of a replace of it.
         self.asked_for: Any = lambda pid, *change: True
+        #: Whether a replace still asked for names this limit and this time in
+        #: force: one that names none leaves the order's own.
+        self.retimed: Any = lambda pid, *change: True
         self.booked: Any = lambda oid: True
         #: How the next listing before a replace is late: "", the order as it
         #: stood before its last change, with its time or with none.
@@ -268,6 +271,8 @@ class Exchange(FakeVenue):
         pid, tif = self.true[order_id].placement, change.time_in_force
         if not self.asked_for(pid, change.limit, tif):
             self.wrong.append(f"{pid}: a replace sent that a later request took the place of")
+        if tif != self.tifs[order_id] and not self.retimed(pid, change.limit, tif):
+            self.wrong.append(f"{pid}: a time in force of {tif} sent that nobody asked for")
         self.changes.append((pid, change.limit, tif))
         if not self.new_orders and change.limit == held.limit:
             # Nothing a listing shows says whether it was taken.

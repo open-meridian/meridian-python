@@ -140,6 +140,9 @@ class Book(Ledger, Rig):
         self.changed: dict[str, int] = {}
         #: Whether a read of all is in two pages, and what is done between.
         self.between: Any = None
+        #: Of each change refused while the venue had taken back a fill still
+        #: held here: the executions held then.
+        self.taken_back: dict[str, set[str]] = {}
         #: What each placement was refused and has not recorded since.
         self.refused: dict[str, set[str]] = {}
         #: Whether a read leaves out the fills on no placement.
@@ -325,7 +328,15 @@ class Book(Ledger, Rig):
             if self.stands(placement=pid)[0] != self.stated(pid)[0]:
                 self.wrong.append(f"{pid}: its end before its fills")
         self.refused.get(pid, set()).discard(ops.PlacementEvent.Name(event))
+        pending = self.pending_changes(pid)
+        if pending and self.refuses_a_change(asked) and self.exceeds(pid):
+            held = {e.execution_id for e in self._standing() if e.placement_id == pid}
+            self.taken_back[pending[-1].change_request_id] = held
         return ops.ReportPlacementResult(placement=self.reported(asked))
+
+    def exceeds(self, pid: str) -> bool:
+        """Whether it holds more of a placement's fills than the venue does."""
+        return self.placement_filled(pid) > self.stated(pid)[0]
 
     def _requested(self, asked: Any) -> Any:
         if self.unmapped:
@@ -518,6 +529,7 @@ class Sequence:
         self.wide, self.more = not lifted, random.Random(f"more {seed}")
         if self.wide:
             self.exchange.asked_for = self.asked_for
+            self.exchange.retimed = self.retimed
             self.exchange.booked = self.book.followed
         #: How many replaces the venue had been asked when each was asked for,
         #: and those asked for with another open.
@@ -773,6 +785,21 @@ class Sequence:
             return not still
         replaces = [c for c in still if c.placement_change.kind == REPLACE]
         return any(self._asks_for(c, limit, tif) for c in replaces)
+
+    def retimed(self, pid: str, limit: Decimal | None, tif: int) -> bool:
+        """Whether a replace still asked for names it, or the last the book has
+        as applied, which it says of one never sent too."""
+        held = self.book.of(pid)
+        applied = [
+            c.placement_change.time_in_force
+            for c in held.change_requests
+            if c.outcome == APPLIED
+        ]
+        if [each for each in applied if each][-1:] == [tif]:
+            return True
+        still = self._still(held)
+        named = [c for c in still if c.placement_change.time_in_force == tif]
+        return any(self._asks_for(c, limit, tif) for c in named)
 
     def was_sent(self, request: ops.ChangeRequest) -> bool:
         """Whether the venue was asked for it since the desk was."""
@@ -1308,12 +1335,10 @@ class Sequence:
             }:
                 # One a later change was refused after, open for good.
                 allowed.add(p.placement_id)
-            back = any(
-                e.supersedes and e.placement_id == p.placement_id for e in book.executions
-            )
-            if back and any(c.outcome == REFUSED for c in asked):
-                # Refused while the book held a fill the venue had taken back,
-                # and named until its next change.
+            gone = {e.supersedes for e in book.executions if e.supersedes}
+            if asked and gone & book.taken_back.get(asked[-1].change_request_id, set()):
+                # The last one, refused while the book held a fill the venue
+                # had taken back, and named until the next change.
                 allowed.add(p.placement_id)
             if p.placement_id in exchange.lated and book.pending_changes(p.placement_id):
                 # A change back, not answered, that a late listing showed made.

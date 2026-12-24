@@ -622,6 +622,46 @@ def test_a_change_back_is_asked_for_after_one_a_poll_showed_taken(restarts: bool
     assert len(desk.sent) == 2 and desk.venue.held["1"].limit == Decimal(230)
 
 
+async def _asks_on_a_late_listing(desk: Desk, reply: str, **change: Any) -> None:
+    """At 231 since a replace told the book; the next listing before a change
+    shows it as before that, with its time. The change's reply is lost."""
+    await desk.places()
+    before = desk.venue.held["1"]
+    await desk.replaces("231")
+    await desk.poll()
+    assert len(desk.told(REPLACED)) == 1
+    now, listed = desk.venue.held["1"], desk.venue._listed
+
+    def late() -> Any:
+        desk.venue.held["1"] = before
+        try:
+            return listed()
+        finally:
+            desk.venue.held["1"], desk.venue._listed = now, listed  # type: ignore[method-assign]
+
+    desk.venue._listed = late  # type: ignore[method-assign]
+    desk.venue.fails["replace"] = [reply]
+    await desk.book.hear(desk.asks(**change))
+    await desk.poll(3)
+
+
+def test_a_limit_a_late_listing_did_not_show_yet_shows_no_change_taken() -> None:
+    """Asked for good till cancelled at the 231 it is at, and not taken: that
+    the listing went from 230 to 231 says nothing of it."""
+    desk = Desk("total", new_orders=False)
+    run(_asks_on_a_late_listing(desk, "unanswered", limit_price=testing.money("231"),
+                                time_in_force=GTC))  # fmt: skip
+    assert desk.venue.tifs["1"] == DAY
+    assert len(desk.told(REPLACED)) == 1 and "CRQ-2" in desk.book.trader.shown.error
+
+
+def test_a_change_back_taken_is_told_though_a_listing_before_it_was_late() -> None:
+    desk = Desk("total", new_orders=False)
+    run(_asks_on_a_late_listing(desk, "taken, unanswered", limit_price=testing.money("230")))
+    assert desk.venue.held["1"].limit == Decimal(230)
+    assert len(desk.told(REPLACED)) == 2 and not desk.book.trader.shown.error
+
+
 def test_a_replace_refused_of_an_order_that_is_not_as_the_book_has_it_is_named() -> None:
     desk = Desk("total", new_orders=False)
 
