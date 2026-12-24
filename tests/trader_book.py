@@ -66,6 +66,8 @@ class Book(Ledger, Rig):
         self.given: set[str] = set()
         self.closed_first: set[str] = set()
         self.closed_by_another: set[str] = set()
+        #: Those closed as nothing the Trader could send, not by the venue.
+        self.unsupported: set[str] = set()
         #: What each placement was refused and has not recorded since.
         self.refused: dict[str, set[str]] = {}
         #: Whether a read leaves out the fills on no placement.
@@ -274,7 +276,9 @@ class Book(Ledger, Rig):
             if pid in self.trader.working and crq not in self.trader.working[pid].changes:
                 # Not taken up when this refusal, another request's, was told.
                 self.closed_by_another.add(crq)
-            if asked.rejection_reason != ops.REJECTION_REASON_UNSUPPORTED:
+            if asked.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED:
+                self.unsupported.add(crq)
+            else:
                 self.exchange.refusals[pid] -= 1
                 if self.exchange.refusals[pid] < 0:
                     self.wrong.append(f"{pid}: a refusal told that the venue never gave")

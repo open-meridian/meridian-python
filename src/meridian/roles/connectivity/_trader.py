@@ -2379,7 +2379,11 @@ class Trader(Role):
     async def _asked_to_change(
         self, placement: ops.Placement, order: ops.Order | None, worked: Worked
     ) -> None:
-        self._superseded(_current(order, placement), worked)
+        held = _current(order, placement)
+        self._superseded(held, worked)
+        # One the book closed before something else was asked for is not
+        # asked for again.
+        worked.cancel_asked = worked.cancel_asked and not _cancel_passed(held)
         self._settled("early", worked.placement_id)
         pending = [
             request
@@ -3565,9 +3569,11 @@ class Trader(Role):
             if by_id is not None and not _behind(worked, record):
                 worked.unlisted = None
         ends = venue.statuses.get(record.status) in ENDING
-        worked.ending = (record, key) if ends else None
-        if worked.ended == "filled" and not ends:
-            # A fill taken back after it filled: it works again.
+        last, worked.ending = worked.ending, (record, key) if ends else None
+        full = last is not None and venue.statuses.get(last[0].status) == FILLED
+        if not ends and (full or worked.ended == "filled"):
+            # A fill taken back after it filled, in the book by then or not:
+            # it works again, and a cancel taken before is asked for again.
             worked.ended, worked.ended_polls, worked.cancel_sent = "", 0, False
             self._settled("short", worked.placement_id)
         if worked.adopted:
@@ -4492,6 +4498,16 @@ def _to_cancel(worked: Worked) -> bool:
     order = worked.venue_order_id
     done = worked.ended or worked.ending or worked.cancel_sent
     return worked.cancel_asked and bool(order) and not done and worked.cancelling != order
+
+
+def _cancel_passed(placement: ops.Placement) -> bool:
+    """Whether the book has closed each cancel the desk asked for, and the
+    desk asked for something else after the last."""
+    asked = [r for r in placement.change_requests if not _by_a_stop(r)]
+    cancel = ops.PLACEMENT_CHANGE_KIND_CANCEL
+    cancels = [r for r in asked if r.placement_change.kind == cancel]
+    opened = any(r.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING for r in cancels)
+    return bool(cancels) and not opened and asked[-1] is not cancels[-1]
 
 
 def _by_a_stop(request: ops.ChangeRequest) -> bool:
