@@ -26,6 +26,9 @@ before 0.37.2 are in the README's upgrade table.
 - The connectivity `Trader` keeps to a trading stop while it is in force: each order known to work under it has a cancel the venue took, or is asked again at each poll and named, and no poll or failed report holds the cancels up.
 - The connectivity `Trader` takes a send, quote request, accept or replace whose adapter raises an unexpected error as not answered, names it, and follows what the venue made of it; the error no longer ends the poll.
 - The connectivity `Trader` reports a rejected order's end after its fills and reversals, a replaced order's included.
+- The connectivity `Trader` restates an order the venue replaced itself with what was already filled and the new order's quantity, or with none where the venue states none, and follows the new order at once, under a trading stop too, whether or not the book holds the old one's fills.
+- The connectivity `Trader` takes up an order done for the day after a restart: its later fills are booked and a trading stop cancels it.
+- The connectivity `Trader` keeps an order named on the Connections page, with the book's code, while the book holds its outcome unknown because it refused the report that resolves it.
 
 ## 0.40.0 - 2026-12-13
 

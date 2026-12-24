@@ -70,7 +70,7 @@ failure with no code, however often it comes. However often the book refuses
 a fill by its code, the end waits, and the page names the order with that
 code: an end frees in the book what the venue filled, to be placed again. So
 a fill the book will never record leaves its placement working there, and
-named, for a person to act on.
+named: only this plugin's report ends one, and no act of a person's does.
 
 **The firm's controls.** It reads the trading instructions in force on start
 and hears each change. Under a pause or a stop it sends nothing new: a queued
@@ -3220,6 +3220,12 @@ class Trader(Role):
         waiting for an answer has nothing more derived, its request sent
         again at the start of the next poll."""
         whys: list[str] = []
+        older = None if worked.adopted or not by_id else by_id.get(record.replaces)
+        while older is not None and older.order_id not in worked._before:
+            # One the book does not name: it refused its replacement for good,
+            # and a process before this one followed the next.
+            worked._before[older.order_id] = None
+            older = by_id.get(older.replaces) if by_id else None
         for before, seen in list(worked._before.items()):
             listed = (by_id or {}).get(before)
             seen = worked._before[before] = seen if listed is None else (listed, key)

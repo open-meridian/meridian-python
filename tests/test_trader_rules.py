@@ -380,6 +380,28 @@ def test_a_stop_cancels_the_order_that_works_while_a_fill_of_the_one_before_is_o
     assert booked == [Decimal(4)] and ended(rig) == 1 and not rig.trader.shown.error
 
 
+def test_a_new_process_books_the_fill_of_an_order_whose_replacement_the_book_refused() -> None:
+    """Of three orders the book names the first and the last: what it refused
+    for good is not in it, nor the fill of the second."""
+    rig = Keyed(Recorder("broker"))
+    rig.fake.statuses = {**rig.fake.statuses, "replaced": connectivity.REPLACED}
+    placed_rig(rig)
+    first = replace(rig.fake.held["1"], status="replaced", replaced_by="2")
+    rig.fake.held["2"] = VenueOrder("2", "", "open", symbol="AAPL", side="buy",
+                                    replaces="1", quantity=Decimal(10))  # fmt: skip
+    rig.fake.fill("2", "4", "230")
+    second = replace(rig.fake.held["2"], status="replaced", replaced_by="3")
+    third = VenueOrder("3", "", "open", symbol="AAPL", side="buy", replaces="2",
+                       quantity=Decimal(6))  # fmt: skip
+    rig.fake.held.update({"1": first, "2": second, "3": third})
+    held = rig.orders[0].placements[0]
+    held.venue_order_id, held.status.state = "3", ops.PLACEMENT_STATE_WORKING
+    held.venue_order_ids.extend(["1", "3"])
+    restarted(rig)
+    run(rig.poll(2))
+    assert [(e.venue_order_id, as_decimal(e.quantity)) for e in rig.executions] == [("2", 4)]
+
+
 @pytest.mark.parametrize("status", ["suspended", "done"])
 def test_a_new_process_takes_up_an_order_suspended_or_done_for_the_day(status: str) -> None:
     """Its fills on another day are booked, and a stop cancels it. Suspended
@@ -540,8 +562,8 @@ def test_a_fill_behind_its_orders_end_is_found_by_a_new_process(tmp_path: Path) 
 
 
 def test_a_fill_the_book_will_never_record_holds_back_its_orders_end_and_is_named() -> None:
-    """A known gap: the placement works on in the book, for a person to act
-    on."""
+    """A known gap: the placement works on in the book, and no act of a
+    person's ends it there."""
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)
     said = told(rig)
