@@ -40,6 +40,7 @@ before 0.37.2 are in the README's upgrade table.
 - The connectivity `Trader` never sends a queued placement whose venue order the book names, as an accept's is once a fill of it is taken back.
 - The connectivity `Trader` no longer sends a placement whose cancel was asked for before it was sent, as while trading was paused or stopped: it reports it cancelled; one whose replace alone was asked for is rejected `unsupported`, to be placed again.
 - The connectivity `Trader` never sends a replace once a change asked for after it was refused, a restart between included; the Connections page names it while the book shows it open.
+- The connectivity `Trader` sends a cancel the book closed as refused in the place of a replace refused before it; after a restart the Connections page names it, to be asked again.
 - The connectivity `Trader` acts on a change asked for while it starts and reads the book in pages; it waited until the placement next changed.
 - The connectivity `Trader` sends the time in force a placement was last replaced with, not its first, and reports a replace taken only where the venue's order shows a quantity or limit it changed; one of the time in force alone, unanswered, is named.
 - The connectivity `Trader` sends no replace on a listing older than what it holds, while the book has not answered a fill of the order, or, for a price change too, where the venue's orders do not come to the book's total.
