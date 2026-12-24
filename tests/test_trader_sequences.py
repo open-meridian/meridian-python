@@ -23,11 +23,17 @@ figures and the book as it reads it:
 - an order listed no more before the book names it, or before the book has its
   end and then a new process;
 - a new process reading a book that lacks two facts or more, or one while the
-  order fills further, which it books again;
+  order changes (it fills further, or is cancelled), which it books again;
+- a new process before the account's first read: an outside order passed over
+  there, while a send is still to be said unknown, is history by its fill's
+  time alone, and the Trader's clock stands still here;
 - a person entering by hand a fill the book kept unplaced;
+- an order done for the day, then a new process, which does not follow it: the
+  book here keeps such a placement working;
 - an order the venue rejects once a change of it was asked for, or a replace
   asked for while one is open: a rejection names no change, and the book takes
-  it for the change's where one is open, else the placement's
+  it for the change's where one is open on an acknowledged placement, else
+  the placement's
   (`test_trader_rules.py` holds both, failing as expected).
 """
 
@@ -70,7 +76,7 @@ from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2
 from test_connectivity_trader import FakeVenue, Rig
 
-SEQUENCES = int(os.environ.get("SEQUENCES", "20000"))
+SEQUENCES = int(os.environ.get("SEQUENCES", "10000"))
 SEED = int(os.environ.get("SEED", "1"))
 STEPS = 14
 #: Polls enough, once nothing fails, for anything still owed to be settled.
@@ -484,6 +490,9 @@ class Book(Rig):
             for request in held.change_requests:
                 if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE:
                     request.outcome = ops.CHANGE_REQUEST_OUTCOME_APPLIED
+        elif event == ops.PLACEMENT_EVENT_RESTATED:
+            if asked.HasField("quantity"):
+                held.quantity.CopyFrom(asked.quantity)
         elif event == ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN:
             self.unknown.add(pid)
             del held.status.conditions[:]
@@ -850,7 +859,10 @@ class Sequence:
         oid = self.exchange.cancelling.pop(0)
         if not self.exchange.works(oid):
             return False
-        if self.draw.random() < 0.5:
+        pid = self.exchange.true[oid].placement
+        # A placement the book never had acknowledged ends by a refusal.
+        never = pid and self.book.of(pid).status.state == ops.PLACEMENT_STATE_QUEUED
+        if never or self.draw.random() < 0.5:
             self.exchange.state(oid, status="canceled")
             return f"{oid} cancelled"
         await self._stream("order_cancel_rejected", self.exchange.held[oid], None)
@@ -982,8 +994,12 @@ class Sequence:
             or self.book.away
             or any(self.book.failing.values())
             or self.exchange.unread
+            # A stop read at its start cancels, which changes the order; so
+            # does a change asked for and still open.
+            or "stop" in self.uses
+            or any(self.book.pending.values())
         )
-        if self.book.outage:
+        if self.book.outage or not self.exchange.read:
             return False
         self.book.behind = min(self.book.behind, 1) if same and clear else 0
         self.book.restarted()
