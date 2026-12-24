@@ -1637,6 +1637,11 @@ async def on_placement(heard: meridian.Heard[ops.PlacementChangedEvent]) -> None
                                 limit=meridian.as_money(request.placement_change.limit_price))
 ```
 
+A replace's quantity is the placement's total. Where a venue answers a
+replace with a new order, that order counts its own fills alone, so the
+quantity to ask it for is not the total: the `Trader` works it out, from what
+the adapter declares its venue counts (`replace_quantity`).
+
 The
 trading instructions -- a deployment admin's or a plugin admin's pause or
 stop -- reach every subscriber whatever its accounts, and are caught up

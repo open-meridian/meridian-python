@@ -46,7 +46,13 @@ LOST, REFUSED, ODD = "LOST", "REFUSE", "ODD"
 
 
 class FakeVenue:
-    """A broker held in memory, read into the Trader's values."""
+    """A broker held in memory, read into the Trader's values. It changes an
+    order in place and never its quantity, as Tradier's change of an order
+    takes a type, duration, price and stop alone
+    (https://docs.tradier.com/reference/brokerage-api-trading-change-order);
+    that the order keeps its ID is not said there."""
+
+    replace_quantity = "none"
 
     statuses = {
         "open": connectivity.WORKING,
@@ -109,7 +115,7 @@ class FakeVenue:
         self, code: str, order: VenueOrder | None, order_id: str, change: Change
     ) -> tuple[VenueOrder | None, str]:
         self.asked.append(("replace", order_id))
-        held = replace(self.held[order_id], limit=change.limit, quantity=change.quantity)
+        held = replace(self.held[order_id], limit=change.limit)
         self.held[order_id] = held
         return held, self.keep("replaced", {})
 
@@ -920,6 +926,7 @@ def test_an_rfq_accepted_after_a_restart_asks_under_the_symbol_sent(tmp_path: Pa
     quoting(again, ticker_record("AAPL", NASDAQ, valid_until_ns=NOW_NS + SECOND))
     restarted.holds(picked(restarted), order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(restarted.trader.start())
+    run(restarted.trader.poll())
     assert rig.fake.asked == [("rfq", "AAPL"), ("accept", "AAPL")]
 
 
@@ -932,6 +939,7 @@ def test_an_rfq_accept_with_no_symbol_is_never_sent(tmp_path: Path) -> None:
     quoting(recorder, record)
     rig.holds(picked(rig), order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
     run(rig.trader.start())
+    run(rig.trader.poll())
     assert rig.fake.asked == [], "no symbol known: the accept is refused"
     assert "accept:PLC-01JAE00000000000000000001:PQT-Q-A" not in sent
 
