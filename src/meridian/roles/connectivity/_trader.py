@@ -1112,8 +1112,13 @@ class Trader(Role):
             # ems cancelled it, say), so it is held no longer.
             self.held.pop(placement.placement_id, None)
         if placement.status.state in _OVER:
-            # What it was refused no longer matters: the book has its end.
-            self._telling.dropped.pop(placement.placement_id, None)
+            if placement.status.state == ops.PLACEMENT_STATE_FILLED or not _unknown_in_book(
+                placement
+            ):
+                # What it was refused no longer matters: the book has its end.
+                # One rejected with its outcome still unknown there keeps its
+                # quantity committed, and stays named.
+                self._telling.dropped.pop(placement.placement_id, None)
             self._settled("asked", placement.placement_id)
         if await self._adopt(placement):
             return

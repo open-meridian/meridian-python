@@ -1307,6 +1307,8 @@ class Sequence:
             )
             works = sum((exchange.left(o) for o in mine), NONE)
             stuck = unknown and ended and book.ends[pid] and "OUTCOME_RESOLVED" in lost
+            if stuck and pid not in error:
+                yield f"{pid}: its outcome unknown in the book for good, and not named"
             if stuck and not self.lifts("unknown"):
                 continue
             if book.placement_open(pid) != works and not untold:

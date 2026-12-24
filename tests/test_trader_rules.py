@@ -404,6 +404,35 @@ def test_a_new_process_takes_up_an_order_suspended_or_done_for_the_day(status: s
     assert booked == [Decimal(4)] and cancels(rig) == ["1"]
 
 
+def test_an_outcomes_resolving_refused_for_good_is_named_past_the_orders_rejection() -> None:
+    """The book keeps the placement's quantity committed while it holds its
+    outcome unknown, a rejection of it or not."""
+    rig = Keyed(Recorder("broker"))
+    rig.fake.statuses = {**rig.fake.statuses, "rejected": connectivity.REJECTED}
+    placed_rig(rig)
+    rig.fake.held["1"] = replace(rig.fake.held["1"], status="odd")
+    run(rig.poll())
+
+    def event(asked: Any) -> Any:
+        if asked.event == ops.PLACEMENT_EVENT_OUTCOME_RESOLVED:
+            raise refused(grpc.StatusCode.ABORTED, sidecar_pb2.REFUSAL_REASON_ORDER_STATE)
+        return ops.ReportPlacementResult()
+
+    rig.recorder.answer("ReportPlacement", event)
+    rig.fake.held["1"] = replace(rig.fake.held["1"], status="rejected")
+    run(rig.poll())
+    held = rig.orders[0].placements[0]
+    held.status.state = ops.PLACEMENT_STATE_REJECTED
+    held.status.conditions.add(condition=ops.PLACEMENT_CONDITION_OUTCOME_UNKNOWN)
+    run(rig.hear(held))
+    run(rig.poll(2))
+    assert PLC in rig.trader.shown.error and "ORDER_STATE" in rig.trader.shown.error
+    del held.status.conditions[:]
+    run(rig.hear(held))
+    run(rig.poll())
+    assert not rig.trader.shown.error
+
+
 def test_a_standing_status_is_said_once_until_it_changes() -> None:
     rig = slow()
     rig.recorder.answer("ReportPlacement", _raising(refused(*OVERLOADED)))
