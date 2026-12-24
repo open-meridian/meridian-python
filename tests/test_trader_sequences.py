@@ -5,6 +5,7 @@ faults stop and enough polls have passed, whatever the sequence was:
 - the book holds, per order, what the venue says is filled, at its average;
 - what a placement has open in the book is what works at the venue;
 - each order's end is reported once, and none before its fills;
+- none is rejected as one the venue does not take, since it takes each;
 - a cancel the `ems` asked for was answered by the venue, or its order is over;
 - an acknowledgement and a replacement the venue made are in the book;
 - under a trading stop no order the Trader placed still works at the venue,
@@ -506,6 +507,9 @@ class Book(Ledger, Rig):
         rejects = event == ops.PLACEMENT_EVENT_REJECTED
         if event in ENDS and not (rejects and (accepts or self.refuses_a_change(asked))):
             self.ends[pid] += 1
+            if asked.rejection_reason == ops.REJECTION_REASON_UNSUPPORTED:
+                # Every one is of a type and in an account the venue offers.
+                self.wrong.append(f"{pid}: rejected as one the venue does not take")
             if self.stands(placement=pid)[0] != self.stated(pid)[0]:
                 self.wrong.append(f"{pid}: its end before its fills")
         self.refused.get(pid, set()).discard(ops.PlacementEvent.Name(event))
@@ -650,6 +654,8 @@ FIXED = {
                ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
     "5": Known("a cancel the `ems` asked for and the venue did not answer",
                ("cancels fail",), 47, "a cancel asked for has no answer"),
+    "7": Known("a placement heard while the venue's accounts could not be read",
+               ("accounts fail",), 7, "rejected as one the venue does not take"),
 }  # fmt: skip
 
 

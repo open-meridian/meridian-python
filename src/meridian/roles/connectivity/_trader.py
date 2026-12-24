@@ -1628,6 +1628,11 @@ class Trader(Role):
             return
         code = placement.venue_account_code
         reached = await self._reached(venue)
+        if reached is None:
+            # Not known to reach none: asked again at the next poll.
+            self._heard.setdefault(pid, placement)
+            self._name("placement", pid, "not sent: the venue's accounts were not read")
+            return
         if code not in reached:
             await self._reject_unsupported(
                 venue, placement, "the key reaches no account under this venue account code"
@@ -2376,7 +2381,7 @@ class Trader(Role):
         for accepted in list(self._accepted.values()):
             await self._adopt(accepted)
         watched = {w.code for w in self.working.values() if _followed(w)}
-        codes = sorted(watched | (self.mapped() & set(await self._reached(venue))))
+        codes = sorted(watched | (self.mapped() & set(await self._reached(venue) or ())))
         for code in codes:
             began = self._now()
             if code in self.mapped() and code not in self.watched.since:
@@ -3600,14 +3605,15 @@ class Trader(Role):
 
     # ── Accounts and the catalogue ──────────────────────────────────────
 
-    async def _reached(self, venue: Venue) -> tuple[str, ...]:
+    async def _reached(self, venue: Venue) -> tuple[str, ...] | None:
+        """The accounts the key reaches; None where the read failed."""
         try:
             reached: tuple[str, ...] = await self._call(venue.accounts)
         except (VenueRefused, VenueUnanswered) as failed:
             self._unread = self._unread or str(failed)
             self._show_error()
             log.warning("the accounts were not read: %s", failed)
-            return ()
+            return None
         self.reached = reached
         return reached
 
@@ -3630,7 +3636,7 @@ class Trader(Role):
             return
         stated_at = _ns(self._now())
         environment = str(getattr(venue, "environment", "") or "")
-        for code in sorted(await self._reached(venue)):
+        for code in sorted(await self._reached(venue) or ()):
             offered = self.catalogue_of(venue, code)
             types = self.placement_types(venue, code)
             said = (offered, environment, types)

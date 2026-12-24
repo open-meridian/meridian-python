@@ -15,7 +15,7 @@ import pytest
 from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles import connectivity
-from meridian.roles.connectivity import VenueOrder, VenueUnanswered, testing
+from meridian.roles.connectivity import VenueOrder, VenueRefused, VenueUnanswered, testing
 from meridian.roles.connectivity._trader import ENDED_POLLS
 from meridian.suites import Recorder
 from test_connectivity_trader import FakeVenue, Rig, run
@@ -385,3 +385,27 @@ def test_a_stop_heard_while_a_placement_is_being_sent_leaves_nothing_working(
     asked = [a[0] for a in rig.fake.asked]
     assert asked == ([] if during == "its read" else ["place", "cancel"])
     assert (PLC in rig.trader.held) == (during == "its read")
+
+
+@pytest.mark.parametrize(
+    "how", [VenueRefused("429", "slow down", ""), VenueUnanswered("timed out", "")]
+)
+def test_a_placement_is_not_rejected_for_accounts_that_were_not_read(how: Exception) -> None:
+    rig = Keyed(Recorder("broker"))
+    read, failing = rig.fake.accounts, [how, how, how]
+
+    def accounts() -> tuple[str, ...]:
+        if failing:
+            raise failing.pop()
+        return read()
+
+    rig.fake.accounts = accounts  # type: ignore[method-assign]
+    held = rig.placement()
+    rig.holds(held)
+    run(rig.hear(held))
+    assert not rig.recorder.on("ReportPlacement") and not rig.fake.asked
+    assert PLC in rig.trader.shown.error and "accounts" in rig.trader.shown.error
+    polled(rig, 3)
+    told = [p.event for p in rig.recorder.on("ReportPlacement")]
+    assert told == [ops.PLACEMENT_EVENT_ACKNOWLEDGED]
+    assert rig.fake.asked == [("place", PLC)] and not rig.trader.shown.error
