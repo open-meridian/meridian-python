@@ -381,6 +381,8 @@ class Book(Ledger, Rig):
         self.outage = False
         #: What each placement was refused and has not recorded since.
         self.refused: dict[str, set[str]] = {}
+        #: Whether a read leaves out the fills on no placement.
+        self.narrows = False
         #: The placements a fact of which was: named, though told since.
         self.named: set[str] = set()
         #: The trading instructions in force, others' before this plugin's.
@@ -470,6 +472,12 @@ class Book(Ledger, Rig):
         self._all_shown()
         try:
             listed = self._listed(asked)
+            if self.narrows:
+                # As a sidecar answers a plugin of the connectivity role alone
+                # (`typed.rs`, `directed_orders`).
+                mine = [e for e in listed.executions if e.placement_id]
+                del listed.executions[:]
+                listed.executions.extend(mine)
             listed.watermark.partitions[0].sequence = len(self.executions)
             return listed
         finally:
@@ -627,6 +635,8 @@ class Known:
 KNOWN = {
     "6": Known("a fill taken back from an order filled before a restart",
                ("restart", "take back"), 153, "booked 10, should be 4"),
+    "narrowed": Known("a fill on no placement not answered, then a new process: no read has it",
+                      ("outside", "facts fail", "restart"), 54, "no read shows it yet"),
     "behind": Known("a new process whose read lacks a fill, the order changed since",
                     ("behind", "restart", "cancel"), 172, "booked 6, the venue's highest 3"),
     "unknown": Known("a rejection where the book refused the outcome's resolving",
@@ -650,6 +660,8 @@ FIXED = {
                ("replace",), 43, "working at the venue of 10 ordered"),
     "4": Known("a stop cancelled the order replaced, not the one that worked",
                ("replaces fail", "replace", "stop", "facts fail"), 153, "under a stop"),
+    "unlisted": Known("a fill on no placement taken back, which no read lists",
+                      ("outside", "take back"), 30, "should be 1"),
     "5": Known("a cancel the `ems` asked for and the venue did not answer",
                ("cancels fail",), 47, "a cancel asked for has no answer"),
     "8": Known("a cancel taken under a stop and never carried out, not named",
@@ -683,6 +695,7 @@ class Sequence:
         self.exchange.slow = "slow cancels" in self.uses
         self.exchange.forgets = self.lifts("8")
         self.exchange.exact = self.lifts("part")
+        self.book.narrows = bool(seed % 4)
         self.stopped = False
         self.requests = self.accepted = self.placed = 0
         #: The placements filled when a process before this one ended.
@@ -1137,6 +1150,9 @@ class Sequence:
             for oid in self.exchange.dropped
             if self.exchange.true[oid].placement or not self.book.followed(oid)
         ):
+            return False
+        sent = any(o.sent for o in self.book.trader.watched.orders.values())
+        if self.book.narrows and sent and not self.lifts("narrowed"):
             return False
         # A read behind is of one fact, of an order that has not changed since:
         # what is derived again has the ID it was sent under.

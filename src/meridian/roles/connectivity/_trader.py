@@ -676,6 +676,9 @@ class Originated:
     average: Decimal | None = None
     fills: list[tuple[str, Decimal, str]] = field(default_factory=list)
     executions: dict[str, str] = field(default_factory=dict)
+    #: What each fill was reported for, its quantity and price, by its ID: a
+    #: plugin of this role alone is not listed a fill on no placement.
+    terms: dict[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
     adopted: str = ""
     missing: bool = False
     # Its charges on no placement, by charge ID, reported again on an
@@ -711,6 +714,7 @@ class Originated:
             "average": None if self.average is None else str(round(self.average, 12)),
             "fills": [[f, str(c), d] for f, c, d in self.fills],
             "executions": self.executions,
+            "terms": {f: [str(q), str(p)] for f, (q, p) in self.terms.items()},
             "adopted": self.adopted,
             "charges": self.charges,
             "sent": None
@@ -737,6 +741,10 @@ class Originated:
                 (str(f), number(c) or Decimal(0), str(d)) for f, c, d in held.get("fills") or []
             ],
             executions={str(k): str(v) for k, v in (held.get("executions") or {}).items()},
+            terms={
+                str(f): (number(q) or Decimal(0), number(p) or Decimal(0))
+                for f, (q, p) in (held.get("terms") or {}).items()
+            },
             adopted=str(held.get("adopted") or ""),
             charges={str(k): dict(v) for k, v in (held.get("charges") or {}).items()},
             sent=_sent_of(held.get("sent")),
@@ -2780,6 +2788,7 @@ class Trader(Role):
         if kept.busts is not None:
             # Its key held under another request too: the book holds the bust.
             held.fills.remove(kept.busts)
+            held.terms.pop(kept.busts[0], None)
             held.filled, held.average, held._paid = kept.filled, kept.average, None
         else:
             held.sent = None
@@ -2787,7 +2796,9 @@ class Trader(Role):
             before = held._paid
             if before is None:
                 before = _paid([(held.filled, held.average)]) if held.filled else Decimal(0)
-            now = kept.asked["quantity"] * kept.asked["price"].amount
+            quantity, price = kept.asked["quantity"], kept.asked["price"].amount
+            now = quantity * price
+            held.terms[fact] = (quantity, price)
             held._paid = None if before is None else before + now
             held.filled, held.average = kept.filled, kept.average
             held.charge_polls = 0
@@ -2852,6 +2863,9 @@ class Trader(Role):
                     recorded = execution
         if recorded is not None:
             held.executions[sent] = str(recorded.execution_id)
+            price = _price_of(recorded)
+            if price is not None:
+                held.terms[sent] = (as_decimal(recorded.quantity), price)
             held.fills.append((sent, cumulative, traded))
             before = _paid([(held.filled, held.average)]) if held.filled else Decimal(0)
             paid = _paid([(as_decimal(recorded.quantity), _price_of(recorded))])
@@ -2870,18 +2884,21 @@ class Trader(Role):
         """Each fill on no placement beyond what the venue now states filled,
         busted: closed in the book with nothing to answer (ruling 18). Why
         the book does not hold one; "" where it holds each."""
-        book: dict[str, ops.Execution] = {}
-        async for listed in self._book():
-            for each in listed.executions:
-                if each.venue_order_id == held.venue_order_id:
-                    book[each.venue_execution_id] = each
         fills = sorted(held.fills, key=lambda f: f[1])
-        if any(fact not in book for fact, _, _ in fills):
-            return "a fill to take back is not in the book's read yet"
         if not fills:
             return ""
+        terms: dict[str, tuple[Decimal, Decimal | None]] = {**held.terms}
+        if any(fact not in terms for fact, _, _ in fills):
+            # Reported by an SDK that kept none.
+            async for listed in self._book():
+                for each in listed.executions:
+                    if each.venue_order_id == held.venue_order_id:
+                        known_as = (as_decimal(each.quantity), _price_of(each))
+                        terms.setdefault(each.venue_execution_id, known_as)
+        if any(fact not in terms for fact, _, _ in fills):
+            return "a fill to take back is not in the book's read yet"
         # What it had filled, and been paid, before its first fill reported.
-        stands = [(as_decimal(book[f].quantity), _price_of(book[f])) for f, _, _ in fills]
+        stands = [terms[f] for f, _, _ in fills]
         first = fills[0][1] - stands[0][0]
         paid = _paid(stands)
         if paid is not None and held.average is not None:
@@ -2892,7 +2909,7 @@ class Trader(Role):
             entry = fills.pop()
             stands.pop()
             fill, _, traded = entry
-            busted = held.executions.get(fill) or book[fill].execution_id
+            busted = held.executions[fill]
             left, rest = fills[-1][1] if fills else first, _paid(stands)
             known = left and paid is not None and rest is not None
             kept = self._unplaced_asked[bust_id(fill)] = Kept(

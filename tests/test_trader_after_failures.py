@@ -428,3 +428,37 @@ def test_an_accepts_placement_queued_again_by_a_bust_is_never_sent() -> None:
     run(rig.hear(held))
     polled(rig)
     assert not rig.trader.shown.error
+
+
+@pytest.mark.parametrize("then", ["the same process", "a new one"])
+def test_a_fill_on_no_placement_is_taken_back_though_no_read_lists_it(then: str) -> None:
+    """A sidecar lists a plugin of the connectivity role alone the executions
+    of its placements only (`typed.rs`, `directed_orders`)."""
+    rig = outside_rig("2")
+    listed = rig._listed
+
+    def narrowed(asked: Any) -> Any:
+        answer = listed(asked)
+        mine = [e for e in answer.executions if e.placement_id]
+        del answer.executions[:]
+        answer.executions.extend(mine)
+        return answer
+
+    rig.recorder.answer("ListOrders", narrowed)
+    for filled, average in (("5", "231"), ("9", "232")):
+        states(rig.fake, "90", filled, average)
+        polled(rig)
+    if then == "a new one":
+        again = connectivity.Watched(None)
+        again.since = dict(rig.trader.watched.since)
+        for oid, order in rig.trader.watched.orders.items():
+            again.orders[oid] = type(order).of(order.held())
+        rig.trader = rig.make()
+        rig.trader.watched = again
+        run(rig.trader.start())
+    states(rig.fake, "90", "5", "231")
+    polled(rig, 2)
+    first, second, bust = rig.executions
+    assert [as_decimal(e.quantity) for e in (first, second)] == [Decimal(3), Decimal(4)]
+    assert bust.supersedes == second.execution_id and not as_decimal(bust.quantity)
+    assert not rig.trader.shown.error
