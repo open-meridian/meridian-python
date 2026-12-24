@@ -2391,22 +2391,19 @@ class Trader(Role):
         if ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds:
             worked.changes |= asked
             worked.waits = False
-            if ("change", worked.placement_id) in self._unseen:
-                # One waited to be sent, or was closed unsent. It stays named:
-                # the venue may refuse the cancel, and the order work on.
-                for request in pending:
-                    if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE:
-                        why = "will not be sent: a cancel was asked for after it"
-                        named = request.change_request_id
-                        self._name("change", worked.placement_id, f"{named} {why}")
+            replaces = {
+                request.change_request_id: request
+                for request in pending
+                if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+            }
+            if replaces and ("change", worked.placement_id) in self._unseen:
+                # Some waited to be sent. They stay named: the venue may
+                # refuse the cancel, and the order work on.
+                why = "will not be sent: a cancel was asked for after it"
+                self._name("change", worked.placement_id, f"{', '.join(replaces)} {why}")
             else:
                 # Named once the cancel is refused, the order working on.
-                replaces = [
-                    request
-                    for request in pending
-                    if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
-                ]
-                worked.unsent.update((r.change_request_id, r) for r in replaces)
+                worked.unsent.update(replaces)
             worked.cancel_asked = True
             if not worked.cancel_sent:
                 await self._cancel(worked, cause=None, reason="")

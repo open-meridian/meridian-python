@@ -520,3 +520,19 @@ def test_a_raw_record_that_cannot_be_kept_ends_no_poll_and_the_refusal_is_told(
     run(steps())
     (told,) = desk.told(REJECTED)
     assert told.rejection_reason == UNSUPPORTED and told.raw_record.key == "unkept"
+
+
+def test_each_replace_waiting_when_a_cancel_is_asked_for_is_named() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["replace"] = ["unanswered"]
+        await desk.replaces("231")
+        await desk.replaces(limit="", quantity="8")
+        await desk.replaces("232")
+        desk.venue.fails["cancel"] = ["refused"]
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-4"))
+
+    run(steps())
+    assert "CRQ-2, CRQ-3 will not be sent: a cancel" in desk.book.trader.shown.error
