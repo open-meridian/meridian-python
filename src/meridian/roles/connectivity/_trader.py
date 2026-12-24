@@ -1701,6 +1701,8 @@ class Trader(Role):
             self.held[pid] = placement
             log.warning("holding %s back: %s", pid, self._unsafe)
             return
+        if await self._changed_unsent(placement, order):
+            return
         if self.in_force(placement.account_id) is not None:
             self.held[pid] = placement
             log.info("holding %s back: trading is paused or stopped", pid)
@@ -1741,8 +1743,11 @@ class Trader(Role):
             # Heard while the book was read.
             self.held[pid] = placement
             return
+        if await self._changed_unsent(placement, order):
+            # Asked for while the book was read.
+            return
         # Decided once nothing before its send can fail: a read that did has
-        # it looked at again.
+        # it looked at again. Nothing is waited for from the look above to here.
         self.decided.add(pid)
         asked = _asked(placement, order, symbol)
         worked = Worked(
@@ -1786,6 +1791,62 @@ class Trader(Role):
         await self._report_status(venue, worked, record, key)
         # One heard while it was sent.
         await self._under_stop(worked)
+
+    async def _changed_unsent(self, placement: ops.Placement, order: ops.Order | None) -> bool:
+        """Whether a change is asked for of a placement never sent, by the
+        book's record as read and what was heard since. Nothing is sent then:
+        a cancel is answered here, since no venue holds the order, and a
+        replace alone has the placement rejected, to be placed anew. Where no
+        raw record can be kept of it, it waits unsent, and named."""
+        pid = placement.placement_id
+        latest: dict[str, ops.ChangeRequest] = {}
+        for each in (placement, _current(order, placement), self._heard.get(pid, placement)):
+            latest.update({r.change_request_id: r for r in each.change_requests})
+        kinds = {
+            request.placement_change.kind
+            for request in latest.values()
+            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
+            and request.HasField("placement_change")
+            and not _by_a_stop(request)
+        }
+        cancelled = ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds
+        if not cancelled and ops.PLACEMENT_CHANGE_KIND_REPLACE not in kinds:
+            return False
+        why = "a change was asked for before it was sent: place it again"
+        if cancelled:
+            why = "never sent to the venue: a cancel was asked for before it was"
+        venue, key, failed = self._venue(), "", "no raw record was kept"
+        if venue is None:
+            failed = "no venue is set up"
+        else:
+            stated = self._offering(venue, placement.venue_account_code, why)
+            if cancelled:
+                stated = {
+                    "call": "stating what was not sent",
+                    "why": why,
+                    "venue_account_code": placement.venue_account_code,
+                }
+            try:
+                key = await self._call(venue.keep, "unsent" if cancelled else "offered", stated)
+            except Exception as raised:
+                failed = f"no raw record was kept: {said(raised)}"
+        if not key:
+            self._heard.setdefault(pid, placement)
+            self._name("queued", pid, f"not sent, and its change not answered: {failed}")
+            return True
+        self.decided.add(pid)
+        self.held.pop(pid, None)
+        self._settled("queued", pid)
+        log.info("%s: %s", pid, why)
+        if cancelled:
+            await self._say(
+                placement_id=pid,
+                event=ops.PLACEMENT_EVENT_CANCELLED,
+                raw_record=self._raw(key),
+            )
+        else:
+            await self._say_unsupported(pid, key)
+        return True
 
     async def _sent_before(
         self, placement: ops.Placement, order: ops.Order | None, *, queued: bool = False
@@ -1856,25 +1917,32 @@ class Trader(Role):
         self, venue: Venue, placement: ops.Placement, why: str
     ) -> None:
         self.decided.add(placement.placement_id)
-        code = placement.venue_account_code
-        stated: Json = {
-            "why": why,
-            "venue_account_code": code,
-            "trading_enabled": self.trading_on(code),
-            "catalogue": [
-                {
-                    "order_type": ops.OrderType.Name(t),
-                    "times_in_force": [ops.TimeInForce.Name(each) for each in tifs],
-                }
-                for t, tifs in self.catalogue_of(venue, code)
-            ],
-        }
-        key = await self._call(
-            venue.keep, "offered", {"call": "stating what the venue offers", "stated": stated}
-        )
+        stated = self._offering(venue, placement.venue_account_code, why)
+        key = await self._call(venue.keep, "offered", stated)
         log.info("rejected %s unsupported: %s", placement.placement_id, why)
+        await self._say_unsupported(placement.placement_id, key)
+
+    def _offering(self, venue: Venue, code: str, why: str) -> Json:
+        """What the raw record of a placement rejected `unsupported` states."""
+        return {
+            "call": "stating what the venue offers",
+            "stated": {
+                "why": why,
+                "venue_account_code": code,
+                "trading_enabled": self.trading_on(code),
+                "catalogue": [
+                    {
+                        "order_type": ops.OrderType.Name(t),
+                        "times_in_force": [ops.TimeInForce.Name(each) for each in tifs],
+                    }
+                    for t, tifs in self.catalogue_of(venue, code)
+                ],
+            },
+        }
+
+    async def _say_unsupported(self, pid: str, key: str) -> None:
         await self._say(
-            placement_id=placement.placement_id,
+            placement_id=pid,
             event=ops.PLACEMENT_EVENT_REJECTED,
             rejection_reason=ops.REJECTION_REASON_UNSUPPORTED,
             raw_record=self._raw(key),
