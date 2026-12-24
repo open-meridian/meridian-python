@@ -266,6 +266,8 @@ _CODED = (
     # A deletion inside the hold over the instance, REFUSAL_REASON_WITHIN_HOLD
     # (W4.13, contract v16): refused before it leaves the sidecar.
     grpc.StatusCode.FAILED_PRECONDITION,
+    # A refusal for load (`_FOR_LOAD`), raised once its wait does not fit.
+    grpc.StatusCode.RESOURCE_EXHAUSTED,
 )
 
 #: Where the sidecar sends a refusal's code, beside its status: a `Refusal`,
@@ -2219,7 +2221,9 @@ def _raised(operation: str, failed: grpc.aio.AioRpcError) -> NoReturn:
     # command the component could not check, nothing recorded, to be tried
     # again (contract v10).
     if coded and failed.code() in _CODED:
-        raise CommandRefused(operation, detail, reason, fields=fields) from failed
+        raise CommandRefused(
+            operation, detail, reason, fields=fields, retry_after_s=refusal.retry_after_seconds
+        ) from failed
     kind = _OPERATION_FAILURES.get(failed.code())
     if kind is None:
         raise failed

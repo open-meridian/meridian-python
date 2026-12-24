@@ -146,7 +146,10 @@ class CommandRefused(CallFailed):
     `retryable` is true for REFUSAL_REASON_REFERENCE_UNAVAILABLE (contract
     v10): the book could not check the command because the instrument store
     did not answer, nothing was recorded, and the same command may be sent
-    again. Every other refusal is not retried.
+    again. It is true as well for a refusal that named a retry-after -- one
+    for load, raised once its wait would have run past the act's time, or
+    one beside UNAVAILABLE -- since it says nothing of the act, and the same
+    act may be sent again later. Every other refusal is not retried.
 
     From contract v22 the order path's refusals, each beside ABORTED:
     REFUSAL_REASON_ALLOCATION_UNBALANCED (a release whose allocation does not
@@ -169,13 +172,21 @@ class CommandRefused(CallFailed):
     """
 
     def __init__(
-        self, topic: str, detail: str, reason: int, *, fields: tuple[str, ...] = ()
+        self,
+        topic: str,
+        detail: str,
+        reason: int,
+        *,
+        fields: tuple[str, ...] = (),
+        retry_after_s: int = 0,
     ) -> None:
         super().__init__(topic, "refused", detail, fields=fields)
         self.reason = reason
         from .v1 import sidecar_pb2
 
-        self.retryable = reason == sidecar_pb2.REFUSAL_REASON_REFERENCE_UNAVAILABLE
+        # A refusal that named when to ask again recorded nothing.
+        unchecked = reason == sidecar_pb2.REFUSAL_REASON_REFERENCE_UNAVAILABLE
+        self.retryable = unchecked or retry_after_s > 0
 
         try:
             self.reason_name = sidecar_pb2.RefusalReason.Name(reason)

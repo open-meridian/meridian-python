@@ -295,6 +295,7 @@ class Rig:
             venue_order_id=params.venue_order_id,
             venue_execution_id=params.venue_execution_id,
             quantity=params.quantity,
+            price=params.price,
             supersedes=params.supersedes,
             execution_id_source=params.execution_id_source,
             kind=params.kind,

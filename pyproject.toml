@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-meridian"
-version = "0.40.0"
+version = "0.40.1"
 description = "Build Meridian plugins"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
@@ -46,9 +46,13 @@ dev = [
   "pytest>=8",
   "pytest-asyncio>=0.24",
   "grpcio-tools>=1.68,<2",
-  "mypy>=1.11",
-  "grpc-stubs>=1.53",
-  "types-protobuf>=5.28",
+  # The type checker and the stubs it reads, at exact versions: lint's
+  # verdict is theirs, so a release of either must not turn a green tree
+  # red (mypy 2.5.0 newly read the generated acts' answers as Any, red on
+  # 0.40.0's unchanged source). Moved deliberately, with the tree.
+  "mypy==2.4.1",
+  "grpc-stubs==1.53.0.6",
+  "types-protobuf==7.37.0.20261218",
   "ruff>=0.6",
   "pyyaml>=6",
 ]
