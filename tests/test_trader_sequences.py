@@ -60,11 +60,9 @@ from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
-import grpc
 import pytest
 
 from meridian import CommandRefused, MeridianError
-from meridian.client import REFUSAL_METADATA, _translated
 from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles import connectivity
@@ -84,6 +82,7 @@ from meridian.suites import Recorder
 from meridian.v1 import sidecar_pb2
 from orders_as_core import ENDS, NONE, PENDING, UNKNOWN, Ledger, placement_state_live
 from test_connectivity_trader import FakeVenue, Rig
+from trader_failures import FAILURES, NO_ANSWER, STATUS, VENUE_FAILS, raised
 
 SEQUENCES = int(os.environ.get("SEQUENCES", "10000"))
 SEED = int(os.environ.get("SEED", "1"))
@@ -95,54 +94,8 @@ QUIET = 8
 #: The venue's figures are rounded to this many places, whichever is drawn.
 PLACES = (2, 4, 8, 8)
 
-STATUS = grpc.StatusCode
-#: How a call to the book fails: recorded or not, and what the client raises.
-#: The refusals are the wire's, through the client's own translation.
-FAILURES: dict[str, tuple[bool, grpc.StatusCode, int, int]] = {
-    "reply lost": (True, STATUS.DEADLINE_EXCEEDED, 0, 0),
-    "recorded, then refused": (True, STATUS.RESOURCE_EXHAUSTED, 0, 0),
-    "timed out": (False, STATUS.DEADLINE_EXCEEDED, 0, 0),
-    "refused, no code": (False, STATUS.ABORTED, 0, 0),
-    "overloaded": (
-        False,
-        STATUS.RESOURCE_EXHAUSTED,
-        sidecar_pb2.REFUSAL_REASON_OVERLOADED,
-        1,
-    ),
-    "database away": (
-        False,
-        STATUS.UNAVAILABLE,
-        sidecar_pb2.REFUSAL_REASON_DATABASE_UNAVAILABLE,
-        60,
-    ),
-    "claimed": (False, STATUS.ABORTED, sidecar_pb2.REFUSAL_REASON_CLAIMED, 0),
-    "never": (False, STATUS.INVALID_ARGUMENT, 0, 0),
-}
-#: Those that say nothing of the act itself.
-NO_ANSWER = sorted(set(FAILURES) - {"claimed", "never"})
-#: How the venue fails a call: whether it took it, and what the adapter raises.
-VENUE_FAILS: dict[str, tuple[bool, Any]] = {
-    "refused": (False, lambda: VenueRefused("422", "refused", "")),
-    "unanswered": (False, lambda: VenueUnanswered("timed out", "")),
-    "taken, unanswered": (True, lambda: VenueUnanswered("timed out", "")),
-    "raising": (False, lambda: RuntimeError("the adapter")),
-    "taken, raising": (True, lambda: RuntimeError("the adapter")),
-}
 REPLACE = ops.PLACEMENT_CHANGE_KIND_REPLACE
 WORKS = ("open", "partially_filled", "suspended", "done", "odd")
-
-
-def raised(status: grpc.StatusCode, reason: int = 0, after: int = 0) -> Exception:
-    said = sidecar_pb2.Refusal(reason=reason, retry_after_seconds=after)  # type: ignore[arg-type]
-    beside = ((REFUSAL_METADATA, said.SerializeToString()),) if reason else ()
-    failed = grpc.aio.AioRpcError(
-        status, grpc.aio.Metadata(), grpc.aio.Metadata(*beside), "the book"
-    )
-    try:
-        _translated("the act", failed, "key")
-    except Exception as said_so:
-        return said_so
-    raise AssertionError("the client raised nothing")
 
 
 @dataclass
