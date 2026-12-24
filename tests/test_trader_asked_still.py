@@ -163,3 +163,50 @@ def test_a_cancel_of_a_placement_unsent_waits_for_its_raw_record(raises: bool) -
     run(steps())
     assert not _places(desk) and len(desk.told(CANCELLED)) == 1
     assert not desk.book.trader.shown.error
+
+
+# ── A replace a later request took the place of ───────────────────────────
+
+
+@pytest.mark.parametrize("later", [REPLACE, CANCEL], ids=["replace", "cancel"])
+def test_a_replace_before_one_the_venue_refused_is_never_sent(later: Any) -> None:
+    """Replace 1 waits for a listing; the later request goes first and is
+    refused. The book closes the later one alone."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.unread = 1
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("20")))
+        assert not desk.sent
+        change = {"quantity": testing.decimal("5")} if later == REPLACE else {}
+        desk.venue.fails["replace" if later == REPLACE else "cancel"] = ["refused"]
+        await desk.book.hear(_asks(desk, later, "CRQ-2", **change))
+        await desk.poll()
+        assert [r.change_request_id for r in desk.book.pending_changes(PLC)] == ["CRQ-1"]
+        assert "CRQ-1" in desk.book.trader.shown.error
+        await desk.restarts()
+        await desk.poll(3)
+        assert "CRQ-1" in desk.book.trader.shown.error
+
+    run(steps())
+    assert [q for _, q in desk.sent] == ([5] if later == REPLACE else [])
+    assert desk.most() == 10
+
+
+def test_a_replace_asked_for_after_one_refused_is_sent_and_the_older_is_not() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.unread = 1
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", quantity=testing.decimal("20")))
+        desk.venue.fails["replace"] = ["refused"]
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-2", quantity=testing.decimal("5")))
+        await desk.restarts()
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", quantity=testing.decimal("6")))
+        await desk.poll()
+
+    run(steps())
+    assert [q for _, q in desk.sent] == [5, 6] and desk.most() == 6
+    assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error

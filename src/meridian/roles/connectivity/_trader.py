@@ -2260,6 +2260,7 @@ class Trader(Role):
     async def _asked_to_change(
         self, placement: ops.Placement, order: ops.Order | None, worked: Worked
     ) -> None:
+        self._superseded(_current(order, placement), worked)
         pending = [
             request
             for request in placement.change_requests
@@ -2306,6 +2307,29 @@ class Trader(Role):
         else:
             worked.changes |= asked
 
+    def _superseded(self, held: ops.Placement, worked: Worked) -> None:
+        """Each replace open in the book that a change asked for later was
+        refused after: the book closes only the last with a refusal, and the
+        later was what the desk wanted. None is sent, by this process or one
+        after it; each is named for as long as the book shows it open."""
+        asked = [r for r in held.change_requests if not _by_a_stop(r)]
+        refused = [r.outcome == ops.CHANGE_REQUEST_OUTCOME_REJECTED for r in asked]
+        last = max((at for at, each in enumerate(refused) if each), default=0)
+        late = [
+            request.change_request_id
+            for request in asked[:last]
+            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
+            and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+        ]
+        worked.changes.update(late)
+        at_venue = worked.replacing.request if worked.replacing is not None else ""
+        named = ", ".join(each for each in late if each != at_venue)
+        if named and not worked.ended:
+            why = "stays open in the book and is not sent: a change after it was refused"
+            self._name("superseded", worked.placement_id, f"{named} {why}")
+        else:
+            self._settled("superseded", worked.placement_id)
+
     async def _to_replace(
         self, heard: ops.Placement, order: ops.Order | None, worked: Worked
     ) -> None:
@@ -2316,6 +2340,7 @@ class Trader(Role):
         # The book's own record where it holds the request: what was heard is
         # older, and the book may have closed one since.
         held = _current(order, heard)
+        self._superseded(held, worked)
         known = {request.change_request_id for request in held.change_requests}
         requests = [(held, request) for request in held.change_requests] + [
             (heard, request)
@@ -3408,8 +3433,8 @@ class Trader(Role):
         elif category == FILLED:
             worked.ended = "filled"
         if worked.ended:
-            self._settled("asked", worked.placement_id)
-            self._settled("change", worked.placement_id)
+            for settled in ("asked", "change", "superseded"):
+                self._settled(settled, worked.placement_id)
 
     async def _rejected(
         self, venue: Venue, worked: Worked, record: VenueOrder, key: str
