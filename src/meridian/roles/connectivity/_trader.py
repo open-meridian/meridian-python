@@ -165,6 +165,7 @@ from ._bookkeeping import (
     venues_executions,
 )
 from ._price import LEAST_PLACES, average_of, inferred, places_of
+from ._telling import Fact, Telling, said
 
 log = logging.getLogger("meridian.roles.connectivity")
 
@@ -495,13 +496,24 @@ class Worked:
     #: Said outcome unknown, by this pod or one before it (the book's
     #: condition): said resolved once its order is found (0.37.0).
     said_unknown: bool = False
-    #: Its outcome-unknown report failed: the book is read before it is
-    #: reported again, should the first have landed.
-    recheck: bool = False
     acknowledged: bool = False
     ended: str = ""
+    #: The venue took a cancel of the order it holds now.
     cancel_sent: bool = False
-    done_for_day: bool = False
+    #: The `ems` asked for a cancel the venue has not refused.
+    cancel_asked: bool = False
+    #: A stop's cancel the venue took and has not refused since, as told the
+    #: book: while it stands, a refusal of it ends its request there.
+    stopped: Fact | None = None
+    #: The order a cancel is at the venue for, not answered; and whether the
+    #: venue's stream refused it before its reply came.
+    cancelling: str = ""
+    refused_first: bool = False
+    #: How many changes the book holds refused: a stop's next cancel after one
+    #: is another request, under a key of its own.
+    refusals: int = 0
+    #: The standing status last said, suspended or done for the day.
+    standing: str = ""
     changes: set[str] = field(default_factory=set)
     replacing: tuple[str, Decimal, ops.Money | None] | None = None
     symbols: set[str] = field(default_factory=set)
@@ -718,24 +730,8 @@ _SETTLING = frozenset(
 )
 
 
-def _never(failed: Exception) -> bool:
-    """Whether an act on a placement will never be recorded: malformed, or
-    refused for its key or for the state the placement is in."""
-    if isinstance(failed, CommandRefused):
-        return failed.reason in (
-            sidecar_pb2.REFUSAL_REASON_IDEMPOTENCY_CONFLICT,
-            sidecar_pb2.REFUSAL_REASON_ORDER_STATE,
-        )
-    return isinstance(failed, CallFailed) and failed.kind == "invalid"
-
-
 #: Why nothing more is derived for an order after a key refused.
 _UNSHOWN = "the book holds a fill under another request, and no read shows it yet"
-
-
-def _said(failed: Exception) -> str:
-    """A failure in words, its type where it has none."""
-    return str(failed) or type(failed).__name__
 
 
 class Watched:
@@ -796,7 +792,10 @@ class Shown:
 
 class _Saying:
     """What `place_once` and a status not mapped report through: the
-    Trader's own events, said until the book answers them."""
+    Trader's own events, told until the book answers them, and an unknown
+    outcome noted said only then (`keeps`)."""
+
+    keeps = True
 
     def __init__(self, trader: Trader) -> None:
         self.plugin = trader.plugin
@@ -914,10 +913,9 @@ class Trader(Role):
         self._answered: dict[str, dict[str, ops.Execution]] = {}
         #: The seconds the next call an order's fills make is given.
         self._patience = _BOOK_SECONDS
-        #: Each act on a placement not yet answered -- an event the venue made,
-        #: a stop's cancel -- in turn, by placement: sent again as the same
-        #: act at each poll, a later one after it.
-        self._unsaid: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+        #: What the book is told of each placement -- the venue's events, a
+        #: stop's cancels -- in one ordered list each.
+        self._telling = Telling(self._act)
         #: Each accept's placement not taken up yet: its order's fills on no
         #: placement not all answered, or the book not read.
         self._accepted: dict[str, ops.Placement] = {}
@@ -1403,7 +1401,7 @@ class Trader(Role):
                 continue
             await self._cancel(worked, cause=instruction.entry, reason="a stop is in force")
         async with self._lock:
-            await self._say_again()
+            await self._telling.tell_new()
 
     async def _under_stop(self, worked: Worked) -> None:
         """A placement worked, its venue order known, while a stop binds its
@@ -1415,7 +1413,7 @@ class Trader(Role):
         if binding is None or binding.value != ops.TRADING_INSTRUCTION_VALUE_STOP:
             return
         await self._cancel(worked, cause=binding.entry, reason="a stop is in force")
-        await self._send_unsaid(worked.placement_id)
+        await self._telling.tell(worked.placement_id)
 
     async def _release_held(self) -> None:
         for placement_id, placement in list(self.held.items()):
@@ -1636,6 +1634,10 @@ class Trader(Role):
             # A status not mapped that the book holds said: said no more
             # while the venue says it still.
             unknown=_status_in_book(placement),
+            refusals=sum(
+                request.outcome == ops.CHANGE_REQUEST_OUTCOME_REJECTED
+                for request in placement.change_requests
+            ),
         )
         worked._before = {
             each: None for each in placement.venue_order_ids if each != placement.venue_order_id
@@ -1835,13 +1837,16 @@ class Trader(Role):
         try:
             record, key = await self._call(accept, worked.code, worked.rfq_request, said, asked)
         except VenueRefused as refused:
-            await self.report_placement_quote(
+            fact = self._telling.place(worked.placement_id)
+            fact.act = "report_placement_quote"
+            fact.asked = dict(
                 placement_id=worked.placement_id,
                 quote_id=picked,
                 outcome=ops.PLACEMENT_QUOTE_OUTCOME_EXPIRED,
                 raw_record=self._raw(refused.raw_key),
                 idempotency_key=f"quote:{picked}:refused",
             )
+            await self._telling.tell(worked.placement_id)
             return
         except VenueUnanswered:
             self._unanswered(worked, placement)
@@ -1898,6 +1903,7 @@ class Trader(Role):
             order = await self._order_of(placement)
         worked.changes.update(request.change_request_id for request in pending)
         if ops.PLACEMENT_CHANGE_KIND_CANCEL in kinds:
+            worked.cancel_asked = True
             if not worked.cancel_sent:
                 await self._cancel(worked, cause=None, reason="")
             return
@@ -1915,41 +1921,48 @@ class Trader(Role):
         venue = self._venue()
         if venue is None or not worked.venue_order_id:
             return
-        worked.cancel_sent = True
+        order, first, pid = worked.venue_order_id, not worked._before, worked.placement_id
+        # A stop's request has its place before the venue is asked, so a
+        # cancel it makes is told after it.
+        fact = None if cause is None else self._telling.place(pid)
+        worked.cancelling, worked.refused_first, taken = order, False, False
         try:
-            await self._call(venue.cancel, worked.code, worked.venue_order_id)
+            await self._call(venue.cancel, worked.code, order)
+            taken = not worked.refused_first
         except VenueRefused as refused:
-            log.info("%s: the cancel was not taken: %s", worked.placement_id, refused)
-            # A stop asks again at each read that still shows it working.
-            worked.cancel_sent = cause is None
-            if cause is None:
+            log.info("%s: the cancel was not taken: %s", pid, refused)
+            if cause is None and worked.cancel_asked:
                 # The venue refused the cancel the `ems` asked for: the
                 # request ends refused, as a venue's OrderCancelReject. A
                 # stop's cancel refused is no fact.
+                worked.cancel_asked = False
                 await self._change_refused(
                     venue, worked, refused.code, refused.text, refused.raw_key
                 )
-            return
         except VenueUnanswered as lost:
             # The venue's next answer says what became of the order.
-            log.info("%s: the cancel was not answered: %s", worked.placement_id, lost)
-            worked.cancel_sent = cause is None
-            return
-        if cause is not None:
-            # Under the order's own key: a new order the venue made of it is
-            # another cancel.
-            first = not worked._before
-            key = f"stop:{cause.entry_id}:{worked.placement_id}"
-            asked = dict(
-                placement_id=worked.placement_id,
+            log.info("%s: the cancel was not answered: %s", pid, lost)
+        except Exception as failed:
+            log.warning("%s: the cancel failed: %s", pid, said(failed))
+        finally:
+            worked.cancelling = ""
+            if fact is not None and not taken:
+                self._telling.give_up(fact)
+        if taken and worked.venue_order_id == order:
+            worked.cancel_sent = True
+        if taken and cause is not None and fact is not None:
+            # Under the order's own key: a new order the venue made of it, or
+            # another cancel after one the venue refused, is another request.
+            key = f"stop:{cause.entry_id}:{pid}" + ("" if first else f":{order}")
+            fact.act = "request_placement_change"
+            fact.asked = dict(
+                placement_id=pid,
                 change=PlacementChange(kind=ops.PLACEMENT_CHANGE_KIND_CANCEL),
                 reason=reason,
                 cause=ops.EntryMeta(entry_id=cause.entry_id),
-                idempotency_key=key if first else f"{key}:{worked.venue_order_id}",
+                idempotency_key=f"{key}:{worked.refusals}" if worked.refusals else key,
             )
-            self._unsaid.setdefault(worked.placement_id, []).append(
-                ("request_placement_change", asked)
-            )
+            worked.stopped = fact
 
     async def _replace(
         self,
@@ -2058,11 +2071,21 @@ class Trader(Role):
         )
 
     async def _change_refused(
-        self, venue: Venue, worked: Worked, code: str, text: str, key: str
+        self,
+        venue: Venue,
+        worked: Worked,
+        code: str,
+        text: str,
+        key: str,
+        answers: Fact | None = None,
     ) -> None:
         """The venue refused a change: the placement rejected while it works,
-        the request ending refused, the venue's code and words as reported."""
+        the request ending refused, the venue's code and words as reported.
+        Said only of a request the book holds: with none, it is the
+        placement's own rejection there."""
+        worked.refusals += 1
         await self._say(
+            answers=answers,
             placement_id=worked.placement_id,
             event=ops.PLACEMENT_EVENT_REJECTED,
             rejection_reason=ops.REJECTION_REASON_VENUE_REJECTED,
@@ -2081,7 +2104,7 @@ class Trader(Role):
         async with self._lock:
             await self._send_kept()
             self._patience = _BOOK_SECONDS
-            await self._say_again()
+            await self._telling.tell_again()
             venue = self._venue()
             if venue is None:
                 return
@@ -2092,7 +2115,7 @@ class Trader(Role):
                 except MeridianError as failed:
                     # Read again at the next poll: the venue is read, and a
                     # stop's cancels sent, all the same.
-                    unread = _said(failed)
+                    unread = said(failed)
                     log.warning("the book's changes were not read: %s", failed)
             for accepted in list(self._accepted.values()):
                 await self._adopt(accepted)
@@ -2140,9 +2163,11 @@ class Trader(Role):
             log.warning("%s: read again at the next poll: %s", pid, failed)
 
     def _said_owed(self) -> str:
-        """The placements the book has not been told all of."""
-        return (
-            f"not yet in the book: events of {', '.join(self._unsaid)}" if self._unsaid else ""
+        """The placements the book has not been told all of, and why."""
+        return "; ".join(
+            f"{pid}: {why}"
+            for each in (self._telling.dropped, self._telling.why)
+            for pid, why in each.items()
         )
 
     async def _read_orders(
@@ -2231,43 +2256,20 @@ class Trader(Role):
     async def _say_unknown(self, worked: Worked, key: str) -> None:
         """A placement noted as sent, by another pod or an earlier process,
         and not among the venue's orders: said outcome unknown once, through
-        the sidecar (a deposed pod's report is fenced), noted so, and still
-        looked for by its client order ID. A report that fails is logged and
-        tried at the next poll, the book read first."""
-        pid = worked.placement_id
-        if _said_unknown(pid) in self._sent:
-            worked.unreported, worked.said_unknown = False, True
+        the sidecar (a deposed pod's report is fenced), and still looked for
+        by its client order ID."""
+        if worked.placement_id in self._telling.waiting:
             return
-        try:
-            if worked.recheck and await self._said_in_book(worked):
-                worked.unreported, worked.said_unknown, worked.recheck = False, True, False
-                return
-            await self.report_placement(
-                placement_id=pid,
+        worked.said_unknown = True
+        if _said_unknown(worked.placement_id) in self._sent:
+            worked.unreported = False
+        else:
+            await self._say(
+                placement_id=worked.placement_id,
                 event=ops.PLACEMENT_EVENT_OUTCOME_UNKNOWN,
                 unknown_reason=ops.UNKNOWN_REASON_REQUEST_UNANSWERED,
                 raw_record=self._raw(key),
             )
-        except MeridianError as failed:
-            worked.recheck = True
-            log.warning("%s: its outcome unknown was not reported: %s", pid, failed)
-            return
-        worked.unreported, worked.said_unknown, worked.recheck = False, True, False
-        try:
-            self._sent.note(_said_unknown(pid))
-        except OSError as failed:
-            # The book's condition says it on a restart all the same.
-            log.warning("%s: its outcome unknown report was not noted: %s", pid, failed)
-
-    async def _said_in_book(self, worked: Worked) -> bool:
-        """Whether the book holds the placement said outcome unknown, read
-        to its last page."""
-        async for listed in self._book(worked.account_id):
-            for order in listed.orders:
-                for placement in order.placements:
-                    if placement.placement_id == worked.placement_id:
-                        return _unknown_in_book(placement)
-        return False
 
     async def _found(self, worked: Worked, record: VenueOrder, key: str) -> None:
         """An unanswered placement's order, found by its client order ID: an
@@ -2459,7 +2461,7 @@ class Trader(Role):
                 if kept.busts is None:
                     held.sent = None
                     self.watched.save()
-                return f"the book refused it: {_said(done)}"
+                return f"the book refused it: {said(done)}"
             if kept.busts is None:
                 self._conflicted.add(fact)
                 return _UNSHOWN
@@ -2638,13 +2640,22 @@ class Trader(Role):
                 return
             if worked.unanswered and not worked.venue_order_id:
                 await self._found(worked, record, key)
-            if event in ("order_replace_rejected", "order_cancel_rejected"):
-                if worked.replacing is not None or worked.cancel_sent:
+            said_so = (venue, worked, event, record.reason or event, key)
+            if event == "order_replace_rejected":
+                if worked.replacing is not None:
                     worked.replacing = None
-                    worked.cancel_sent = False
-                    await self._change_refused(
-                        venue, worked, event, record.reason or event, key
-                    )
+                    await self._change_refused(*said_so)
+                return
+            if event == "order_cancel_rejected":
+                # Each cancel asked for ends refused; one not told the book
+                # yet is not told.
+                worked.cancel_sent, worked.refused_first = False, bool(worked.cancelling)
+                asked, worked.cancel_asked = worked.cancel_asked, False
+                stopped, worked.stopped = worked.stopped, None
+                if stopped is not None:
+                    await self._change_refused(*said_so, answers=stopped)
+                if asked:
+                    await self._change_refused(*said_so)
                 return
             if (
                 record.order_id != worked.venue_order_id
@@ -2748,6 +2759,8 @@ class Trader(Role):
             ):
                 await self._replaced(worked, record, quantity, limit, key)
         whole = await self._fills(venue, worked, record, key, fill, by_id)
+        stands = category if category in (SUSPENDED, DONE_FOR_DAY) else ""
+        standing, worked.standing = worked.standing, stands
         if category in ENDING and (not whole or (worked._before and by_id is None)):
             # Not ended while the venue states more filled than the book
             # holds, a fill or bust sent is not answered, or the orders it
@@ -2766,14 +2779,13 @@ class Trader(Role):
                 ),
                 raw_record=self._raw(key),
             )
-        elif category == SUSPENDED:
+        elif category == SUSPENDED != standing:
             await self._say(
                 placement_id=worked.placement_id,
                 event=ops.PLACEMENT_EVENT_SUSPENDED,
                 raw_record=self._raw(key),
             )
-        elif category == DONE_FOR_DAY and not worked.done_for_day:
-            worked.done_for_day = True
+        elif category == DONE_FOR_DAY != standing:
             await self._say(
                 placement_id=worked.placement_id,
                 event=ops.PLACEMENT_EVENT_DONE_FOR_DAY,
@@ -2801,38 +2813,36 @@ class Trader(Role):
 
     # ── What the book has not answered ──────────────────────────────────
 
-    async def _say(self, **asked: Any) -> None:
-        """An event the venue made on a placement, reported until the book
-        answers it, each as one act and in turn; nothing is raised."""
-        asked["idempotency_key"] = asked.get("idempotency_key") or act_key()
+    async def _act(self, act: str, asked: dict[str, Any]) -> Any:
+        token = READ_DEADLINE.set(self._patience)
+        try:
+            return await getattr(self, act)(**asked)
+        except Exception as failed:
+            self._hurry(failed)
+            raise
+        finally:
+            READ_DEADLINE.reset(token)
+
+    async def _say(self, *, answers: Fact | None = None, **asked: Any) -> None:
+        """An event the venue made on a placement, told the book in its turn;
+        nothing is raised. An unknown outcome is noted said once the book has
+        answered it, so a new process says it where the book never did."""
         pid = str(asked["placement_id"])
-        self._unsaid.setdefault(pid, []).append(("report_placement", asked))
-        await self._send_unsaid(pid)
+        fact = self._telling.place(pid)
+        fact.act, fact.answers = "report_placement", answers
+        if asked.get("unknown_reason") == ops.UNKNOWN_REASON_REQUEST_UNANSWERED:
+            fact.then = lambda: self._note_unknown(pid)
+        fact.asked = {**asked, "idempotency_key": act_key()}
+        await self._telling.tell(pid)
 
-    async def _say_again(self) -> None:
-        for pid in list(self._unsaid):
-            await self._send_unsaid(pid)
-
-    async def _send_unsaid(self, pid: str) -> None:
-        """A placement's acts not answered, sent in turn to the first that is
-        not. One the book refuses for the placement's state, for its key or
-        as malformed is dropped, so what follows it is still said."""
-        waiting = self._unsaid.get(pid, [])
-        while waiting:
-            act, asked = waiting[0]
-            token = READ_DEADLINE.set(self._patience)
-            try:
-                await getattr(self, act)(**asked)
-            except Exception as failed:
-                if not _never(failed):
-                    self._hurry(failed)
-                    log.warning("%s: %s not answered (%s); sent again", pid, act, _said(failed))
-                    return
-                log.warning("%s: the book will not record %s: %s", pid, act, _said(failed))
-            finally:
-                READ_DEADLINE.reset(token)
-            waiting.pop(0)
-        self._unsaid.pop(pid, None)
+    def _note_unknown(self, pid: str) -> None:
+        try:
+            self._sent.note(_said_unknown(pid))
+        except OSError as failed:
+            # The book's condition says it on a restart all the same.
+            log.warning("%s: its outcome unknown report was not noted: %s", pid, failed)
+        if pid in self.working:
+            self.working[pid].unreported = False
 
     async def _send_kept(self) -> None:
         """Each fill and bust the book has not answered, sent again as it
@@ -2892,8 +2902,8 @@ class Trader(Role):
                 )
                 return "", failed
             self._hurry(failed)
-            log.warning("%s: %s is not answered (%s); sent again", named, fact, _said(failed))
-            return f"not answered: {_said(failed)}", None
+            log.warning("%s: %s is not answered (%s); sent again", named, fact, said(failed))
+            return f"not answered: {said(failed)}", None
         if not done.HasField("execution"):
             # Kept by the book for a person, on no account it could place it
             # in: not in the book as this order's fill until it says so.
@@ -2917,7 +2927,7 @@ class Trader(Role):
             return await work
         except Exception as failed:
             self._hurry(failed)
-            return _said(failed)
+            return said(failed)
         finally:
             READ_DEADLINE.reset(token)
 
@@ -3172,7 +3182,7 @@ class Trader(Role):
         if isinstance(done, CommandRefused):
             if _conflict(done):
                 worked._unshown = fact
-            return f"the book refused it: {_said(done)}"
+            return f"the book refused it: {said(done)}"
         self._booked(worked, fact, done, kept)
         return ""
 
@@ -3390,7 +3400,7 @@ class Trader(Role):
         self._first_read = set()
         self._unbooked.clear()
         self._answered.clear()
-        self._unsaid.clear()
+        self._telling.clear()
         self._accepted.clear()
         self._owed.clear()
 

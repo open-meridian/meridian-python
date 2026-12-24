@@ -350,6 +350,9 @@ async def place_once(
             unknown_reason=ops.UNKNOWN_REASON_REQUEST_UNANSWERED,
             raw_record=raw_or_unkept(role.plugin, lost.raw_key),
         )
+        if getattr(role, "keeps", False):
+            # Told until the book answers it, and noted then by who tells it.
+            return Placed("unknown", raw_key=lost.raw_key)
         # Said once (0.37.0): a restart, or the pod that takes the shard,
         # finds it said and says it no more. A note that fails is logged:
         # the book's condition says it all the same.
