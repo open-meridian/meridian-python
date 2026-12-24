@@ -96,6 +96,7 @@ QUIET = 8
 PLACES = (2, 4, 8, 8)
 
 REPLACE = ops.PLACEMENT_CHANGE_KIND_REPLACE
+TIFS = (ops.TIME_IN_FORCE_DAY, ops.TIME_IN_FORCE_GOOD_TILL_CANCELLED)
 WORKS = ("open", "partially_filled", "suspended", "done", "odd")
 
 
@@ -181,6 +182,8 @@ class Exchange(FakeVenue):
         #: where none was), and the listing the Trader gave.
         self.stated: list[tuple[str, Decimal | None, VenueOrder | None]] = []
         self.limits: set[Decimal | None] = set()
+        #: The time in force each order works at, which no listing states.
+        self.tifs: dict[str, int] = {}
         self.past: dict[str, list[VenueOrder]] = {}
         #: The placements a cancel was asked for by the `ems` that the venue
         #: has not answered since, having been asked: taken, or refused.
@@ -201,6 +204,10 @@ class Exchange(FakeVenue):
             raise raises()
         return done
 
+    def catalogue(self, code: str) -> Any:
+        """A limit order, for the day or until cancelled."""
+        return ((ops.ORDER_TYPE_LIMIT, TIFS), *FakeVenue.catalogue(self, code)[1:])
+
     def _sends(self, what: str) -> None:
         if self.stopped:
             self.wrong.append(f"{what} sent under a stop")
@@ -218,6 +225,7 @@ class Exchange(FakeVenue):
         def placed() -> Any:
             order, key = FakeVenue.place(self, code, asked)
             self.true[order.order_id] = Printed(asked.placement_id)
+            self.tifs[order.order_id] = asked.time_in_force
             return order, key
 
         return await self._reply("place", placed, asked.placement_id)
@@ -293,6 +301,7 @@ class Exchange(FakeVenue):
         held, at = self.held[oid], self.at()
         left = (held.quantity or Decimal(0)) - held.filled if left is None else left
         self.true[now] = Printed(self.true[oid].placement)
+        self.tifs[now] = self.tifs.get(oid, 0)
         self.held[now] = VenueOrder(now, "", "open", symbol="AAPL", side="buy", replaces=oid,
                                     quantity=left, limit=limit or held.limit, placed_at=at,
                                     updated_at=at)  # fmt: skip
@@ -317,7 +326,10 @@ class Exchange(FakeVenue):
             if left <= 0:
                 raise VenueRefused("422", "no more than has filled", "")
             if self.new_orders:
-                return self.held[self.replaced(order_id, left, change.limit)], ""
+                new = self.replaced(order_id, left, change.limit)
+                self.tifs[new] = change.time_in_force
+                return self.held[new], ""
+            self.tifs[order_id] = change.time_in_force
             now = replace(held, quantity=held.filled + left, limit=change.limit,
                           updated_at=self.at())  # fmt: skip
             self.held[order_id] = now

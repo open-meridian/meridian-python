@@ -549,12 +549,22 @@ class Venue(Protocol):
 @dataclass(frozen=True)
 class _Replacing:
     """A replace the venue has not answered: the request, the placement's
-    total and limit it asked for, and the quantity the venue was asked."""
+    total and limit it asked for, the quantity the venue was asked, and the
+    order as listed just before."""
 
     request: str
     total: Decimal
     limit: ops.Money | None
     sent: Decimal | None
+    listed: VenueOrder
+
+    def shown_by(self, record: VenueOrder) -> bool:
+        """Whether the order shows it taken: at each figure sent, one of them
+        not what it was. A change of its time in force alone never shows."""
+        limit = None if self.limit is None else as_decimal(self.limit.amount)
+        before, now = self.listed, (record.quantity, record.limit)
+        as_sent = self.sent in (None, record.quantity) and limit in (None, record.limit)
+        return as_sent and now != (before.quantity, before.limit)
 
 
 @dataclass
@@ -614,8 +624,9 @@ class Worked:
     #: a replace is asked for; and the replace not answered.
     quantity: Decimal = Decimal(0)
     replacing: _Replacing | None = None
-    #: Whether the venue answered a replace of this process: a listing may be
-    #: behind that answer, so one that shows a change asked for proves nothing.
+    #: Whether the order was ever replaced, by this process or one before it:
+    #: a listing may be behind that, so one that shows a change asked for now
+    #: proves nothing.
     replaced: bool = False
     #: Whether a replace heard waits to be sent, and is named so.
     waits: bool = False
@@ -1999,6 +2010,15 @@ class Trader(Role):
             # A process before this one told the book of it: a refusal of the
             # cancel is still to end it.
             worked.stopped = Fact(placement.placement_id)
+        # The book closes every replace open as applied, one never sent too;
+        # taken as replaced, it is asked for again rather than told unasked.
+        worked.replaced = bool(
+            {*placement.venue_order_ids} - {placement.venue_order_id}
+        ) or any(
+            request.outcome == ops.CHANGE_REQUEST_OUTCOME_APPLIED
+            and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+            for request in placement.change_requests
+        )
         worked._before = {
             each: None for each in placement.venue_order_ids if each != placement.venue_order_id
         }
@@ -2442,6 +2462,16 @@ class Trader(Role):
 
     @staticmethod
     def _tif(placement: ops.Placement, order: ops.Order) -> int:
+        """The time in force an order works at: the last one a replace changed
+        it to, which the book keeps on the request alone, else its first."""
+        for request in reversed(placement.change_requests):
+            change = request.placement_change
+            if (
+                request.outcome == ops.CHANGE_REQUEST_OUTCOME_APPLIED
+                and change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+                and change.time_in_force
+            ):
+                return change.time_in_force
         return placement.time_in_force or order.time_in_force
 
     def _not_offered(
@@ -2536,16 +2566,23 @@ class Trader(Role):
             else (placement.limit_price if placement.HasField("limit_price") else None)
         )
         price = None if limit is None else as_decimal(limit.amount)
+        held = (
+            as_decimal(placement.limit_price.amount)
+            if placement.HasField("limit_price")
+            else None
+        )
         tif = change.time_in_force or self._tif(placement, order)
         if (
             not worked.replaced
+            and (total, price) != (worked.quantity, held)
             and record.quantity is not None
             and record.quantity + listed.before == total
             and price in (None, record.limit)
             and tif == self._tif(placement, order)
         ):
             # Taken before, and the book not told (a process before this one
-            # asked for it): as one never answered, shown taken in place.
+            # asked for it): as one never answered, shown taken in place. Only
+            # of an order never replaced, and of a change a listing can show.
             await self._replaced(worked, record, total, limit, listed.key)
             return
         figure, why = _figure(venue, worked, listed, total)
@@ -2574,17 +2611,28 @@ class Trader(Role):
                 asked,
             )
         except VenueRefused as refused:
+            book = (worked.quantity - listed.before, held)
+            priced = held is None or record.limit in (None, held)
+            if record.quantity not in (None, book[0]) or not priced:
+                # Refused, it leaves the book wrong of what works.
+                self._name(
+                    "change",
+                    worked.placement_id,
+                    f"a replace was refused, and the venue's order is for {record.quantity} at"
+                    f" {record.limit} where the book has {book[0]} at {held}: look at both",
+                )
             await self._change_refused(
                 venue, worked, refused.code, refused.text, refused.raw_key
             )
             return
         except VenueUnanswered:
-            worked.replacing = _Replacing(request.change_request_id, total, limit, figure)
+            worked.replacing = _Replacing(
+                request.change_request_id, total, limit, figure, record
+            )
             log.info(
                 "%s: the replace was not answered; asked about each read", worked.placement_id
             )
             return
-        worked.replaced = True
         await self._replaced(worked, now, total, limit, key)
 
     async def _not_replaced(self, venue: Venue, worked: Worked, why: str) -> None:
@@ -2627,7 +2675,7 @@ class Trader(Role):
             # None of this process's: one waiting may be the one taken, sent
             # before a restart. Still open in the book, it is named again.
             self._settled("change", worked.placement_id)
-        worked.replacing = None
+        worked.replacing, worked.replaced = None, True
         self._settled("asked", worked.placement_id)
         now_id = (record.order_id if record is not None else "") or worked.venue_order_id
         if now_id != worked.venue_order_id:
@@ -3409,10 +3457,11 @@ class Trader(Role):
             # The order shows the quantity the venue was sent; the book is
             # told the placement's.
             asked = worked.replacing
-            if asked.sent in (None, record.quantity) and (
-                asked.limit is None or record.limit == as_decimal(asked.limit.amount)
-            ):
+            if asked.shown_by(record):
                 await self._replaced(worked, record, asked.total, asked.limit, key)
+            elif ("asked", worked.placement_id) not in self._unseen:
+                why = "is not answered, and the venue's order does not show it"
+                self._name("asked", worked.placement_id, f"the replace {asked.request} {why}")
         whole = await self._fills(venue, worked, record, key, fill, by_id)
         stands = category if category in (SUSPENDED, DONE_FOR_DAY) else ""
         standing, worked.standing = worked.standing, stands
