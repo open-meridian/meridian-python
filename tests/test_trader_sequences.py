@@ -455,7 +455,7 @@ KNOWN = {
     "behind": Known("a new process whose read lacks a fill, the order changed since",
                     ("behind", "restart", "cancel"), 172, "booked 6, the venue's highest 3"),
     "unknown": Known("a rejection where the book refused the outcome's resolving",
-                     ("standing", "refused"), 832, "10 open in the book, 0 works"),
+                     ("standing", "refused"), 1985, "10 open in the book, 0 works"),
     "1741": Known("an order rejected with a change open",
                   ("standing", "replace"), 34, "10 open in the book, 0 works"),
 }  # fmt: skip
@@ -523,6 +523,8 @@ class Sequence:
         #: and those asked for with another open.
         self.asked_at: dict[str, int] = {}
         self.with_another: set[str] = set()
+        #: The cancels asked for between two pages of a start's read.
+        self.unheard: set[str] = set()
         self.stopped = False
         self.requests = self.accepted = self.placed = 0
         #: The placements filled when a process before this one ended.
@@ -794,7 +796,10 @@ class Sequence:
             self.requests += 1
             self.exchange.unanswered.add(held.placement_id)
             kind, crq = ops.PLACEMENT_CHANGE_KIND_CANCEL, f"CRQ-{self.requests}"
+            if self.book.pending_changes(held.placement_id):
+                self.with_another.add(crq)
             held.CopyFrom(testing.asking(held, kind, crq))
+            self.unheard.add(crq)
             self.trace.append(f"  {held.placement_id[-2:]}: {crq}, a cancel between two pages")
 
     async def venue_replaces(self) -> Any:
@@ -1252,6 +1257,14 @@ class Sequence:
                 ended and not book.ends[pid] and lost & {"CANCELLED", "EXPIRED", "REJECTED"}
             )
             works = sum((exchange.left(o) for o in mine), NONE)
+            # A replace refused closes the last request open in the book: a
+            # cancel asked for after it, not heard, is refused in its place.
+            instead = any(
+                c.change_request_id in self.unheard & self.with_another and c.outcome == REFUSED
+                for c in held.change_requests
+            )
+            if instead:
+                exchange.unanswered.discard(pid)
             if works and pid in exchange.unanswered and not exchange.forgotten & {*mine}:
                 yield f"{pid}: a cancel asked for has no answer, and is asked no more"
             stuck = unknown and ended and book.ends[pid] and "OUTCOME_RESOLVED" in lost
@@ -1294,6 +1307,13 @@ class Sequence:
                 c.change_request_id for c in self._still(p)
             }:
                 # One a later change was refused after, open for good.
+                allowed.add(p.placement_id)
+            back = any(
+                e.supersedes and e.placement_id == p.placement_id for e in book.executions
+            )
+            if back and any(c.outcome == REFUSED for c in asked):
+                # Refused while the book held a fill the venue had taken back,
+                # and named until its next change.
                 allowed.add(p.placement_id)
             if p.placement_id in exchange.lated and book.pending_changes(p.placement_id):
                 # A change back, not answered, that a late listing showed made.
