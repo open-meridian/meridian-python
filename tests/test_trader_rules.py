@@ -380,6 +380,30 @@ def test_a_stop_cancels_the_order_that_works_while_a_fill_of_the_one_before_is_o
     assert booked == [Decimal(4)] and ended(rig) == 1 and not rig.trader.shown.error
 
 
+@pytest.mark.parametrize("status", ["suspended", "done"])
+def test_a_new_process_takes_up_an_order_suspended_or_done_for_the_day(status: str) -> None:
+    """Its fills on another day are booked, and a stop cancels it. Suspended
+    is a condition of a placement that works."""
+    rig = Keyed(Recorder("broker"))
+    rig.fake.statuses = {**rig.fake.statuses, "suspended": connectivity.SUSPENDED,
+                         "done": connectivity.DONE_FOR_DAY}  # fmt: skip
+    placed_rig(rig)
+    rig.fake.held["1"] = replace(rig.fake.held["1"], status=status)
+    run(rig.poll())
+    held = rig.orders[0].placements[0]
+    held.venue_order_id, held.status.state = "1", ops.PLACEMENT_STATE_WORKING
+    if status == "done":
+        held.status.state = ops.PLACEMENT_STATE_DONE_FOR_DAY
+    else:
+        held.status.conditions.add(condition=ops.PLACEMENT_CONDITION_SUSPENDED)
+    restarted(rig)
+    rig.fake.fill("1", "4", "230")
+    run(rig.poll())
+    run(rig.instruct(STOP))
+    booked = [as_decimal(e.quantity) for e in rig.executions]
+    assert booked == [Decimal(4)] and cancels(rig) == ["1"]
+
+
 def test_a_standing_status_is_said_once_until_it_changes() -> None:
     rig = slow()
     rig.recorder.answer("ReportPlacement", _raising(refused(*OVERLOADED)))

@@ -617,8 +617,6 @@ KNOWN = {
                     ("behind", "restart", "cancel"), 172, "booked 6, the venue's highest 3"),
     "unknown": Known("a rejection where the book refused the outcome's resolving",
                      ("standing", "refused"), 832, "10 open in the book, 0 works"),
-    "done": Known("an order done for the day, then a restart",
-                  ("standing", "restart"), 209, "10 open in the book, 0 works"),
     "1741": Known("an order rejected with a change open",
                   ("standing", "replace"), 34, "10 open in the book, 0 works"),
     "part": Known("a replace of an order that is part of its placement asks for the whole",
@@ -632,6 +630,8 @@ KNOWN = {
 FIXED = {
     "own": Known("a stop's request read back as the `ems`'s: one refusal, told twice",
                  ("stop", "slow cancels"), 37, "working at the venue of 10 ordered"),
+    "done": Known("an order done for the day, then a restart",
+                  ("standing", "restart"), 209, "10 open in the book, 0 works"),
     "3": Known("a venue's own replacement carried only what it had left",
                ("replace",), 43, "working at the venue of 10 ordered"),
     "4": Known("a stop cancelled the order replaced, not the one that worked",
@@ -1136,8 +1136,6 @@ class Sequence:
         if self.book.outage or not self.exchange.read:
             return False
         states = {pid: self.book.placement_state(pid) for pid in self.book.held_state}
-        if ops.PLACEMENT_STATE_DONE_FOR_DAY in states.values() and not self.lifts("done"):
-            return False
         over = {p for p, s in states.items() if s == ops.PLACEMENT_STATE_FILLED}
         if any(not self.book.of(p).venue_order_id for p in over) and not self.lifts("6"):
             # Its order is not known for the plugin's own again.

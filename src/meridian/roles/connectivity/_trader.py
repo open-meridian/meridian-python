@@ -183,6 +183,13 @@ from ._telling import Fact, Telling, said
 log = logging.getLogger("meridian.roles.connectivity")
 
 
+#: The states of a placement whose order may work at the venue still: one done
+#: for the day fills again on another. Suspended is a condition of these.
+_OPEN = (
+    ops.PLACEMENT_STATE_SENT,
+    ops.PLACEMENT_STATE_WORKING,
+    ops.PLACEMENT_STATE_DONE_FOR_DAY,
+)
 #: The states a placement does not leave.
 _OVER = (
     ops.PLACEMENT_STATE_FILLED,
@@ -1115,7 +1122,7 @@ class Trader(Role):
             self.venue_orders.add(placement.venue_order_id)
         state = placement.status.state
         worked = self.working.get(placement.placement_id)
-        if worked is None and state in (ops.PLACEMENT_STATE_SENT, ops.PLACEMENT_STATE_WORKING):
+        if worked is None and state in _OPEN:
             worked = await self._worked(placement, order)
             if worked is None:
                 return
