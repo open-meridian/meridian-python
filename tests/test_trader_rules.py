@@ -355,7 +355,9 @@ def test_an_outage_of_any_length_drops_no_fact(status: Any) -> None:
 
 
 def test_a_fill_refused_for_long_steps_behind_its_orders_end_and_is_still_sent() -> None:
-    """Core records a fill reported after its placement's end."""
+    """However often the book refuses the fill, the end is not told before it:
+    an end frees the placement's open quantity in the book, what the venue
+    filled too, to be placed again. The page gives the book's code."""
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)
     said = told(rig)
@@ -363,16 +365,31 @@ def test_a_fill_refused_for_long_steps_behind_its_orders_end_and_is_still_sent()
     states(rig.fake, "1", "5", "230", status="partially_filled")
     run(rig.poll())
     states(rig.fake, "1", "8", "230", status="canceled")
-    polled(rig, 7)
+    polled(rig, 25)
     assert said == [], "the end waits for the fill"
-    polled(rig, 5)
-    assert said == ["CANCELLED"] and PLC in rig.trader.shown.error
     rig.fake.held.clear()
     polled(rig, 3)
+    assert said == [] and PLC in rig.trader.shown.error
+    assert "REFUSAL_REASON_CLAIMED" in rig.trader.shown.error
     rig.away.clear()
     polled(rig, 3)
     assert stood(rig) == [("5", "230"), ("3", "230")]
     assert said == ["CANCELLED"] and not rig.trader.shown.error
+
+
+def test_a_bust_refused_for_long_holds_back_its_orders_end() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    said = told(rig)
+    states(rig.fake, "1", "5", "230", status="partially_filled")
+    run(rig.poll())
+    rig.away[PLC] = refused(*CLAIMED)
+    states(rig.fake, "1", "0", "230", status="canceled")
+    polled(rig, 25)
+    assert said == [] and "REFUSAL_REASON_CLAIMED" in rig.trader.shown.error
+    rig.away.clear()
+    polled(rig, 2)
+    assert stood(rig) == [] and said == ["CANCELLED"] and not rig.trader.shown.error
 
 
 def test_a_fill_behind_its_orders_end_is_found_by_a_new_process(tmp_path: Path) -> None:
@@ -381,18 +398,19 @@ def test_a_fill_behind_its_orders_end_is_found_by_a_new_process(tmp_path: Path) 
     rig.away[PLC] = refused(*CLAIMED)
     states(rig.fake, "1", "5", "230", status="canceled")
     polled(rig, 12)
-    assert ended(rig) == 1
-    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_CANCELLED, venue_order_id="1"))
+    assert ended(rig) == 0
+    rig.holds(rig.placement(state=ops.PLACEMENT_STATE_WORKING, venue_order_id="1"))
     rig.away.clear()
-    for _ in range(2):
-        rig.sent = Sent(tmp_path / "sent.json")
-        restarted(rig)
-        run(rig.poll(2))
+    rig.sent = Sent(tmp_path / "sent.json")
+    restarted(rig)
+    run(rig.poll(2))
     assert stood(rig) == [("5", "230")] and ended(rig) == 1
     assert not rig.trader.shown.error
 
 
-def test_a_fill_the_book_will_never_record_stays_named_and_its_end_is_told() -> None:
+def test_a_fill_the_book_will_never_record_holds_back_its_orders_end_and_is_named() -> None:
+    """A known gap: the placement works on in the book, for a person to act
+    on."""
     rig = Keyed(Recorder("broker"))
     placed_rig(rig)
     said = told(rig)
@@ -400,11 +418,9 @@ def test_a_fill_the_book_will_never_record_stays_named_and_its_end_is_told() -> 
         grpc.StatusCode.ABORTED, sidecar_pb2.REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED
     )
     states(rig.fake, "1", "5", "230", status="canceled")
-    polled(rig, 12)
-    rig.fake.held.clear()
-    run(rig.hear(rig.placement(state=ops.PLACEMENT_STATE_CANCELLED, venue_order_id="1")))
-    polled(rig, 3)
-    assert said == ["CANCELLED"] and PLC in rig.trader.shown.error
+    polled(rig, 25)
+    assert said == [] and PLC in rig.trader.shown.error
+    assert "REFUSAL_REASON_EXECUTION_ID_SOURCE_CHANGED" in rig.trader.shown.error
 
 
 @pytest.mark.xfail(strict=True, reason="REJECTED names no change: a design question")

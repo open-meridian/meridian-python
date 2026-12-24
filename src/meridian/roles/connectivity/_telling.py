@@ -16,9 +16,9 @@ a book whose database failed a moment, an account not in scope yet -- is no
 answer, however often it comes: it is never counted.
 
 A fill or bust is not in these lists and is never dropped on a count: the
-`Trader` keeps it (`Worked.pending`), and its order's end waits for it. One
-refused `REFUSED_MOST` times steps behind the end instead, still sent: the
-book records a fill reported after its placement ended, as a late fact."""
+`Trader` keeps it (`Worked.pending`), and its order's end waits for it,
+however often the book refuses it. An end told first would free in the book
+the quantity the venue filled, to be placed again."""
 
 from __future__ import annotations
 
@@ -43,7 +43,10 @@ _ENDS = (
 
 
 def said(failed: BaseException) -> str:
-    """A failure in words, its type where it has none."""
+    """A failure in words, its type where it has none; a refusal with its
+    code."""
+    if isinstance(failed, CommandRefused):
+        return f"{failed} ({failed.reason_name})"
     return str(failed) or type(failed).__name__
 
 
@@ -58,13 +61,13 @@ def _never(failed: Exception) -> bool:
     return isinstance(failed, CallFailed) and failed.kind == "invalid"
 
 
-def refused(failed: object) -> bool:
+def _refused(failed: Exception) -> bool:
     """Whether the book answered with a refusal, by its code or as malformed,
     and not one that asks to be tried again later. Any other failure is no
     answer."""
     if isinstance(failed, CommandRefused):
         return not failed.retryable
-    return isinstance(failed, Exception) and _never(failed)
+    return _never(failed)
 
 
 @dataclass(eq=False)
@@ -162,7 +165,7 @@ class Telling:
         try:
             done = await self._send(fact.act, asked)
         except Exception as failed:
-            fact.refusals += refused(failed)
+            fact.refusals += _refused(failed)
             ends = any(each.ends for each in waiting[1:])
             if _never(failed) or (ends and fact.refusals >= REFUSED_MOST):
                 self.dropped[named] = f"the book will not record {fact.act}: {said(failed)}"

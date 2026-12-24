@@ -334,9 +334,8 @@ class Book(Rig):
         self.undated = 0
         #: Every call fails with no code, for as long as it lasts.
         self.outage = False
-        #: What each placement was refused for good, and how often a fill was.
+        #: What each placement was refused for good.
         self.refused: dict[str, set[str]] = {}
-        self.fills_refused: Counter[str] = Counter()
         #: The changes asked for on each placement and not settled.
         self.pending: dict[str, list[str]] = {}
         self.unknown: set[str] = set()
@@ -373,13 +372,10 @@ class Book(Rig):
         if not how:
             return works(asked)
         recorded, status, reason, after = FAILURES[how]
-        if how in ("claimed", "never"):
-            if row == "ReportExecution":
-                self.fills_refused[named] += 1
-            else:
-                self.refused.setdefault(named, set()).add(
-                    ops.PlacementEvent.Name(asked.event) if row == "ReportPlacement" else row
-                )
+        if how in ("claimed", "never") and row != "ReportExecution":
+            self.refused.setdefault(named, set()).add(
+                ops.PlacementEvent.Name(asked.event) if row == "ReportPlacement" else row
+            )
         if recorded:
             works(asked)
         raise raised(status, reason, after)
@@ -474,8 +470,7 @@ class Book(Rig):
             pass  # An accept's: only a live placement ends rejected.
         elif event in ENDS:
             self.ends[pid] += 1
-            short = self.stands(placement=pid)[0] != self.stated(pid)[0]
-            if short and self.fills_refused[pid] < REFUSED_MOST:
+            if self.stands(placement=pid)[0] != self.stated(pid)[0]:
                 self.wrong.append(f"{pid}: its end before its fills")
             held.status.state = ENDS[event]
             pending.pop(pid, None)
