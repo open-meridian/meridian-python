@@ -2713,13 +2713,16 @@ class Trader(Role):
         self, worked: Worked, by_id: Mapping[str, VenueOrder] | None = None
     ) -> Decimal:
         """What the orders a placement's order replaced had filled, each as
-        the venue lists it now (`by_id`) or last did, and never less than the
-        book holds of it: a listing may be behind."""
+        the venue lists it now (`by_id`) or last did, else as the book holds
+        it. Of a listing a replace is decided on, never less than the book
+        holds: it may be behind. A restatement is the venue's own figures: the
+        book may still hold a fill the venue took back."""
         filled = Decimal(0)
         for order, seen in worked._before.items():
             listed = (by_id or {}).get(order) or (None if seen is None else seen[0])
             booked = self._held_of(worked, order)[0]
-            filled += booked if listed is None else max(booked, listed.filled)
+            known = booked if listed is None else listed.filled
+            filled += known if by_id is None else max(booked, known)
         return filled
 
     async def _change_refused(

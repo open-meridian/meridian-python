@@ -750,3 +750,21 @@ def test_a_reduction_taken_and_filled_whole_is_told_or_named(restarts: bool) -> 
     else:
         assert desk.quantities() == [Decimal(6)] and not error
         assert not desk.book.placement_open(PLC)
+
+
+def test_a_venues_own_replacement_is_restated_by_what_the_venue_lists_filled() -> None:
+    """Of 4 filled one is taken back as the venue replaces the order: the new
+    one's 7 and the 3 left are 10, whatever the book still holds."""
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.fills("1", 4)
+        desk.venue.true["1"].prints[-1] = (Decimal(3), Decimal(230))
+        desk.venue.state("1")
+        desk.venue.replaced("1")
+        desk.book.failing["ReportExecution"] = ["timed out"]
+        await desk.poll(3)
+
+    run(steps())
+    assert desk.quantities(RESTATED) == [Decimal(10)] and desk.most() == 10
