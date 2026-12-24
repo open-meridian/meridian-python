@@ -409,3 +409,22 @@ def test_a_placement_is_not_rejected_for_accounts_that_were_not_read(how: Except
     told = [p.event for p in rig.recorder.on("ReportPlacement")]
     assert told == [ops.PLACEMENT_EVENT_ACKNOWLEDGED]
     assert rig.fake.asked == [("place", PLC)] and not rig.trader.shown.error
+
+
+def test_an_accepts_placement_queued_again_by_a_bust_is_never_sent() -> None:
+    """Core opens an accept's placement queued, filled by its fills alone, so
+    one of them taken back has it queued again (`orders.rs`,
+    `Act::PlacementOpened`): here with what the plugin watched not kept."""
+    rig = Keyed(Recorder("broker"))
+    held = rig.placement(
+        AFTER_ACCEPT, state=ops.PLACEMENT_STATE_QUEUED, venue_order_id="90", quantity="5"
+    )
+    rig.holds(held)
+    run(rig.hear(held))
+    polled(rig, 2)
+    assert rig.fake.asked == []
+    assert AFTER_ACCEPT in rig.trader.shown.error and "90" in rig.trader.shown.error
+    held.status.state = ops.PLACEMENT_STATE_FILLED
+    run(rig.hear(held))
+    polled(rig)
+    assert not rig.trader.shown.error

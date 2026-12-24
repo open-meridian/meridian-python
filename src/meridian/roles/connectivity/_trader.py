@@ -1119,6 +1119,7 @@ class Trader(Role):
             # Held back while queued; the book has moved it on since (the
             # ems cancelled it, say), so it is held no longer.
             self.held.pop(placement.placement_id, None)
+            self._settled("queued", placement.placement_id)
         if placement.status.state in _OVER:
             pid = placement.placement_id
             filled = placement.status.state == ops.PLACEMENT_STATE_FILLED
@@ -1615,6 +1616,12 @@ class Trader(Role):
             # under a stop too, which cancels its order once found
             # (`_under_stop`).
             await self._sent_before(placement, order, queued=True)
+            return
+        if placement.venue_order_id:
+            # An accept's, a fill of it taken back: the book opens each one
+            # queued, and its fills alone make it filled.
+            why = f"not sent: the book names its venue order, {placement.venue_order_id}"
+            self._name("queued", pid, why)
             return
         if self._unsafe:
             self.held[pid] = placement

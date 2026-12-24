@@ -503,7 +503,7 @@ class Book(Ledger, Rig):
     def _moved(self, asked: Any) -> Any:
         pid, event = asked.placement_id, asked.event
         # Only a live placement ends rejected: an accept's never does.
-        accepts = self.held_state[pid] == ops.PLACEMENT_STATE_FILLED
+        accepts = pid.startswith("PLC-02")
         rejects = event == ops.PLACEMENT_EVENT_REJECTED
         if event in ENDS and not (rejects and (accepts or self.refuses_a_change(asked))):
             self.ends[pid] += 1
@@ -920,7 +920,8 @@ class Sequence:
                 quantity=str(sum((as_decimal(e.quantity) for e in fills), NONE)),
             )  # fmt: skip
             self.book.orders.append(testing.order_of(held))
-            self.book.held_state[pid] = ops.PLACEMENT_STATE_FILLED
+            # Filled by its fills alone: core opens each one queued.
+            self.book.held_state[pid] = ops.PLACEMENT_STATE_QUEUED
             if "no account" in self.uses:
                 # Its order names it, once the book can be read.
                 held = self.book.of(pid)
