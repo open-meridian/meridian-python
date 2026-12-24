@@ -1137,7 +1137,9 @@ class Sequence:
             return False
         states = {pid: self.book.placement_state(pid) for pid in self.book.held_state}
         over = {p for p, s in states.items() if s == ops.PLACEMENT_STATE_FILLED}
-        if any(not self.book.of(p).venue_order_id for p in over) and not self.lifts("6"):
+        if any(
+            self.book.of(p).venue_order_id != (self.exchange.on(p) or [""])[-1] for p in over
+        ) and not self.lifts("6"):
             # Its order is not known for the plugin's own again.
             return False
         self.over |= over
@@ -1299,7 +1301,7 @@ class Sequence:
                 if queued and not told:
                     yield f"{pid}: neither sent, nor said rejected or unknown"
                 continue
-            yield from self._differs(pid, book.stands(placement=pid), book.stated(pid))
+            yield from self._differs(pid, book.stands(placement=pid), book.stated(pid), mine)
             last = exchange.held[mine[-1]]
             ended = int(last.status in ("canceled", "expired", "rejected"))
             untold = (
@@ -1328,7 +1330,7 @@ class Sequence:
         for oid, order in exchange.true.items():
             if not order.placement:
                 yield from self._differs(
-                    f"order {oid}", book.stands(order=oid), order.total(order.history)
+                    f"order {oid}", book.stands(order=oid), order.total(order.history), [oid]
                 )
         for each in book.executions:
             # Two fills at 200 are an outside order's first.
@@ -1342,16 +1344,50 @@ class Sequence:
         if error and not (named and named <= allowed):
             yield f"the page still says {error!r}"
 
+    def _rounding(self, oid: str) -> Decimal:
+        """The most an order's fills, as the book has them paid, may be out by
+        the rounding alone. An average is out by half a place at most, so a
+        total worked out from it by that on each share.
+
+        - What the venue says of the whole is out on each share filled, and
+          what its history was paid on each share of that. Once a fill of an
+          order on no placement is taken back, what is left was paid is worked
+          out from the average of all it had filled then (`_originated_busts`).
+        - A fill is priced at the average where the book is then as near the
+          venue's total as the two averages' rounding allows (`_price.py`): on
+          each share before it and after it. Where what the fills before were
+          paid is known, that is of the whole, so the widest counts; where it
+          is not (a history, or one taken back so), of the fill alone, so each
+          adds to those before.
+        - And each price is rounded itself."""
+        book, history = self.book, NONE
+        order = self.exchange.true[oid]
+        if not order.placement:
+            history = sum((q for q, _ in order.prints[: order.history]), NONE)
+        at, spans = history, [NONE]
+        for each in book._standing():
+            if each.venue_order_id == oid and as_decimal(each.quantity):
+                before, at = at, at + as_decimal(each.quantity)
+                spans.append(before + at)
+        back = not order.placement and any(
+            e.supersedes and e.venue_order_id == oid for e in book.executions
+        )
+        said = sum(spans, NONE) if history or back else max(spans)
+        of = history + (order.highest if back else NONE)
+        half = Decimal(5).scaleb(-self.exchange.places - 1)
+        priced = Decimal(5).scaleb(-connectivity.PRICE_PLACES - 1)
+        return half * (said + of + at) + priced * (at - history)
+
     def _differs(
-        self, named: str, booked: tuple[Decimal, Decimal], stated: tuple[Decimal, Decimal]
+        self,
+        named: str,
+        booked: tuple[Decimal, Decimal],
+        stated: tuple[Decimal, Decimal],
+        orders: list[str],
     ) -> Iterator[str]:
-        # The venue's total is out by half a place on each of 20 at most, and a
-        # price is its average where the two averages' rounding allows it, half
-        # a place on each of 20 before the fill and after it.
-        rounded = max(Decimal(30).scaleb(-self.exchange.places), Decimal("0.001"))
         if booked[0] != stated[0]:
             yield f"{named}: booked {booked[0]}, should be {stated[0]}"
-        elif abs(booked[1] - stated[1]) > rounded:
+        elif abs(booked[1] - stated[1]) > sum(map(self._rounding, orders), NONE):
             average, should = booked[1] / booked[0], stated[1] / stated[0]
             yield f"{named}: booked at {average:.4f}, should be {should:.4f}"
 
