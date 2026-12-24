@@ -185,7 +185,8 @@ def test_a_quote_picked_under_a_pause_is_not_accepted_once_a_change_is_asked_for
         rig.holds(asked, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
         await rig.hear(asked)
         await rig.poll()
-        assert rig.venue.accepted == ["Q-B"] and "CRQ-1" not in rig.trader.shown.error
+        assert rig.venue.accepted == ["Q-B"]
+        assert "is not answered" not in rig.trader.shown.error
 
     asyncio.run(go())
 

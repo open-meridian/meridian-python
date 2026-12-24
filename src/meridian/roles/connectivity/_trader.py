@@ -628,8 +628,19 @@ class Worked:
     #: a listing may be behind that, so one that shows a change asked for now
     #: proves nothing.
     replaced: bool = False
+    #: The limit as the book had it when the placement was worked again, or
+    #: was last told it; and whether the venue's order is to be held to the
+    #: book's figures still: a process before this one may have changed it.
+    limit: Decimal | None = None
+    unlike: bool = False
+    #: The order's quantity before and after the last replace made in place,
+    #: until the venue lists the order as it is since.
+    unlisted: tuple[Decimal | None, Decimal | None] | None = None
     #: Whether a replace heard waits to be sent, and is named so.
     waits: bool = False
+    #: The replaces never sent that the book closed, or that a later one went
+    #: in the place of, whose terms no replace sent since names.
+    unsent: dict[str, ops.ChangeRequest] = field(default_factory=dict)
     symbols: set[str] = field(default_factory=set)
     ended_polls: int = 0
     waiting: bool = False
@@ -1960,9 +1971,19 @@ class Trader(Role):
     ) -> None:
         self.decided.add(placement.placement_id)
         stated = self._offering(venue, placement.venue_account_code, why)
-        key = await self._call(venue.keep, "offered", stated)
+        key = await self._kept(venue, placement.placement_id, stated)
         log.info("rejected %s unsupported: %s", placement.placement_id, why)
         await self._say_unsupported(placement.placement_id, key)
+
+    async def _kept(self, venue: Venue, pid: str, stated: Json) -> str:
+        """The key of the raw record of why nothing is sent, "" where none can
+        be kept: a disk full, say, ends no poll, and the rejection is told,
+        its record unkept."""
+        try:
+            return str(await self._call(venue.keep, "offered", stated))
+        except Exception as failed:
+            log.warning("%s: no raw record was kept: %s", pid, said(failed))
+            return ""
 
     def _offering(self, venue: Venue, code: str, why: str) -> Json:
         """What the raw record of a placement rejected `unsupported` states."""
@@ -2009,6 +2030,12 @@ class Trader(Role):
             symbol=_symbol_noted(self, placement.placement_id, found, venue.source),
             account_id=placement.account_id,
             quantity=as_decimal(placement.quantity),
+            limit=(
+                as_decimal(placement.limit_price.amount)
+                if placement.HasField("limit_price")
+                else None
+            ),
+            unlike=True,
             # A status not mapped that the book holds said: said no more
             # while the venue says it still.
             unknown=_status_in_book(placement),
@@ -2331,6 +2358,14 @@ class Trader(Role):
         no_order = worked.rfq_request and not (worked.venue_order_id or worked.unanswered)
         if worked.ended or no_order:
             self._settled("change", worked.placement_id)
+        short = worked.ended == "filled" and worked.filled < worked.quantity
+        if pending and short:
+            named = ", ".join(request.change_request_id for request in pending)
+            why = f"is not sent: the venue's order is filled at {worked.filled}, and the book's"
+            why = f"{named} {why} placement is for {worked.quantity}: look at both"
+            self._name("late", worked.placement_id, why)
+        else:
+            self._settled("late", worked.placement_id)
         if not pending or worked.ended:
             return
         if no_order:
@@ -2364,6 +2399,14 @@ class Trader(Role):
                         why = "will not be sent: a cancel was asked for after it"
                         named = request.change_request_id
                         self._name("change", worked.placement_id, f"{named} {why}")
+            else:
+                # Named once the cancel is refused, the order working on.
+                replaces = [
+                    request
+                    for request in pending
+                    if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+                ]
+                worked.unsent.update((r.change_request_id, r) for r in replaces)
             worked.cancel_asked = True
             if not worked.cancel_sent:
                 await self._cancel(worked, cause=None, reason="")
@@ -2384,10 +2427,36 @@ class Trader(Role):
         at_venue = worked.replacing.request if worked.replacing is not None else ""
         named = ", ".join(each for each in late if each != at_venue)
         if named and not worked.ended:
-            why = "stays open in the book and is not sent: a change after it was refused"
-            self._name("superseded", worked.placement_id, f"{named} {why}")
+            why = "stays open in the book, and the venue is asked for it no more:"
+            why = f"{named} {why} a change after it was refused"
+            self._name("superseded", worked.placement_id, why)
         else:
             self._settled("superseded", worked.placement_id)
+        closed = {
+            request.change_request_id: request
+            for request in asked
+            if request.outcome != ops.CHANGE_REQUEST_OUTCOME_PENDING
+            and request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
+            and request.change_request_id not in worked.changes
+        }
+        if closed and worked.waits:
+            worked.waits = False
+            self._settled("change", worked.placement_id)
+        worked.changes.update(closed)
+        if worked.venue_order_id:
+            worked.unsent.update(closed)
+        self._say_unsent(worked)
+
+    def _say_unsent(self, worked: Worked) -> None:
+        """The book closes every replace open with the first one's report, and
+        the last change open with a refusal, whichever the venue answered: one
+        closed so was never sent, and reads applied, or refused."""
+        if worked.unsent and not worked.ended:
+            why = "was not sent: the book closed it with another, or a later one went alone"
+            why = f"{', '.join(worked.unsent)} {why}; ask again for what is still wanted"
+            self._name("unsent", worked.placement_id, why)
+        else:
+            self._settled("unsent", worked.placement_id)
 
     async def _to_replace(
         self, heard: ops.Placement, order: ops.Order | None, worked: Worked
@@ -2412,26 +2481,7 @@ class Trader(Role):
             if request.placement_change.kind == ops.PLACEMENT_CHANGE_KIND_REPLACE
             and request.change_request_id not in worked.changes
         ]
-        closed = [
-            request
-            for _, request in requests
-            if request.outcome != ops.CHANGE_REQUEST_OUTCOME_PENDING
-        ]
-        if closed:
-            worked.changes.update(request.change_request_id for request in closed)
-            self._settled("change", pid)
-        for request in closed:
-            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_APPLIED:
-                # The book closes every replace pending with the first's report.
-                why = "the book closed it with the replace before it"
-                named = request.change_request_id
-                self._name("change", pid, f"{named} was not sent: {why}; ask for it again")
         worked.waits = False
-        requests = [
-            (placement, request)
-            for placement, request in requests
-            if request.outcome == ops.CHANGE_REQUEST_OUTCOME_PENDING
-        ]
         venue = self._venue()
         if not requests or venue is None or order is None:
             return
@@ -2456,13 +2506,21 @@ class Trader(Role):
                 # heard is taken up next.
                 listed, why = None, "a later change is taken up first"
         if listed is None:
-            named = request.change_request_id
+            named = ", ".join(request.change_request_id for _, request in requests)
             self._heard.setdefault(pid, heard)
             worked.waits = True
             self._name("change", pid, f"{named} is not sent yet: {why}")
             return
         worked.changes.update(request.change_request_id for _, request in requests)
         self._settled("change", pid)
+        # The last goes alone, and says nothing of what it leaves out.
+        worked.unsent.update((r.change_request_id, r) for _, r in requests[:-1])
+        worked.unsent = {
+            each: earlier
+            for each, earlier in worked.unsent.items()
+            if _leaves_out(request.placement_change, earlier.placement_change)
+        }
+        self._say_unsent(worked)
         await self._replace(venue, placement, order, worked, request, listed)
 
     def _change_owed(self, worked: Worked) -> str:
@@ -2667,15 +2725,16 @@ class Trader(Role):
                 "%s: the replace was not answered; asked about each read", worked.placement_id
             )
             return
+        worked.unlisted = (record.quantity, figure)
         await self._replaced(worked, now, total, limit, key)
 
     async def _not_replaced(self, venue: Venue, worked: Worked, why: str) -> None:
         """A replace rejected `unsupported`, nothing sent: its raw record says
         why, and names the venue account (0.32.0), as a placement's rejection
         does."""
-        key = await self._call(
-            venue.keep,
-            "offered",
+        key = await self._kept(
+            venue,
+            worked.placement_id,
             {
                 "call": "stating what the venue offers",
                 "why": why,
@@ -2716,13 +2775,14 @@ class Trader(Role):
             self.venue_orders.update((worked.venue_order_id, now_id))
             worked._before[worked.venue_order_id] = before
             worked.seen = None
-            worked.venue_order_id = now_id
+            worked.venue_order_id, worked.unlisted = now_id, None
             # A cancel was of the order replaced: a stop cancels this one.
             worked.cancel_sent = False
             self._count(worked)
         if event == ops.PLACEMENT_EVENT_RESTATED and quantity is not None:
             quantity += self._filled_before(worked)
         worked.quantity = worked.quantity if quantity is None else quantity
+        worked.limit = worked.limit if limit is None else as_decimal(limit.amount)
         await self._say(
             placement_id=worked.placement_id,
             event=cast(Any, event),
@@ -2964,6 +3024,8 @@ class Trader(Role):
         if worked.rfq_request and worked.accepted and not worked.quotes_said:
             await self._quote_outcomes(worked, key)
         await self._report_status(venue, worked, record, read, by_id)
+        if worked.unlike and not worked.adopted:
+            self._held_to_book(venue, worked, by_id)
         # Shown so by this answer: in a status that is mapped, and not one
         # behind what was read before.
         shown = venue.statuses.get(record.status) in (WORKING, SUSPENDED, DONE_FOR_DAY)
@@ -3406,6 +3468,30 @@ class Trader(Role):
             await self._report_status(venue, worked, record, key, None, fill)
             await self._settle()
 
+    def _held_to_book(
+        self, venue: Venue, worked: Worked, by_id: Mapping[str, VenueOrder]
+    ) -> None:
+        """The order of a placement worked again, held to the book's figures
+        from the first read on, until one agrees: a process before this one
+        may have had a replace taken, its reply lost, and the book show no
+        more of it than a request open or refused."""
+        record, pid = by_id.get(worked.venue_order_id), worked.placement_id
+        if worked.ended:
+            worked.unlike = False
+        works = record is not None and venue.statuses.get(record.status) == WORKING
+        if record is None or not works or worked.replacing is not None:
+            return
+        total = record.quantity and record.quantity + self._filled_before(worked)
+        if total in (None, worked.quantity) and (
+            None in (record.limit, worked.limit) or record.limit == worked.limit
+        ):
+            worked.unlike = False
+            self._settled("differs", pid)
+            return
+        why = f"the venue's order comes to {total} at {record.limit}, and the book's placement"
+        why = f"{why} is for {worked.quantity} at {worked.limit}: look at both"
+        self._name("differs", pid, why)
+
     async def _report_status(
         self,
         venue: Venue,
@@ -3420,6 +3506,8 @@ class Trader(Role):
             if worked.seen is not None and record.updated_at < worked.seen:
                 return
             worked.seen = record.updated_at
+            if by_id is not None and not _behind(worked, record):
+                worked.unlisted = None
         ends = venue.statuses.get(record.status) in ENDING
         worked.ending = (record, key) if ends else None
         if worked.ended == "filled" and not ends:
@@ -3498,6 +3586,9 @@ class Trader(Role):
             # told the placement's.
             asked = worked.replacing
             if asked.shown_by(record):
+                if by_id is None:
+                    # Streamed: a listing may be behind it still.
+                    worked.unlisted = (asked.listed.quantity, record.quantity)
                 await self._replaced(worked, record, asked.total, asked.limit, key)
             elif ("asked", worked.placement_id) not in self._unseen:
                 why = "is not answered, and the venue's order does not show it"
@@ -3547,7 +3638,7 @@ class Trader(Role):
             else:
                 self._settled("short", worked.placement_id)
         if worked.ended:
-            for settled in ("asked", "change", "superseded"):
+            for settled in ("asked", "change", "superseded", "unsent", "differs"):
                 self._settled(settled, worked.placement_id)
 
     async def _rejected(
@@ -4270,6 +4361,12 @@ def _late(asked: Sequence[ops.ChangeRequest]) -> list[ops.ChangeRequest]:
     ]
 
 
+def _leaves_out(change: ops.PlacementChange, earlier: ops.PlacementChange) -> bool:
+    """Whether a replace says nothing of something an earlier one asked for."""
+    says = {field.name for field, _ in change.ListFields()}
+    return any(field.name not in says for field, _ in earlier.ListFields())
+
+
 @dataclass(frozen=True)
 class _Listed:
     """A placement's order at the venue as just listed, the raw record's key,
@@ -4278,6 +4375,13 @@ class _Listed:
     order: VenueOrder
     key: str
     before: Decimal
+
+
+def _behind(worked: Worked, listed: VenueOrder) -> bool:
+    """Whether an order is listed at the quantity it had before the last
+    replace made in place, which changed it and was never seen listed."""
+    before, after = worked.unlisted or (None, None)
+    return before != after and listed.quantity == before
 
 
 def _figure(
@@ -4295,6 +4399,11 @@ def _figure(
     now = None if own is None else own + listed.before
     changed = total not in (worked.quantity, now)
     figure = own + total - worked.quantity if changed and own is not None else own
+    if getattr(venue, "quantity_left_out", False) and _behind(worked, listed.order):
+        return figure, (
+            f"the venue does not list the last replace yet: its order is for {own} there,"
+            " and no quantity can be left out; ask again"
+        )
     if now is not None and now not in (total, worked.quantity):
         return figure, (
             f"the venue's orders come to {now} and the book's placement to"

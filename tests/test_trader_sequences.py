@@ -154,6 +154,7 @@ class Book(Ledger, Rig):
         #: closed by a refusal before it was given them.
         self.given: set[str] = set()
         self.closed_first: set[str] = set()
+        self.closed_by_another: set[str] = set()
         #: What each placement was refused and has not recorded since.
         self.refused: dict[str, set[str]] = {}
         #: Whether a read leaves out the fills on no placement.
@@ -352,6 +353,9 @@ class Book(Ledger, Rig):
             crq = pending[-1].change_request_id
             if crq not in self.given:
                 self.closed_first.add(crq)
+            if pid in self.trader.working and crq not in self.trader.working[pid].changes:
+                # Not taken up when this refusal, another request's, was told.
+                self.closed_by_another.add(crq)
             if asked.rejection_reason != ops.REJECTION_REASON_UNSUPPORTED:
                 self.exchange.refusals[pid] -= 1
                 if self.exchange.refusals[pid] < 0:
@@ -1378,11 +1382,13 @@ class Sequence:
             changes = [c for c in held.change_requests if not c.entry.actor.HasField("venue")]
             for at, c in enumerate(changes):
                 crq = c.change_request_id
-                if c.outcome == REFUSED and (crq in book.closed_first or changes[at + 1 :]):
+                if c.outcome == REFUSED and (
+                    crq in book.closed_by_another or changes[at + 1 :]
+                ):
                     # Refused, and the venue never answered it: another
                     # request's refusal closed it. Not sent where the Trader
-                    # was not given it first, or where another change was asked
-                    # for since.
+                    # had not taken it up first, or where another change was
+                    # asked for since.
                     exchange.unanswered.get(pid, set()).discard(crq)
                 if (
                     works
@@ -1439,8 +1445,8 @@ class Sequence:
                 if words.endswith("look at both"):
                     error = error.replace(words, "").strip("; ")
                     named = set(re.findall(r"PLC-\w+", error))
-            works = any(exchange.live(o) for o in exchange.on(p.placement_id)[-1:])
-            still = self._still(p) if works else []
+            live = any(exchange.live(o) for o in exchange.on(p.placement_id)[-1:])
+            still = self._still(p) if live else []
             for c in still:
                 untried = c.placement_change.kind == REPLACE and not self.was_sent(c)
                 untried = untried and self.dropped(c, [r for r in asked if r in still])
@@ -1466,20 +1472,25 @@ class Sequence:
                 untold = untold and "restart" not in self.uses
                 if taken and shows and untold:
                     yield f"{c.change_request_id}: taken, its order filled, and not told"
+                if self.dropped(c, asked) and f"{c.change_request_id} was not sent" in error:
+                    # Never sent, though what it asked for may be the order's
+                    # already, and so read as sent here.
+                    allowed.add(p.placement_id)
                 if c.outcome == APPLIED and not self.was_sent(c):
                     if c.change_request_id not in self.with_another:
                         yield f"{c.change_request_id}: told taken, and never sent"
                     allowed.add(p.placement_id)
-                    works = placement_state_live(book.placement_state(p.placement_id))
-                    works = works and self.dropped(c, asked) and "restart" not in self.uses
+                    # Over at the venue, there is nothing left to ask again of.
+                    open_ = live and placement_state_live(book.placement_state(p.placement_id))
+                    open_ = open_ and self.dropped(c, asked) and "restart" not in self.uses
                     # Filled, it waited no more; a fill taken back after that
                     # does not name it again.
-                    works = works and not any(
+                    open_ = open_ and not any(
                         e.supersedes
                         for e in book.executions
                         if e.placement_id == c.placement_id
                     )
-                    if works and c.change_request_id not in error:
+                    if open_ and c.change_request_id not in error:
                         yield f"{c.change_request_id}: closed, never sent, and not named"
         # Its cancel taken and never carried out.
         allowed |= {
