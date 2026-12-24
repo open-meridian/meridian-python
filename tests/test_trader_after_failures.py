@@ -462,3 +462,29 @@ def test_a_fill_on_no_placement_is_taken_back_though_no_read_lists_it(then: str)
     assert [as_decimal(e.quantity) for e in (first, second)] == [Decimal(3), Decimal(4)]
     assert bust.supersedes == second.execution_id and not as_decimal(bust.quantity)
     assert not rig.trader.shown.error
+
+
+def test_an_accepted_fill_only_its_orders_record_carries_is_found() -> None:
+    """A page's own list holds the executions of the placements on that page
+    alone; an order's record holds each of its own."""
+    rig = outside_rig()
+    states(rig.fake, "90", "5", "230")
+    rig.lose = 1
+    run(rig.poll())
+    # The book holds it under another request: its raw record's key, say.
+    ((key, (_, answered)),) = rig.keys.items()
+    rig.keys[key] = (b"another", answered)
+    accept(rig)
+    listed = rig._listed
+
+    def narrowed(asked: Any) -> Any:
+        answer = listed(asked)
+        del answer.executions[:]
+        return answer
+
+    rig.recorder.answer("ListOrders", narrowed)
+    polled(rig, 2)
+    assert AFTER_ACCEPT in rig.trader.working and not rig.trader.shown.error
+    states(rig.fake, "90", "8", "230")
+    polled(rig)
+    assert on(rig, AFTER_ACCEPT) == Decimal(8)

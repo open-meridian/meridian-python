@@ -3178,7 +3178,9 @@ class Trader(Role):
         sent, cumulative, traded = held.sent
         recorded: ops.Execution | None = None
         async for listed in self._book():
-            for execution in listed.executions:
+            # An accepted fill's order carries it, whatever page it is on.
+            carried = (e for order in listed.orders for e in order.executions)
+            for execution in (*listed.executions, *carried):
                 if (
                     execution.venue_execution_id == sent
                     and execution.venue_order_id == held.venue_order_id
