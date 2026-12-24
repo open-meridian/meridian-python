@@ -164,6 +164,7 @@ from ._bookkeeping import (
     resolve_unanswered,
     venues_executions,
 )
+from ._price import LEAST_PLACES, average_of, inferred, places_of
 
 log = logging.getLogger("meridian.roles.connectivity")
 
@@ -560,6 +561,9 @@ class Worked:
     _before: dict[str, tuple[VenueOrder, str] | None] = field(default_factory=dict)
     #: A fact the book holds under another request, and no read has shown.
     _unshown: str = ""
+    #: The venue's own average of each of its orders, and what it had filled
+    #: then, as last read with the book holding that.
+    _averages: dict[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -588,19 +592,6 @@ def _paid(fills: Iterable[tuple[Decimal, Decimal | None]]) -> Decimal | None:
 
 def _price_of(execution: ops.Execution) -> Decimal | None:
     return as_decimal(execution.price.amount) if execution.HasField("price") else None
-
-
-def _grown_price(
-    before: Decimal, paid: Decimal | None, after: Decimal, average: Decimal, places: int
-) -> tuple[Decimal, bool]:
-    """A fill's price from what the order had filled and been paid before it
-    and the venue's average after it, and whether it was rounded. The
-    venue's average itself where what was paid before is not known."""
-    if before and paid is None:
-        return average, False
-    owed, quantity = average * after - (paid or Decimal(0)), after - before
-    price = (owed / quantity).quantize(Decimal(1).scaleb(-places))
-    return price.normalize(), price * quantity != owed
 
 
 @dataclass
@@ -648,6 +639,9 @@ class Originated:
     #: the order's history and its fills left on no placement, kept at the
     #: first adoption, so a restart counts on from the same.
     base: Decimal | None = None
+    #: What the book was told it paid, from the average it was counted on
+    #: from; None once a bust or a fill found in the book left that unknown.
+    _paid: Decimal | None = None
 
     def held(self) -> Json:
         return {
@@ -907,6 +901,8 @@ class Trader(Role):
         #: The venue orders filled before the plugin watched their account,
         #: said once in the log.
         self.history: set[str] = set()
+        #: The places the venue's averages are rounded to, the most seen.
+        self._averages_to = LEAST_PLACES
         #: Each fact on no placement sent and not answered, by its ID: sent
         #: again as the same request.
         self._unplaced_asked: dict[str, Kept] = {}
@@ -2154,6 +2150,7 @@ class Trader(Role):
     ) -> None:
         """An account's orders as the venue answered them: each placement's
         order reported as it stands now."""
+        self._averages_to = max(self._averages_to, places_of(o.average for o in orders))
         by_id = {o.order_id: o for o in orders}
         mine = [w for w in self.working.values() if w.code == code]
         answered = resolve_unanswered(
@@ -2321,7 +2318,10 @@ class Trader(Role):
             why := await self._originated_busts(held, record.filled, key)
         ):
             return why
+        average = average_of(record.filled, record.average)
         if record.filled <= held.filled:
+            if held.filled and record.filled == held.filled and average is not None:
+                held.average = average
             return ""
         at = record.filled_at or record.updated_at or self._now()
         if not held.instrument_id and not await self._originated_instrument(
@@ -2339,15 +2339,20 @@ class Trader(Role):
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         if record.last_fill is not None and record.last_fill[0] == grown:
             price = said = record.last_fill[1]
-        elif record.average is not None:
-            paid = None if held.average is None else held.average * held.filled
-            price, _ = _grown_price(
-                held.filled, paid, record.filled, record.average, self.price_places
+        elif average is not None:
+            price, _ = inferred(
+                held.filled,
+                record.filled,
+                average,
+                stood=held.average,
+                paid=held._paid,
+                averages_to=self._averages_to,
+                places=self.price_places,
             )
-            said = record.average
+            said = average
             kind = ops.EXECUTION_KIND_INFERRED
         else:
-            return ""
+            return "the venue states no price for a fill"
         derived = fill_id(
             held.venue_order_id, len(held.executions), _ns_or_0(record.updated_at), said, grown
         )
@@ -2394,7 +2399,7 @@ class Trader(Role):
                 execution_id_source=ops.EXECUTION_ID_SOURCE_DERIVED,
             ),
             record.filled,
-            record.average,
+            average,
         )
         # Kept before it is sent: should its reply be lost, or the process
         # stop before the answer is kept, the book is read for it first.
@@ -2427,7 +2432,7 @@ class Trader(Role):
             symbol=record.symbol,
             side=venue.sides_said.get(record.side, 0),
             filled=record.filled,
-            average=record.average,
+            average=average_of(record.filled, record.average),
         )
         self.watched.save()
         return ""
@@ -2463,10 +2468,15 @@ class Trader(Role):
         if kept.busts is not None:
             # Its key held under another request too: the book holds the bust.
             held.fills.remove(kept.busts)
-            held.filled, held.average = kept.filled, kept.average
+            held.filled, held.average, held._paid = kept.filled, kept.average, None
         else:
             held.sent = None
             held.fills.append((fact, kept.filled, str(kept.asked["trade_date"])))
+            before = held._paid
+            if before is None:
+                before = _paid([(held.filled, held.average)]) if held.filled else Decimal(0)
+            now = kept.asked["quantity"] * kept.asked["price"].amount
+            held._paid = None if before is None else before + now
             held.filled, held.average = kept.filled, kept.average
             held.charge_polls = 0
         self.watched.save()
@@ -2535,6 +2545,7 @@ class Trader(Role):
             paid = _paid([(as_decimal(recorded.quantity), _price_of(recorded))])
             known = before is not None and paid is not None
             held.average = (before + paid) / cumulative if known else None  # type: ignore[operator]
+            held._paid = None
             held.filled = cumulative
         elif sent in self._conflicted:
             return False
@@ -2982,7 +2993,11 @@ class Trader(Role):
         if own < filled and (why := await self._busts(worked, order, own, key)):
             return why
         filled, paid = self._held_of(worked, order)
+        average = average_of(own, record.average)
+        self._averages_to = max(self._averages_to, places_of([average]))
         if own <= filled:
+            if average is not None:
+                worked._averages[order] = (own, average)
             return ""
         grown = own - filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
@@ -2992,8 +3007,17 @@ class Trader(Role):
             price, at = fill.price, fill.at or at
         elif record.last_fill is not None and last:
             price = record.last_fill[1]
-        elif record.average is not None:
-            price, rounded = _grown_price(filled, paid, own, record.average, self.price_places)
+        elif average is not None:
+            at_filled, stood = worked._averages.get(order, (filled, None))
+            price, rounded = inferred(
+                filled,
+                own,
+                average,
+                stood=stood if at_filled == filled else None,
+                paid=paid,
+                averages_to=self._averages_to,
+                places=self.price_places,
+            )
             kind = ops.EXECUTION_KIND_INFERRED
             if rounded:
                 log.info(
@@ -3034,8 +3058,8 @@ class Trader(Role):
         said = (
             record.last_fill[1]
             if record.last_fill is not None and last
-            else record.average
-            if record.average is not None
+            else average
+            if average is not None
             else price
         )
         derived = fill_id(
@@ -3075,6 +3099,7 @@ class Trader(Role):
                 execution_id_source=cast(Any, self._source(worked)),
             ),
             own,
+            average,
         )
         return await self._reported(worked, derived, kept)
 
@@ -3088,6 +3113,9 @@ class Trader(Role):
         taken = fact if kept.busts is None else kept.busts[0]
         worked._stands = [s for s in worked._stands if s.fact != taken]
         if kept.busts is None:
+            if kept.average is not None:
+                order = str(kept.asked["venue_order_id"])
+                worked._averages[order] = (kept.filled, kept.average)
             worked._stands.append(
                 _Stand(
                     fact,
