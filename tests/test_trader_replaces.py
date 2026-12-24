@@ -808,3 +808,31 @@ def test_a_venues_own_replacement_is_restated_by_what_the_venue_lists_filled() -
 
     run(steps())
     assert desk.quantities(RESTATED) == [Decimal(10)] and desk.most() == 10
+
+
+@pytest.mark.parametrize("asked", ["before the fill", "once filled"])
+def test_a_replace_that_waited_when_its_order_filled_is_sent_once_the_fill_is_taken_back(
+    asked: str,
+) -> None:
+    desk = Desk("total", new_orders=False)
+
+    async def steps() -> None:
+        await desk.places()
+        if asked == "before the fill":
+            desk.venue.unread = 1
+            await desk.replaces("231")
+            assert "CRQ-1" in desk.book.trader.shown.error
+        desk.venue.true["1"].prints.append((Decimal(10), Decimal(230)))
+        desk.venue.state("1")
+        await desk.book.trader.on_update("fill", desk.venue.held["1"], None, "")
+        await desk.poll()
+        if asked == "once filled":
+            await desk.replaces("231")
+        assert not desk.sent and desk.book.pending_changes(PLC)
+        desk.venue.true["1"].prints[-1] = (Decimal(4), Decimal(230))
+        desk.venue.state("1")
+        await desk.poll(3)
+
+    run(steps())
+    assert len(desk.sent) == 1 and desk.venue.held["1"].limit == Decimal(231)
+    assert not desk.book.pending_changes(PLC) and not desk.book.trader.shown.error

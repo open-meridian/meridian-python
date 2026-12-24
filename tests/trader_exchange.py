@@ -112,6 +112,8 @@ class Exchange(FakeVenue):
         #: force: one that names none leaves the order's own.
         self.retimed: Any = lambda pid, *change: True
         self.booked: Any = lambda oid: True
+        #: What is done while the next replace is at the venue.
+        self.meanwhile: Any = None
         #: How the next listing before a replace is late: "", the order as it
         #: stood before its last change, with its time or with none.
         self.late = ""
@@ -274,6 +276,9 @@ class Exchange(FakeVenue):
         if tif != self.tifs[order_id] and not self.retimed(pid, change.limit, tif):
             self.wrong.append(f"{pid}: a time in force of {tif} sent that nobody asked for")
         self.changes.append((pid, change.limit, tif))
+        done, self.meanwhile = self.meanwhile, None
+        if done is not None:
+            done(pid)
         if not self.new_orders and change.limit == held.limit:
             # Nothing a listing shows says whether it was taken.
             self.lost.add(pid) if self.fails.get("replace") else None
