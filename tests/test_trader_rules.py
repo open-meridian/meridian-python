@@ -17,7 +17,8 @@ import grpc
 import pytest
 
 from meridian._run import _Hearing
-from meridian.errors import MeridianError
+from meridian.errors import CallFailed, MeridianError
+from meridian.operations import as_decimal
 from meridian.plugin.v1 import operations_pb2 as ops
 from meridian.roles import connectivity
 from meridian.roles.connectivity import (
@@ -569,3 +570,70 @@ def test_a_running_trader_takes_up_a_delivery_without_waiting_for_a_poll() -> No
         work.cancel()
 
     run(running())
+
+
+# ── Nothing fails unseen ──────────────────────────────────────────────────
+
+
+def test_an_event_the_book_refuses_for_good_stays_named() -> None:
+    rig = Keyed(Recorder("broker"))
+    placed_rig(rig)
+    rig.recorder.answer(
+        "ReportPlacement", _raising(CallFailed("ReportPlacement", "invalid", "malformed"))
+    )
+    states(rig.fake, "1", "0", "230", status="canceled")
+    polled(rig, 3)
+    assert PLC in rig.trader.shown.error and "malformed" in rig.trader.shown.error
+
+
+def test_a_placement_that_cannot_be_sent_is_named() -> None:
+    rig = Keyed(Recorder("broker"))
+    run(rig.poll())
+    rig.recorder.answer("ResolveInstrument", _raising(refused(*OVERLOADED)))
+    with contextlib.suppress(MeridianError):
+        placed_rig(rig)
+    polled(rig, 2)
+    assert not rig.fake.asked and PLC in rig.trader.shown.error
+
+
+def test_a_quote_the_book_was_not_told_of_is_named(tmp_path: Path) -> None:
+    async def go() -> None:
+        rig = _rfq_rig(tmp_path / "sent.json")
+        rig.recorder.answer("ReportPlacementQuote", _raising(refused(*OVERLOADED)))
+        held = rig.placement(placement_type=ops.PLACEMENT_TYPE_RFQ)
+        rig.holds(held, order_type=ops.ORDER_TYPE_REQUEST_FOR_QUOTE)
+        with contextlib.suppress(MeridianError):
+            await rig.hear(held)
+        await rig.poll()
+        assert held.placement_id in rig.trader.shown.error
+
+    run(go())
+
+
+def test_what_fails_is_named_to_a_few_and_counted_past_them() -> None:
+    rig = Keyed(Recorder("broker"))
+    for n in range(1, 30):
+        rig.trader._name("an act", f"PLC-{n:02}", "it failed")
+    assert "26 more" in rig.trader._said_unseen() and len(rig.trader._said_unseen()) < 400
+
+
+def test_an_accept_of_a_fill_entered_by_hand_is_taken_up() -> None:
+    rig = outside_rig()
+    states(rig.fake, "90", "5", "230")
+    run(rig.poll())
+    by_hand = ops.Execution(
+        execution_id="EXE-HAND", placement_id=AFTER_ACCEPT, venue_order_id="90",
+        quantity=testing.decimal("1"), price=testing.money("230"),
+        kind=ops.EXECUTION_KIND_MANUAL,
+        source=ops.EXECUTION_SOURCE_PRIMARY,
+    )  # fmt: skip
+    mine, rig.executions = rig.executions, [by_hand]
+    held = rig.placement(AFTER_ACCEPT, state=ops.PLACEMENT_STATE_FILLED, venue_order_id="90")
+    rig.holds(held)
+    run(rig.hear(held))
+    rig.executions += mine
+    states(rig.fake, "90", "8", "230")
+    run(rig.poll(12))
+    on = [e for e in rig.recorder.on("ReportExecution") if e.placement_id == AFTER_ACCEPT]
+    assert [as_decimal(e.quantity) for e in on] == [Decimal(3)]
+    assert not rig.trader.shown.error

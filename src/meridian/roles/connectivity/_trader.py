@@ -170,6 +170,15 @@ from ._telling import Fact, Telling, said
 log = logging.getLogger("meridian.roles.connectivity")
 
 
+#: The states a placement does not leave.
+_OVER = (
+    ops.PLACEMENT_STATE_FILLED,
+    ops.PLACEMENT_STATE_CANCELLED,
+    ops.PLACEMENT_STATE_EXPIRED,
+    ops.PLACEMENT_STATE_REJECTED,
+)
+
+
 def _unknown_in_book(placement: ops.Placement) -> bool:
     """Whether the book holds the placement said outcome unknown."""
     return any(
@@ -206,6 +215,8 @@ ENDED_POLLS = 10
 #: given the shorter time; a refusal that came back shortens none.
 _BOOK_SECONDS = 10.0
 _HURRIED_SECONDS = 2.0
+#: How many failures the Connections page names; more are counted.
+NAMED_MOST = 3
 #: How many polls after an order ended, or last filled on no placement, its
 #: charges are looked for.
 CHARGE_POLLS = 10
@@ -925,6 +936,10 @@ class Trader(Role):
         self._answered: dict[str, dict[str, ops.Execution]] = {}
         #: The seconds the next call an order's fills make is given.
         self._patience = _BOOK_SECONDS
+        #: Whatever else was not sent, not read or given up, in words, by its
+        #: kind and name, until it is settled; and why this poll was cut short.
+        self._unseen: dict[tuple[str, str], str] = {}
+        self._unread = ""
         #: What the book is told of each placement -- the venue's events, a
         #: stop's cancels -- in one ordered list each.
         self._telling = Telling(self._act)
@@ -1028,10 +1043,12 @@ class Trader(Role):
             nonlocal failed
             try:
                 await self._resume(placement, order)
+                self._settled("placement", placement.placement_id)
             except MeridianError as why:
                 if since is None:
                     raise
                 failed = True
+                self._name("placement", placement.placement_id, f"not taken up: {said(why)}")
                 log.warning("%s: read again at the next poll: %s", placement.placement_id, why)
 
         while True:
@@ -1055,6 +1072,9 @@ class Trader(Role):
             # Held back while queued; the book has moved it on since (the
             # ems cancelled it, say), so it is held no longer.
             self.held.pop(placement.placement_id, None)
+        if placement.status.state in _OVER:
+            # What it was refused no longer matters: the book has its end.
+            self._telling.dropped.pop(placement.placement_id, None)
         if await self._adopt(placement):
             return
         self.venue_orders.update(placement.venue_order_ids)
@@ -1133,7 +1153,9 @@ class Trader(Role):
         book = await self._book_holds(worked)
         mine = venues_executions(worked.placement_id, book)
         moved = {e.venue_execution_id for e in mine}
-        if held.sent is None and not moved & held.executions.keys():
+        # Any fill will do, one entered by hand too: a read that shows one the
+        # accept moved shows them all.
+        if held.sent is None and not book:
             return "the fills accepted are not in the book's read yet"
         for fact, kept in list(self._unplaced_asked.items()):
             # A bust of a fill now on the placement is derived there, under
@@ -1367,24 +1389,30 @@ class Trader(Role):
         if self._reread:
             try:
                 await self._read_instructions()
+                self._settled("instructions")
             except MeridianError as failed:
-                log.warning("the trading instructions were not read: %s", failed)
+                self._name(
+                    "instructions", "", f"the instructions were not read: {said(failed)}"
+                )
         await self._release_held()
         for pid, placement in list(self._heard.items()):
             del self._heard[pid]
             try:
                 await self._resume(placement, None)
+                if pid not in self._heard:
+                    self._settled("placement", pid)
             except BaseException as failed:
                 self._heard.setdefault(pid, placement)
+                self._name("placement", pid, f"not taken up: {said(failed)}")
                 if not isinstance(failed, MeridianError):
                     raise
-                log.warning("%s: read at the next poll: %s", pid, failed)
 
     async def _settle(self) -> None:
         """What every act and read ends with: each order held to the stops,
         and the book told of the cancels they made."""
         await self._under_stops()
         await self._telling.tell_new()
+        self._show_error()
 
     @staticmethod
     def _key(instruction: ops.TradingInstruction) -> tuple[Any, ...]:
@@ -1477,7 +1505,9 @@ class Trader(Role):
     async def _under_stop(self, worked: Worked) -> None:
         """One order held to the stops. The book is told by whoever holds the
         Trader (`_settle`), never here: a stop does not wait for it."""
-        stop = await self._stop_on(worked)
+        stop, pid = await self._stop_on(worked), worked.placement_id
+        if stop is None or worked.ended or worked.ending:
+            self._settled("stop", pid)
         while stop is not None and worked.venue_order_id:
             order = worked.venue_order_id
             if (
@@ -1500,7 +1530,7 @@ class Trader(Role):
             try:
                 order = await self._order_of(placement)
             except MeridianError as failed:
-                log.warning("%s: held until it is read: %s", pid, failed)
+                self._name("placement", pid, f"held until it is read: {said(failed)}")
                 continue
             self.held.pop(pid, None)
             self._heard.setdefault(pid, _current(order, placement))
@@ -1531,6 +1561,9 @@ class Trader(Role):
                 return
         venue = self._venue()
         if order is None or venue is None:
+            why = "its order is not in the book's read" if venue else "no venue is set up"
+            self._heard.setdefault(pid, placement)
+            self._name("placement", pid, f"not sent: {why}")
             return
         code = placement.venue_account_code
         reached = await self._reached(venue)
@@ -1803,8 +1836,11 @@ class Trader(Role):
         try:
             quotes, key = await self._call(read, worked.code, worked.rfq_request)
         except (VenueRefused, VenueUnanswered) as failed:
-            log.warning("%s: the quotes were not read: %s", worked.placement_id, failed)
+            self._name(
+                "quotes", worked.placement_id, f"its quotes were not read: {said(failed)}"
+            )
             return
+        passed_over = ""
         outcome_of = {
             "open": ops.PLACEMENT_QUOTE_OUTCOME_OPEN,
             "expired": ops.PLACEMENT_QUOTE_OUTCOME_EXPIRED,
@@ -1813,9 +1849,7 @@ class Trader(Role):
         for quote in quotes:
             outcome = outcome_of.get(quote.status)
             if outcome is None:
-                log.warning(
-                    "%s: a quote's status %r is not mapped", worked.placement_id, quote.status
-                )
+                passed_over = f"a quote's status {quote.status!r} is not mapped"
                 continue
             quote_id = worked.quotes.get(quote.dealer_quote_id, "")
             if quote_id and worked.outcomes.get(quote_id) == outcome:
@@ -1834,6 +1868,7 @@ class Trader(Role):
             dealer_id = await self._dealer(venue, quote.dealer)
             side = venue.sides_said.get(quote.side, 0)
             if not dealer_id or not side:
+                passed_over = f"a quote's dealer {quote.dealer!r} or side is not known"
                 continue
             done = await self.report_placement_quote(
                 placement_id=worked.placement_id,
@@ -1859,6 +1894,10 @@ class Trader(Role):
             if minted:
                 worked.quotes[quote.dealer_quote_id] = minted
                 worked.outcomes[minted] = outcome
+        if passed_over:
+            self._name("quotes", worked.placement_id, passed_over)
+        else:
+            self._settled("quotes", worked.placement_id)
 
     async def _picked(self, placement: ops.Placement, worked: Worked) -> None:
         """The quote its `ems` picked (W11.41): the acceptance sent once, the
@@ -1909,7 +1948,7 @@ class Trader(Role):
             self._unanswered(worked, placement)
             return
         worked.accepted = picked
-        said = VenueQuote(
+        taking = VenueQuote(
             dealer=quote.dealer_id,
             dealer_quote_id=dealer_quote_id,
             side=venue.sides.get(quote.side, ""),
@@ -1917,7 +1956,9 @@ class Trader(Role):
             quantity=as_decimal(quote.quantity) if quote.HasField("quantity") else None,
         )
         try:
-            record, key = await self._call(accept, worked.code, worked.rfq_request, said, asked)
+            record, key = await self._call(
+                accept, worked.code, worked.rfq_request, taking, asked
+            )
         except VenueRefused as refused:
             fact = self._telling.place(worked.placement_id)
             fact.act = "report_placement_quote"
@@ -2011,12 +2052,13 @@ class Trader(Role):
         # A stop's request has its place before the venue is asked, so a
         # cancel it makes is told after it.
         fact = None if cause is None else self._telling.place(pid)
-        worked.cancelling, worked.refused_first, taken = order, False, False
+        worked.cancelling, worked.refused_first, taken, why = order, False, False, ""
         try:
             await self._call(venue.cancel, worked.code, order)
             taken = not worked.refused_first
         except VenueRefused as refused:
-            log.info("%s: the cancel was not taken: %s", pid, refused)
+            why = f"the venue refused its cancel: {said(refused)}"
+            log.info("%s: %s", pid, why)
             if cause is None and worked.cancel_asked:
                 # The venue refused the cancel the `ems` asked for: the
                 # request ends refused, as a venue's OrderCancelReject. A
@@ -2027,9 +2069,11 @@ class Trader(Role):
                 )
         except VenueUnanswered as lost:
             # The venue's next answer says what became of the order.
-            log.info("%s: the cancel was not answered: %s", pid, lost)
+            why = f"its cancel was not answered: {said(lost)}"
+            log.info("%s: %s", pid, why)
         except Exception as failed:
-            log.warning("%s: the cancel failed: %s", pid, said(failed))
+            why = f"its cancel failed: {said(failed)}"
+            log.warning("%s: %s", pid, why)
         finally:
             if worked.cancelling == order:
                 worked.cancelling = ""
@@ -2037,6 +2081,10 @@ class Trader(Role):
                 self._telling.give_up(fact)
         if taken and worked.venue_order_id == order:
             worked.cancel_sent = True
+            self._settled("stop", pid)
+        elif cause is not None and not taken:
+            why = why or "the venue refused its cancel"
+            self._name("stop", pid, f"works under a stop: {why}; asked again")
         if taken and cause is not None and fact is not None:
             # Under the order's own key: a new order the venue made of it, or
             # another cancel after one the venue refused, is another request.
@@ -2197,6 +2245,7 @@ class Trader(Role):
                 await self._settle()
 
     async def _polled(self) -> None:
+        self._unread = ""
         await self._send_kept()
         self._patience = _BOOK_SECONDS
         await self._telling.tell_again()
@@ -2204,14 +2253,13 @@ class Trader(Role):
         venue = self._venue()
         if venue is None:
             return
-        unread = ""
         if self.watermark is not None:
             try:
                 await self.catch_up(since=self.watermark)
             except MeridianError as failed:
                 # Read again at the next poll: the venue is read, and a
                 # stop's cancels sent, all the same.
-                unread = said(failed)
+                self._unread = said(failed)
                 log.warning("the book's changes were not read: %s", failed)
         for accepted in list(self._accepted.values()):
             await self._adopt(accepted)
@@ -2224,7 +2272,7 @@ class Trader(Role):
             try:
                 orders, key = await self._call(venue.orders, code)
             except (VenueRefused, VenueUnanswered) as failed:
-                unread = unread or str(failed)
+                self._unread = self._unread or str(failed)
                 log.warning("%s: the orders were not read: %s", code, failed)
                 continue
             await self._read_orders(venue, code, orders, key)
@@ -2235,7 +2283,7 @@ class Trader(Role):
                 self._first_read.discard(code)
         for worked in list(self.working.values()):
             if worked.rfq_request and not worked.accepted:
-                with self._apart(worked.placement_id):
+                with self._apart("quotes", worked.placement_id):
                     await self._quotes(venue, worked)
         await self._charges(venue)
         self.shown = Shown(
@@ -2243,26 +2291,43 @@ class Trader(Role):
             held=len(self.held),
             unknown=sum(1 for w in self.working.values() if w.unknown or w.unanswered),
             last_poll=self._now(),
-            error="; ".join(
-                filter(None, (self._unsafe or unread, self._said_unbooked(), self._said_owed()))
-            ),
         )
+        self._show_error()
 
     @contextlib.contextmanager
-    def _apart(self, pid: str) -> Iterator[None]:
-        """One placement's trouble its own: logged, and read again next."""
+    def _apart(self, kind: str, pid: str) -> Iterator[None]:
+        """One placement's trouble its own: named, and read again next."""
         try:
             yield
         except MeridianError as failed:
-            log.warning("%s: read again at the next poll: %s", pid, failed)
+            self._name(kind, pid, f"read again at the next poll: {said(failed)}")
 
-    def _said_owed(self) -> str:
-        """The placements the book has not been told all of, and why."""
-        return "; ".join(
-            f"{pid}: {why}"
-            for each in (self._telling.dropped, self._telling.why)
-            for pid, why in each.items()
-        )
+    # What fails is named on the Connections page until it is settled.
+
+    def _name(self, kind: str, named: str, why: str) -> None:
+        words = f"{named}: {why}" if named else why
+        if self._unseen.get((kind, named)) != words:
+            log.warning("%s", words)
+        self._unseen[kind, named] = words
+
+    def _settled(self, kind: str, named: str = "") -> None:
+        self._unseen.pop((kind, named), None)
+
+    def _said_unseen(self) -> str:
+        """Each thing not sent, dropped or refused, the first few in words
+        and the others counted."""
+        told = (self._telling.dropped, self._telling.why)
+        every = [
+            *self._unbooked.values(),
+            *(f"{pid}: {why}" for each in told for pid, why in each.items()),
+            *self._unseen.values(),
+        ]
+        more = len(every) - NAMED_MOST
+        return "; ".join(every[:NAMED_MOST]) + (f" (and {more} more)" if more > 0 else "")
+
+    def _show_error(self) -> None:
+        whys = (self._unsafe or self._unread, self._said_unseen())
+        self.shown.error = "; ".join(filter(None, whys))
 
     async def _read_orders(
         self, venue: Venue, code: str, orders: list[VenueOrder], key: str
@@ -2277,7 +2342,8 @@ class Trader(Role):
         )
         for worked in mine:
             if _followed(worked):
-                with self._apart(worked.placement_id):
+                with self._apart("read", worked.placement_id):
+                    self._settled("read", worked.placement_id)
                     await self._read_order(
                         venue, worked, answered.get(worked.placement_id), by_id, key
                     )
@@ -2422,14 +2488,14 @@ class Trader(Role):
         if not held.instrument_id and not await self._originated_instrument(
             venue, held, at, record
         ):
-            return ""
+            return "its instrument is not held"
         if not held.side:
             log.warning(
                 "%s: the venue's side %r names none of the contract's: not reported",
                 held.venue_order_id,
                 record.side,
             )
-            return ""
+            return f"the venue's side {record.side!r} is not known"
         grown = record.filled - held.filled
         kind = ops.EXECUTION_KIND_VENUE_REPORTED
         if record.last_fill is not None and record.last_fill[0] == grown:
@@ -2459,7 +2525,7 @@ class Trader(Role):
                 said,
                 record.updated_at,
             )
-            return ""
+            return "a fill derives no ID"
         traded = self._trade_date(at, record.market_zone)
         settles = await self.compute_date(
             settlement=ops.SettlementDateInputs(
@@ -3038,15 +3104,8 @@ class Trader(Role):
         if self._unbooked.get(named) != said:
             log.warning("%s", said)
         self._unbooked[named] = said
-        self.shown.error = self._unsafe or self._said_unbooked()
+        self._show_error()
         return False
-
-    def _said_unbooked(self) -> str:
-        """The first order whose fills are not all in the book, and how many
-        more there are."""
-        more = len(self._unbooked) - 1
-        first = next(iter(self._unbooked.values()), "")
-        return f"{first} (and {more} more)" if more > 0 else first
 
     async def _fills(
         self,
@@ -3338,8 +3397,9 @@ class Trader(Role):
             try:
                 stated: list[VenueCharge] = await self._call(read, code)
             except (VenueRefused, VenueUnanswered) as failed:
-                log.info("%s: the charges were not read: %s", code, failed)
+                self._name("charges", code, f"the charges were not read: {said(failed)}")
                 continue
+            self._settled("charges", code)
             placed = {w.venue_order_id: w for w in ended if w.code == code and w.venue_order_id}
             unplaced = {o.venue_order_id: o for o in originated if o.code == code}
             for charge in stated:
@@ -3410,7 +3470,8 @@ class Trader(Role):
         try:
             reached: tuple[str, ...] = await self._call(venue.accounts)
         except (VenueRefused, VenueUnanswered) as failed:
-            self.shown.error = str(failed)
+            self._unread = self._unread or str(failed)
+            self._show_error()
             log.warning("the accounts were not read: %s", failed)
             return ()
         self.reached = reached
@@ -3495,6 +3556,7 @@ class Trader(Role):
         self.watermark = None
         self._first_read = set()
         self._unbooked.clear()
+        self._unseen.clear()
         self._answered.clear()
         self._telling.clear()
         self._accepted.clear()
@@ -3550,7 +3612,8 @@ class Trader(Role):
                     await self.poll()
                     await self.publish()
                 except MeridianError as failed:
-                    self.shown.error = str(failed)
+                    self._unread = said(failed)
+                    self._show_error()
                     log.warning("this poll stopped: %s", failed)
                 every = self.poll_seconds
                 await self._until_due(every() if callable(every) else every)
