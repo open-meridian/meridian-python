@@ -357,6 +357,110 @@ def test_a_cancel_refused_so_is_sent_no_more_once_a_change_is_heard_in_a_poll() 
     run(steps())
 
 
+# ── A cancel the venue took, of an order filled and then cut ───────────────
+
+
+async def _filled_then_cut(desk: Desk, booked: bool) -> None:
+    """The order fills whole before the cancel the venue took is made, the
+    fill's report answered or not, and is then cut to 9: it works again."""
+    if not booked:
+        desk.book.away[PLC] = "reply lost"
+    await desk.fills("1", 4)
+    assert desk.venue.held["1"].status == "filled" and len(_cancels(desk)) == 1
+    desk.venue.true["1"].prints[-1] = (Decimal(3), Decimal(230))
+    desk.venue.state("1")
+    desk.venue.slow = False
+    await desk.poll()
+    desk.book.away.clear()
+    await desk.poll(2)
+
+
+@pytest.mark.parametrize("booked", [True, False], ids=["booked", "not answered"])
+@pytest.mark.parametrize("by", ["the desk", "a stop"])
+def test_a_cancel_of_an_order_filled_then_cut_is_asked_for_again(by: str, booked: bool) -> None:
+    """Whether the book had answered the fill does not decide it."""
+    desk = Desk()
+    desk.venue.slow = True
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.fills("1", 6)
+        if by == "a stop":
+            await _instructed(desk, STOP)
+            await desk.poll()
+        else:
+            await desk.book.hear(_asks(desk, CANCEL, "CRQ-1"))
+        await _filled_then_cut(desk, booked)
+        await desk.poll(9)
+
+    run(steps())
+    assert len(_cancels(desk)) == 2 and desk.venue.held["1"].status == "canceled"
+    assert len(desk.told(CANCELLED)) == 1 and not desk.book.trader.shown.error
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["listed filled", "a late listing"])
+def test_a_cancel_of_an_order_filled_whole_is_not_sent_again(late: bool) -> None:
+    desk = Desk()
+    desk.venue.slow = True
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.fills("1", 6)
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-1"))
+        desk.book.away[PLC] = "reply lost"
+        before = desk.venue.held["1"]
+        await desk.fills("1", 4)
+        filled = desk.venue.held["1"]
+        if late:
+            desk.venue.held["1"] = before
+            await desk.poll(2)
+            desk.venue.held["1"] = filled
+        desk.book.away.clear()
+        await desk.poll(9)
+
+    run(steps())
+    assert len(_cancels(desk)) == 1 and not desk.book.trader.shown.error
+
+
+def test_a_cancel_closed_before_a_later_change_is_not_sent_again() -> None:
+    """The refusal of a replace closes the cancel in the book, and the desk
+    asks for a price instead: the order, cut after it filled, works on."""
+    desk = Desk("total", new_orders=False)
+    desk.venue.slow = True
+
+    async def steps() -> None:
+        await desk.places()
+        await desk.fills("1", 6)
+        desk.venue.fails["replace"] = ["unanswered"]
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-1", limit_price=testing.money("7")))
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-2"))
+        held = desk.venue.held["1"]
+        await desk.book.trader.on_update("order_replace_rejected", held, None, "")
+        assert [r.change_request_id for r in desk.book.pending_changes(PLC)] == ["CRQ-1"]
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", limit_price=testing.money("8")))
+        await _filled_then_cut(desk, booked=False)
+        await desk.poll(3)
+
+    run(steps())
+    assert len(_cancels(desk)) == 1 and desk.venue.held["1"].status == "partially_filled"
+
+
+def test_a_cancel_open_still_is_sent_again_though_another_was_closed() -> None:
+    desk = Desk("total")
+
+    async def steps() -> None:
+        await desk.places()
+        desk.venue.fails["cancel"] = ["raising"]
+        await desk.book.hear(_asks(desk, CANCEL, "CRQ-1"))
+        _asks(desk, CANCEL, "CRQ-2")
+        desk.book.of(PLC).change_requests[-1].outcome = ops.CHANGE_REQUEST_OUTCOME_REJECTED
+        await desk.book.hear(_asks(desk, REPLACE, "CRQ-3", limit_price=testing.money("7")))
+        await desk.poll(2)
+
+    run(steps())
+    assert len(_cancels(desk)) == 2 and len(desk.told(CANCELLED)) == 1
+
+
 # ── Asked for while the Trader starts ─────────────────────────────────────
 
 
