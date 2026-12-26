@@ -1975,7 +1975,7 @@ class Lake(data.Role):                         # wants = data.Wants(lake, ("dail
   `exposure` answers each bucket gross and net, each a `component`
   breakdown; `pnl` version 1 is Unrealized P&L, one `unrealized` component
   per bucket (realized P&L since the account opened is `pnl` version 2,
-  served from 0.32.0, below). A job answered later is heard on
+  served from 0.32.0, and not to be relied on: below). A job answered later is heard on
   `job_finished` (a class's `on_job_finished` calling `jobs.heard`) and caught up by
   sequence (`jobs.catch_up`).
 - **The reference computations** (`meridian.analytics.reference`): v26's
@@ -2030,7 +2030,12 @@ class Lake(data.Role):                         # wants = data.Wants(lake, ("dail
 
 - **The analytics component** serves `pnl` version 2, realized P&L since
   the account opened beside unrealized (`analytics.measure("pnl", 2)`;
-  rulings 320 and 396), and `execution_cost` version 1, each execution
+  rulings 320 and 396). Do not rely on a realized figure: a component that
+  answers one leaves out the closed lots of positions no longer open. The
+  reference computations answer no realized figure: each instrument is
+  listed not evaluated, `NOT_EVALUATED_REASON_IMPLEMENTATION_UNAVAILABLE`,
+  "realized since the account opened"; unrealized is unchanged. The
+  component also serves `execution_cost` version 1, each execution
   against the mid at its decision, arrival, placement arrival and fill, in
   bps, side-adjusted, positive a cost, a quote past its 5-second bound never
   imputed. A job takes a `business_date` and a `reporting_currency`, and is
