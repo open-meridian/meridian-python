@@ -137,8 +137,9 @@ STANDARD_MEASURES = (
 )
 #: The latest version of each standard definition the component serves:
 #: from contract v27 `pnl` version 2, realized P&L beside unrealized
-#: (rulings 320 and 396), version 1 still served; a later one is refused as
-#: a job is built.
+#: (rulings 320 and 396; the reference answers its realized part not
+#: evaluated), version 1 still served; a later one is refused as a job is
+#: built.
 SERVED_VERSIONS = {name: 1 for name in STANDARD_MEASURES} | {"pnl": 2}
 #: The definitions over an event group, which name it.
 EVENT_MEASURES = frozenset({"resolution_payoff", "implied_distribution"})

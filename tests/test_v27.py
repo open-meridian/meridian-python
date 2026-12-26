@@ -1,9 +1,9 @@
-"""SDK 0.32.0, contract v27: the analytics component's v27 answer -- realized
-P&L served (pnl version 2), a quoted price rounded once per unit (rulings
-453 and 486), fiat legs inverted and crossed through the deployment's
-pivots (462, 483), a reporting currency (459), a lot's cost missing (325)
-and execution costs against the standard benchmarks (W12.1) -- and the
-order path's, the rates slice's and the latency track's SDK parts."""
+"""SDK 0.32.0, contract v27: the analytics component's v27 answer -- pnl
+version 2 served, its realized part not evaluated, a quoted price rounded
+once per unit (rulings 453 and 486), fiat legs inverted and crossed through
+the deployment's pivots (462, 483), a reporting currency (459), a lot's cost
+missing (325) and execution costs against the standard benchmarks (W12.1) --
+and the order path's, the rates slice's and the latency track's SDK parts."""
 
 from __future__ import annotations
 
@@ -36,19 +36,86 @@ def _value(name: str, account: str, instrument: str) -> Decimal:
     raise KeyError((name, account, instrument))
 
 
+#: What the reference says of `pnl` version 2's realized part.
+REALIZED_NOT_EVALUATED = ("IMPLEMENTATION_UNAVAILABLE", "realized since the account opened")
+
+
+def _said(answer: dict[str, Any]) -> dict[tuple[str, str], tuple[str, str]]:
+    """What an answer says was not evaluated: reason and detail, by account
+    and instrument."""
+    return {
+        (n["account_id"], n["instrument_id"]): (
+            n["reason"].removeprefix("NOT_EVALUATED_REASON_"),
+            n["detail"],
+        )
+        for n in answer["not_evaluated"]
+    }
+
+
 # ── Analytics (W12) ─────────────────────────────────────────────────────────
 
 
-def test_pnl_version_2_is_served_and_its_realized_case_is_live() -> None:
-    """Rulings 320 and 396: the realized cases kept as v2 tests are live --
-    asked of the component, the reference answering them."""
+def test_pnl_version_2_is_served_and_its_realized_part_is_not_evaluated() -> None:
+    """Rulings 320 and 396: version 2 is asked of the component. Its realized
+    part is not evaluated: a line for each instrument held or closed, but one
+    whose whole P&L is not evaluated, which keeps its own reason alone."""
     job = analytics.job(analytics.measure("pnl", 2, by=["sleeve"]), accounts=["ACC-1"])
     assert job.measures[0].version == 2
     assert analytics.SERVED_VERSIONS["pnl"] == 2
     assert reference.definition_of("pnl", 2) is reference.LATER_DEFINITIONS[("pnl", 2)]
-    answer = _answer("pnl-v2-realized")
-    missing = [n for n in answer["not_evaluated"] if n["reason"].endswith("COST_MISSING")]
-    assert [(n["account_id"], n["detail"]) for n in missing] == [("ACC-2", "")]
+    case = reference.load(CASES / "pnl-v2-realized.json")
+    said = _said(case["answer"])
+    for account in ("ACC-1", "ACC-2"):
+        named = {
+            row["instrument_id"]
+            for row in case["inputs"]["positions"] + case["inputs"]["closed_lots"]
+            if row["account_id"] == account
+        }
+        assert {i for a, i in said if a == account} == named
+    assert len(said) == len(case["answer"]["not_evaluated"]), "one line for each instrument"
+    own = {key: why for key, why in said.items() if why != REALIZED_NOT_EVALUATED}
+    assert own == {
+        ("ACC-1", "INS-01J8XQ4M7K000000000SPAXX"): ("PRICE_MISSING", "nav"),
+        ("ACC-1", "LCL-01J8XQ4M7K0000000000ZZTP"): ("LOCAL_RECORD", "local record: not priced"),
+    }
+
+
+def test_realized_pnl_is_said_not_evaluated_and_is_never_a_zero() -> None:
+    """Asked with no breakdown too: an instrument held at no recorded cost
+    keeps COST_MISSING alone (ruling 325), one a closed lot alone names is
+    said, and an account that holds nothing has one line naming none."""
+    given = dict(reference.load(CASES / "pnl-v2-realized.json")["inputs"])
+    aapl, spy = "INS-01J8XQ4M7K0000000000AAPL", "INS-01J8XQ4M7K00000000000SPY"
+    given["job"] = {
+        "account_ids": ["ACC-1", "ACC-2"],
+        "measures": [
+            {"definition": "pnl", "version": 2, "breakdowns": [], "event_group_id": ""}
+        ],
+        "what_if": None,
+    }
+    given["positions"] = [
+        {
+            "account_id": "ACC-1",
+            "instrument_id": aapl,
+            "quantity": "1",
+            "cost": "",
+            "sleeve": "",
+        }
+    ]
+    given["closed_lots"] = [
+        {"account_id": "ACC-1", "instrument_id": spy, "quantity": "1", "proceeds": "2.00",
+         "cost": "1.00", "sleeve": ""},
+    ]  # fmt: skip
+    answer = reference.compute(given).to_json()
+    assert _said(answer) == {
+        ("ACC-1", aapl): ("COST_MISSING", ""),
+        ("ACC-1", spy): REALIZED_NOT_EVALUATED,
+        ("ACC-2", ""): REALIZED_NOT_EVALUATED,
+    }
+    assert {b["value"] for f in answer["figures"] for b in f["breakdown"]} == {"unrealized"}
+    # Version 1 says nothing of realized P&L.
+    given["job"]["measures"][0]["version"] = 1
+    assert _said(reference.compute(given).to_json()) == {("ACC-1", aapl): ("COST_MISSING", "")}
 
 
 def test_a_quoted_price_past_18_places_is_rounded_once_per_unit() -> None:
