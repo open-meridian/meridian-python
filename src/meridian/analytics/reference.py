@@ -1179,6 +1179,8 @@ def _linear(run: _Run, ref: Mapping[str, Any], definition: Definition) -> None:
             _realized_not_evaluated(run, account, key)
 
 
+# INTERIM(v33): no realized figure is answered, as the closed lots read are
+# those of positions still open; ends when every closed lot can be read.
 def _realized_not_evaluated(run: _Run, account: str, key: Key) -> None:
     """pnl version 2's realized part, not evaluated: a line for each
     instrument the account holds or a closed lot names, but one whose whole
