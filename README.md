@@ -1975,7 +1975,8 @@ class Lake(data.Role):                         # wants = data.Wants(lake, ("dail
   `exposure` answers each bucket gross and net, each a `component`
   breakdown; `pnl` version 1 is Unrealized P&L, one `unrealized` component
   per bucket (realized P&L since the account opened is `pnl` version 2,
-  served from 0.32.0, and not to be relied on: below). A job answered later is heard on
+  served from 0.32.0; its realized figure is not to be relied on, below). A
+  job answered later is heard on
   `job_finished` (a class's `on_job_finished` calling `jobs.heard`) and caught up by
   sequence (`jobs.catch_up`).
 - **The reference computations** (`meridian.analytics.reference`): v26's
