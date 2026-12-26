@@ -10,7 +10,7 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Changed
 
-- Realized profit (`pnl` version 2) is not evaluated by the reference computations (`meridian.analytics.reference`): each instrument is listed as not evaluated with the reason `IMPLEMENTATION_UNAVAILABLE` and the detail "realized since the account opened", and no realized figure is answered. Unrealized profit is unchanged. Don't rely on a realized figure a core answers: it leaves out the lots of positions since sold whole.
+- Realized profit (`pnl` version 2) is not evaluated by the reference computations (`meridian.analytics.reference`): each instrument is listed as not evaluated with the reason `IMPLEMENTATION_UNAVAILABLE` and the detail "realized since the account opened", and no realized figure is answered. Unrealized profit is unchanged. Do not rely on a realized figure a component answers: it leaves out the closed lots of positions no longer open.
 
 ## 0.40.1 - 2026-12-24
 
