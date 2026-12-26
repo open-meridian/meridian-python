@@ -239,7 +239,7 @@ def _components(figures: list[dict[str, Any]]) -> set[str]:
     }
 
 
-def test_pnl_v1_is_unrealized_alone_and_v2_adds_realized() -> None:
+def test_pnl_v1_is_unrealized_alone_and_v2s_realized_is_not_evaluated() -> None:
     # Ruling 320: v1 ("Unrealized P&L") answers one component, after the
     # measure's own breakdowns; no v1 case carries a realized component.
     for path in _cases():
@@ -250,17 +250,14 @@ def test_pnl_v1_is_unrealized_alone_and_v2_adds_realized() -> None:
         [b["breakdown"] for b in f["breakdown"]] == ["sleeve", "component"] for f in valuation
     )
     assert "closed_lots" not in reference.load(CASES / "valuation.json")["inputs"]
-    # v2 (v27's) is computed by the reference and pinned, never asked in v26.
+    # v2 (v27's) is computed by the reference and pinned, never asked in v26:
+    # the same unrealized figures over the same accounts, and no realized one.
     v2 = _figures("pnl-v2-realized", "pnl")
     assert {f["measure"]["version"] for f in v2} == {2}
-    assert _components(v2) == {"unrealized", "realized"}
-    realized = {
-        (f["account_id"], f["breakdown"][0]["value"]): f["value"]
-        for f in v2
-        if f["breakdown"][1]["value"] == "realized"
-    }
-    assert realized[("ACC-1", "core")] == "100.00"
-    assert realized[("ACC-1", "hedge")] == "-30.40"
+    assert _components(v2) == {"unrealized"}
+    assert [(f["account_id"], f["breakdown"], f["value"]) for f in v2] == [
+        (f["account_id"], f["breakdown"], f["value"]) for f in valuation
+    ]
     assert reference.UNREALIZED_PNL == "Unrealized P&L"
     assert reference.definition_of("pnl", 1).parameters == (
         ("unrealized", "market_value_less_open_lots_cost"),

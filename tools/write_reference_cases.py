@@ -222,8 +222,8 @@ def valuation() -> dict[str, Any]:
 def realized_v2() -> dict[str, Any]:
     """`pnl` version 2 (served from contract v27; rulings 320 and 396):
     the valuation's accounts, each bucket's unrealized P&L from its open
-    lots beside its realized P&L from the lots the book closed up to its
-    watermark, since the account opened."""
+    lots, and its realized P&L since the account opened not evaluated, a
+    line for each instrument held or closed."""
     given = valuation()
     given["job"] = {
         "account_ids": ["ACC-1", "ACC-2"],
@@ -662,7 +662,7 @@ CASES = {
     "resolved-in-a-stablecoin": (resolved, "a final 50/50 outcome in USDC, leg by leg"),
     "historical-var-and-es": (historical, "500 days by full revaluation, gaps carried, events beside"),
     "what-if": (what_if, "a pre-trade what-if beside the base"),
-    "pnl-v2-realized": (realized_v2, "pnl version 2 (v27): unrealized beside realized since the account opened"),
+    "pnl-v2-realized": (realized_v2, "pnl version 2 (v27): unrealized, and realized since the account opened not evaluated"),
     "quoted-price-past-18-places": (past_18_places, "a quoted price's chain past 18 places, rounded once per unit (v27)"),
     "inverted-and-crossed": (inverted_and_crossed, "fiat legs inverted and crossed through a pivot (v27)"),
     "reporting-currency": (reporting_currency, "an account's figures in a reporting currency (v27)"),

@@ -15,6 +15,7 @@ before 0.37.2 are in the README's upgrade table.
 
 ### Changed
 
+- Realized profit (`pnl` version 2) is not evaluated by the reference computations (`meridian.analytics.reference`): each instrument is listed as not evaluated with the reason `IMPLEMENTATION_UNAVAILABLE` and the detail "realized since the account opened", and no realized figure is answered. Unrealized profit is unchanged. Don't rely on a realized figure a core answers: it leaves out the lots of positions since sold whole.
 - `CommandRefused.retryable` is true for a refusal beside `UNAVAILABLE` with a retry-after (`NOT_THE_OWNER`, `WRITER_FENCED`, `DATABASE_UNAVAILABLE`, `NOT_ENOUGH_STANDBYS`).
 
 ## 0.40.1 - 2026-12-24
