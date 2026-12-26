@@ -35,7 +35,8 @@ and every 64-bit integer a string, as protobuf's JSON writes one:
 - `closed_lots`: `[{"account_id", "instrument_id", "quantity", "proceeds",
   "cost", "sleeve"}]`, for `pnl` version 2 alone: each lot the book closed
   up to its watermark (since the account opened), its
-  proceeds and cost in the account's base currency.
+  proceeds and cost in the account's base currency. The instruments are
+  read; no figure is computed from them.
 - `instruments`: `[{"instrument_id", "record_version", "template_id",
   "template_version", "calculation_version", "model_id", "model_version",
   "asset_class", "currency_instrument_id", "price_kind", "payout", "country"}]`
@@ -92,10 +93,15 @@ but `implied_distribution`'s, which is the group's.
   bucket, one figure under the breakdown `component`, `unrealized`, Σ
   (quantity × value per unit − the open lots' cost). Version 2, v27's, once
   the book records each closed lot's proceeds (`LATER_DEFINITIONS`: computed
-  here and pinned, never asked of 0.31.0's component) adds `realized`, Σ (a
-  closed lot's proceeds − its cost) over every lot the book closed up to its
-  watermark -- since the account opened, labelled so wherever it is shown
-  (rulings 303, 320; `REALIZED_SINCE`).
+  here and pinned, never asked of 0.31.0's component) defines `realized`
+  beside it, Σ (a closed lot's proceeds − its cost) over every lot the book
+  closed up to its watermark -- since the account opened, labelled so
+  wherever it is shown (rulings 303, 320; `REALIZED_SINCE`). That part is
+  not evaluated: no `realized` figure is answered, and each instrument held,
+  or named by a closed lot, is listed `IMPLEMENTATION_UNAVAILABLE` with the
+  detail "realized since the account opened". One whose whole P&L is not
+  evaluated keeps its own reason alone; an account that holds nothing has
+  one line, naming no instrument.
 - `historical_var` and `expected_shortfall`: full revaluation over the
   history's last `window_days` relative returns of every market object a
   position reads, each scenario's value quantity × Π(object now × close on
@@ -196,7 +202,7 @@ MODELS = ("cash", "quoted_price", "binary_event")
 #: proceeds less their cost, every lot closed to the book's watermark: since
 #: the account opened). The vocabulary is ruling 302's, the period 303's;
 #: from ruling 320 `pnl` version 1 is unrealized alone and realized is
-#: version 2's, v27's.
+#: version 2's, v27's, answered not evaluated.
 COMPONENT = "component"
 #: How version 2's realized P&L's period is labelled wherever it is shown
 #: (rulings 303, 320).
@@ -361,8 +367,8 @@ DEFINITIONS: Mapping[str, Definition] = {
 }
 
 #: The definitions at a version after 1: `pnl` version 2, realized P&L
-#: beside unrealized, served from contract v27 now the book records each
-#: closed lot's proceeds (rulings 320 and 396; `Lot.reliefs`).
+#: beside unrealized, served from contract v27 (rulings 320 and 396;
+#: `Lot.reliefs`), its realized part answered not evaluated.
 LATER_DEFINITIONS: Mapping[tuple[str, int], Definition] = {
     ("pnl", 2): Definition(
         "pnl",
@@ -399,6 +405,7 @@ PRICE_MISSING = "NOT_EVALUATED_REASON_PRICE_MISSING"
 PRICE_STALE = "NOT_EVALUATED_REASON_PRICE_STALE"
 CONVERSION_MISSING = "NOT_EVALUATED_REASON_CONVERSION_MISSING"
 LOCAL_RECORD = "NOT_EVALUATED_REASON_LOCAL_RECORD"
+IMPLEMENTATION_UNAVAILABLE = "NOT_EVALUATED_REASON_IMPLEMENTATION_UNAVAILABLE"
 SCHEME_NOT_HELD = "NOT_EVALUATED_REASON_SCHEME_NOT_HELD"
 GROUP_NOT_EXHAUSTIVE = "NOT_EVALUATED_REASON_GROUP_NOT_EXHAUSTIVE"
 HISTORY_INSUFFICIENT = "NOT_EVALUATED_REASON_HISTORY_INSUFFICIENT"
@@ -1088,7 +1095,7 @@ def _scenarios(case: _Case, account: str) -> list[str]:
 def _linear(run: _Run, ref: Mapping[str, Any], definition: Definition) -> None:
     """market_value, exposure and pnl: a sum per account and breakdown; for
     exposure and pnl one per component (`COMPONENT`, ruling 301): exposure's
-    gross and net, pnl's unrealized and realized."""
+    gross and net, pnl's unrealized (`_realized_not_evaluated` the other)."""
     case, key = run.case, _measure_key(ref)
     names = [str(b) for b in ref.get("breakdowns") or ()]
     unknown = [n for n in names if n not in _BY]
@@ -1149,33 +1156,12 @@ def _linear(run: _Run, ref: Mapping[str, Any], definition: Definition) -> None:
                     add(group, "unrealized", worth - Fraction(position.cost))
                 else:
                     add(group, "", worth)
-            if "realized" in components:
-                for lot in case.closed_lots:
-                    if lot.account_id != account:
-                        continue
-                    as_position = _Position(
-                        account, lot.instrument_id, lot.quantity, None, lot.sleeve
-                    )
-                    group, missing = _breakdown_of(case, as_position, names)
-                    if group is None:
-                        if scenario == BASE:
-                            run.answer.not_evaluated.append(
-                                Unevaluated(
-                                    account, lot.instrument_id, key, SCHEME_NOT_HELD, missing
-                                )
-                            )
-                        continue
-                    if lot.cost is None:
-                        if scenario == BASE:
-                            run.answer.not_evaluated.append(
-                                Unevaluated(account, lot.instrument_id, key, COST_MISSING)
-                            )
-                        continue
-                    add(group, "realized", Fraction(lot.proceeds) - Fraction(lot.cost))
             if not sums and not names:
                 sums[()] = {}
             for group, held in sorted(sums.items()):
                 for component in components:
+                    if component == "realized":
+                        continue
                     breakdown = group + (((COMPONENT, component),) if component else ())
                     run.answer.figures.append(
                         AnswerFigure(
@@ -1189,6 +1175,34 @@ def _linear(run: _Run, ref: Mapping[str, Any], definition: Definition) -> None:
                             currency_instrument_id=currency,
                         )
                     )
+        if "realized" in components:
+            _realized_not_evaluated(run, account, key)
+
+
+# INTERIM(v33): no realized figure is answered, as the closed lots read are
+# those of positions still open; ends when every closed lot can be read.
+def _realized_not_evaluated(run: _Run, account: str, key: Key) -> None:
+    """pnl version 2's realized part, not evaluated: a line for each
+    instrument the account holds or a closed lot names, but one whose whole
+    P&L is not evaluated; one naming none where the account holds nothing."""
+    case = run.case
+    held = {p.instrument_id for p in _positions(case, account, BASE)}
+    held |= {lot.instrument_id for lot in case.closed_lots if lot.account_id == account}
+    said = {
+        u.instrument_id
+        for u in run.answer.not_evaluated
+        if u.account_id == account and u.measure == key
+    }
+    for instrument in sorted((held or {""}) - said):
+        run.answer.not_evaluated.append(
+            Unevaluated(
+                account,
+                instrument,
+                key,
+                IMPLEMENTATION_UNAVAILABLE,
+                f"realized {REALIZED_SINCE}",
+            )
+        )
 
 
 def _reporting(run: _Run, account: str, key: Key) -> tuple[Fraction, str] | None:

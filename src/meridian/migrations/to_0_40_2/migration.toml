@@ -1,0 +1,15 @@
+# open-meridian 0.40.1 to 0.40.2: with no contract change: nothing a plugin
+# calls changed shape, so only the pins move.
+from = "0.40.1"
+to = "0.40.2"
+summary = """
+With no contract change: the reference computations
+(`meridian.analytics.reference`) answer no realized figure for `pnl` version
+2. Each instrument is listed as not evaluated, with the reason
+`IMPLEMENTATION_UNAVAILABLE` and the detail "realized since the account
+opened"; unrealized profit is unchanged. A test that reads a `realized` figure
+from the reference reads that line instead. Do not rely on a realized figure a
+component answers: it leaves out the closed lots of positions no longer open.
+`meridian plugin migrate` moves the pins and changes no code.
+"""
+breaking = false

@@ -6,6 +6,12 @@ before 0.37.2 are in the README's upgrade table.
 
 ## Unreleased
 
+## 0.40.2 - 2026-12-26
+
+### Changed
+
+- Realized profit (`pnl` version 2) is not evaluated by the reference computations (`meridian.analytics.reference`): each instrument is listed as not evaluated with the reason `IMPLEMENTATION_UNAVAILABLE` and the detail "realized since the account opened", and no realized figure is answered. Unrealized profit is unchanged. Do not rely on a realized figure a component answers: it leaves out the closed lots of positions no longer open.
+
 ## 0.40.1 - 2026-12-24
 
 Fixes to the connectivity `Trader`, cut from 0.40.0, with no contract change. A fault below names the releases it was found in, where that was checked. A plugin that uses the `Trader` should move to this one.
